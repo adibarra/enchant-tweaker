@@ -1,5 +1,6 @@
 package com.adibarra.enchanttweaker.mixin.server.anvil;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
@@ -12,23 +13,19 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.adibarra.enchanttweaker.ETConfig;
 
 /**
- * rejects stale previews before transfer, after transfer vanilla charges the
- * preview cost
+ * rejects an anvil preview built under older gameplay settings and rebuilds it
+ * instead, an accepted take charges the preview cost through vanilla
  */
 @Mixin(
     value = AnvilScreenHandler.class)
 public abstract class AnvilOperationMixin extends ForgingScreenHandler {
 
     @Unique
-    private long enchanttweaker$resultRevision = -1;
-
-    @Unique
-    private boolean enchanttweaker$resultReady;
+    private long enchanttweaker$previewRevision = -1;
 
     protected AnvilOperationMixin(ScreenHandlerType<?> type, int syncId, PlayerInventory inventory,
         ScreenHandlerContext context) {
@@ -37,26 +34,22 @@ public abstract class AnvilOperationMixin extends ForgingScreenHandler {
 
     @Inject(
         method = "updateResult()V",
-        at = @At("RETURN"))
-    private void enchanttweaker$anvil$recordResult(CallbackInfo ci) {
-        enchanttweaker$resultRevision = ETConfig.gameplayRevision();
-        enchanttweaker$resultReady = !output.getStack(0).isEmpty();
+        at = @At("HEAD"))
+    private void enchanttweaker$anvil$recordRevision(CallbackInfo ci) {
+        enchanttweaker$previewRevision = ETConfig.gameplayRevision();
     }
 
-    @Inject(
+    @ModifyReturnValue(
         method = "canTakeOutput(Lnet/minecraft/entity/player/PlayerEntity;Z)Z",
-        at = @At("HEAD"),
-        cancellable = true)
-    private void enchanttweaker$anvil$guardTake(PlayerEntity player, boolean present,
-        CallbackInfoReturnable<Boolean> cir) {
-        if (enchanttweaker$resultRevision != ETConfig.gameplayRevision()) {
-            updateResult();
-            cir.setReturnValue(false);
-        } else if (!enchanttweaker$resultReady) {
-            cir.setReturnValue(false);
-        }
+        at = @At("RETURN"))
+    private boolean enchanttweaker$anvil$rejectStale(boolean orig) {
+        if (enchanttweaker$previewRevision == ETConfig.gameplayRevision())
+            return orig;
+        updateResult();
+        return false;
     }
 
+    /** direct quickMove calls skip vanilla's output slot check */
     @Override
     public ItemStack quickMove(PlayerEntity player, int slot) {
         if (slot == AnvilScreenHandler.OUTPUT_ID && !canTakeOutput(player, true))
