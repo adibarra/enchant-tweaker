@@ -466,6 +466,19 @@ public class EnhancedGameTest implements ETGameTest {
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
+    public void moreBindingNegativeStepDropsUnboundArmor(TestContext helper) {
+        ETTestHelper.setFeature("more_binding", true);
+        ETTestHelper.setConfigValue("more_binding_step", "-1.0");
+        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        player.getInventory().armor.set(3, new ItemStack(Items.DIAMOND_HELMET));
+        player.getInventory().dropAll();
+        helper.assertTrue(player.getInventory().armor.get(3).isEmpty(),
+            "armor without Curse of Binding must always drop, even with a negative step");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
     public void moreBindingDisabled(TestContext helper) {
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("more_binding", "capmod_enabled",
             "binding_curse");
