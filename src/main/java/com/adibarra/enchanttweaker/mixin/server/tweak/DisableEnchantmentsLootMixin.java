@@ -7,7 +7,6 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.ItemStack;
 import net.minecraft.loot.context.LootContext;
 import net.minecraft.loot.function.EnchantRandomlyLootFunction;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.util.Identifier;
@@ -36,24 +35,16 @@ public abstract class DisableEnchantmentsLootMixin {
     @ModifyVariable(
         method = "process(Lnet/minecraft/item/ItemStack;Lnet/minecraft/loot/context/LootContext;)Lnet/minecraft/item/ItemStack;",
         at = @At("STORE"),
-        index = 4,
-        require = 1)
+        index = 4)
     private Optional<RegistryEntry<Enchantment>> enchanttweaker$disableEnchantments$filterExplicitLoot(
         Optional<RegistryEntry<Enchantment>> selected, ItemStack stack, LootContext context) {
-        if (enchantments.isEmpty() || enchantments.get().size() == 0 || selected.isEmpty()) {
+        if (enchantments.isEmpty() || selected.isEmpty())
             return selected;
-        }
-
         Set<Identifier> disabled = ADUtils.disabledEnchantments();
-        if (disabled.isEmpty())
+        if (!ADUtils.containsEnchantment(disabled, selected.get().value()))
             return selected;
-        Identifier selectedId = Registries.ENCHANTMENT.getId(selected.get().value());
-        if (selectedId == null || !disabled.contains(selectedId))
-            return selected;
-
-        return Util.getRandomOrEmpty(enchantments.get().stream().filter(entry -> {
-            Identifier id = Registries.ENCHANTMENT.getId(entry.value());
-            return id == null || !disabled.contains(id);
-        }).toList(), context.getRandom());
+        return Util.getRandomOrEmpty(
+            enchantments.get().stream().filter(entry -> !ADUtils.containsEnchantment(disabled, entry.value())).toList(),
+            context.getRandom());
     }
 }

@@ -20,7 +20,7 @@ public abstract class DisableEnchantmentsMixin {
 
     @Unique
     private boolean enchanttweaker$isDisabled() {
-        return ADUtils.isEnchantmentDisabled((Enchantment) (Object) this);
+        return ADUtils.containsEnchantment(ADUtils.disabledEnchantments(), (Enchantment) (Object) this);
     }
 
     @Inject(
