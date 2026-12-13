@@ -37,7 +37,8 @@ public abstract class ShinyNameMixin {
     @Inject(
         method = "getName(I)Lnet/minecraft/text/Text;",
         at = @At("TAIL"))
-    private void getName(int level, CallbackInfoReturnable<Text> cir, @Local MutableText mutableText) {
+    private void enchanttweaker$shinyName$styleName(int level, CallbackInfoReturnable<Text> cir,
+        @Local MutableText mutableText) {
         if (!ETConfig.enabled("shiny_name"))
             return;
         ADShiny.applyNameStyle(mutableText, level, this.getMaxLevel(), this.isCursed(),

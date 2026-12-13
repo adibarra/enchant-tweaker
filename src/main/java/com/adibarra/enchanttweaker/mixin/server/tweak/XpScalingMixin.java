@@ -30,8 +30,6 @@ public abstract class XpScalingMixin {
             return;
         int base = ETConfig.getOrDefault("xp_scaling_base", 7);
         int step = ETConfig.getOrDefault("xp_scaling_step", 2);
-        // long math avoids int overflow
-        // clamp the result to the valid range
-        cir.setReturnValue((int) Math.clamp((long) base + (long) step * experienceLevel, 1, Integer.MAX_VALUE));
+        cir.setReturnValue(Math.clamp((long) base + (long) step * experienceLevel, 1, Integer.MAX_VALUE));
     }
 }

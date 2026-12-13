@@ -23,7 +23,7 @@ public abstract class NotTooExpensiveMixin {
         constant = @Constant(
             intValue = 40,
             ordinal = 0))
-    private int notTooExpensiveClient(int orig) {
+    private int enchanttweaker$notTooExpensive$modifyTooExpensive(int orig) {
         return AnvilCost.tooExpensiveThreshold(orig);
     }
 }

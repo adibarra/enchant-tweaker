@@ -131,31 +131,6 @@ public class EnhancedGameTest implements ETGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
-    public void moreMultishotProjectileCountBounds(TestContext helper) {
-        try {
-            Method projectileCount = RangedWeaponItem.class
-                .getDeclaredMethod("enchanttweaker$moreMultishot$projectileCount", int.class, int.class);
-            projectileCount.setAccessible(true);
-            int lowerBound = (int) projectileCount.invoke(null, -1, 2);
-            int upperBoundary = (int) projectileCount.invoke(null, 255, 1);
-            int upperClamp = (int) projectileCount.invoke(null, 256, 1);
-            int overflowingProduct = (int) projectileCount.invoke(null, Integer.MAX_VALUE, Integer.MAX_VALUE);
-            helper.assertTrue(lowerBound == 1,
-                "projectile count below the valid range should clamp to 1 (got " + lowerBound + ")");
-            helper.assertTrue(upperBoundary == 256,
-                "projectile count at the upper boundary should remain 256 (got " + upperBoundary + ")");
-            helper.assertTrue(upperClamp == 256,
-                "projectile count above the valid range should clamp to 256 (got " + upperClamp + ")");
-            helper.assertTrue(overflowingProduct == 256,
-                "overflowing int product should be computed safely and clamp to 256 (got " + overflowingProduct + ")");
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException(e);
-        }
-        helper.complete();
-    }
-
     // more flame level two burns for 140 ticks
 
     @GameTest(

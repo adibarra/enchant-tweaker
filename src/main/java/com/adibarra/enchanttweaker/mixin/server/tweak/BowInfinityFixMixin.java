@@ -29,12 +29,7 @@ public abstract class BowInfinityFixMixin {
     private boolean enchanttweaker$bowInfinityFix$fireNoArrow(boolean orig, @Local ItemStack stack) {
         if (!ETConfig.enabled("bow_infinity_fix"))
             return orig;
-        if (ETConfig.enabled("more_infinity"))
-            return orig;
-        if (EnchantmentHelper.getLevel(Enchantments.INFINITY, stack) > 0) {
-            return false;
-        }
-        return orig;
+        return orig && EnchantmentHelper.getLevel(Enchantments.INFINITY, stack) == 0;
     }
 
     /** the draw-gate fix above only allows `use()` to start drawing the bow */
@@ -47,8 +42,6 @@ public abstract class BowInfinityFixMixin {
         argsOnly = true,
         ordinal = 0) ItemStack stack) {
         if (!ETConfig.enabled("bow_infinity_fix"))
-            return orig;
-        if (ETConfig.enabled("more_infinity"))
             return orig;
         if (orig.isEmpty() && EnchantmentHelper.getLevel(Enchantments.INFINITY, stack) > 0) {
             return new ItemStack(Items.ARROW);

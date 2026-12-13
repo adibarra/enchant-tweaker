@@ -29,7 +29,7 @@ public abstract class MoreFireProtectionMixin {
             return;
         int level = EnchantmentHelper.getEquipmentLevel(Enchantments.FIRE_PROTECTION, entity);
         if (level > 0) {
-            double base = Math.clamp(ETConfig.getOrDefault("more_fire_protection_base", 0.85), 0.0, 1.0);
+            double base = ETConfig.getOrDefault("more_fire_protection_base", 0.85);
             cir.setReturnValue((int) (duration * Math.pow(base, level)));
         }
     }

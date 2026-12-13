@@ -39,7 +39,7 @@ public abstract class MoreFlameMixin implements FlameLevelAccess {
         CallbackInfo ci) {
         if (!ETConfig.enabled("more_flame"))
             return;
-        enchanttweaker$setFlameLevel(EnchantmentHelper.getEquipmentLevel(Enchantments.FLAME, shooter));
+        enchanttweaker$flameLevel = EnchantmentHelper.getEquipmentLevel(Enchantments.FLAME, shooter);
     }
 
     @Override
@@ -51,25 +51,22 @@ public abstract class MoreFlameMixin implements FlameLevelAccess {
     @Override
     @Unique
     public void enchanttweaker$setFlameLevel(int level) {
-        enchanttweaker$flameLevel = Math.max(0, level);
+        enchanttweaker$flameLevel = level;
     }
 
     @Inject(
         method = "writeCustomDataToNbt(Lnet/minecraft/nbt/NbtCompound;)V",
         at = @At("TAIL"))
     private void enchanttweaker$moreFlame$writeLevel(NbtCompound nbt, CallbackInfo ci) {
-        if (enchanttweaker$flameLevel > 0) {
+        if (enchanttweaker$flameLevel > 0)
             nbt.putInt(FLAME_LEVEL_NBT_KEY, enchanttweaker$flameLevel);
-        } else {
-            nbt.remove(FLAME_LEVEL_NBT_KEY);
-        }
     }
 
     @Inject(
         method = "readCustomDataFromNbt(Lnet/minecraft/nbt/NbtCompound;)V",
         at = @At("TAIL"))
     private void enchanttweaker$moreFlame$readLevel(NbtCompound nbt, CallbackInfo ci) {
-        enchanttweaker$setFlameLevel(nbt.getInt(FLAME_LEVEL_NBT_KEY));
+        enchanttweaker$flameLevel = nbt.getInt(FLAME_LEVEL_NBT_KEY);
     }
 
     @ModifyConstant(
@@ -87,9 +84,8 @@ public abstract class MoreFlameMixin implements FlameLevelAccess {
     private int enchanttweaker$moreFlame$modifyBurnTime(int orig) {
         if (!ETConfig.enabled("more_flame"))
             return orig;
-        int perLevel = ETConfig.getOrDefault("more_flame_per_level", 2);
-        long extra = (long) Math.max(0, perLevel) * Math.max(0L, (long) enchanttweaker$flameLevel - 1);
-        long seconds = (long) orig + extra;
-        return (int) Math.clamp(seconds, orig, Integer.MAX_VALUE / 20);
+        long extraLevels = Math.max(0L, (long) enchanttweaker$flameLevel - 1);
+        long seconds = orig + ETConfig.getOrDefault("more_flame_per_level", 2) * extraLevels;
+        return (int) Math.min(seconds, Integer.MAX_VALUE / 20);
     }
 }
