@@ -11,27 +11,31 @@ import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
-import com.adibarra.enchanttweaker.AnvilRepairHandler;
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.ETMixinPlugin;
 import com.adibarra.utils.ADConfig;
-import com.adibarra.utils.ADText;
 
 /** reports active settings, conflicts, and config details */
-public class DiagnoseCommand implements Command<ServerCommandSource> {
-
-    @Override
-    public int run(CommandContext<ServerCommandSource> context) {
+public final class DiagnoseCommand {
+    /**
+     * sends the diagnostics report
+     *
+     * @param context
+     *            the command context
+     * @return always 1
+     */
+    public static int run(CommandContext<ServerCommandSource> context) {
         ADConfig config = ETConfig.storage();
         List<Text> msg = new ArrayList<>();
 
         Map<String, String> activeCompat = ETConfig.compatOverrides();
 
         header(msg, "Mod Status");
-        row(msg, "saved mod_enabled", ADText.colorValue(ETConfig.savedValues().getOrDefault("mod_enabled", "false")));
-        row(msg, "startup enabled", ADText.colorValue(Boolean.toString(ETConfig.startupEnabled())));
-        row(msg, "effective mod_enabled", ADText.colorValue(Boolean.toString(ETConfig.enabled("mod_enabled"))));
+        row(msg, "saved mod_enabled",
+            CommandFeedback.value(ETConfig.savedValues().getOrDefault("mod_enabled", "false")));
+        row(msg, "startup enabled", CommandFeedback.value(Boolean.toString(ETConfig.startupEnabled())));
+        row(msg, "effective mod_enabled", CommandFeedback.value(Boolean.toString(ETConfig.enabled("mod_enabled"))));
         row(msg, "applied mixins",
             Text.literal(String.valueOf(ETMixinPlugin.getNumMixins())).formatted(Formatting.AQUA));
 
@@ -54,7 +58,7 @@ public class DiagnoseCommand implements Command<ServerCommandSource> {
         if (!anyDifference)
             msg.add(Text.literal("\n  (none)").formatted(Formatting.DARK_GRAY));
 
-        header(msg, "Active COMPAT Overrides");
+        header(msg, "Compatibility Overrides");
         if (activeCompat.isEmpty()) {
             msg.add(Text.literal("\n  (none)").formatted(Formatting.DARK_GRAY));
         } else {
@@ -66,7 +70,7 @@ public class DiagnoseCommand implements Command<ServerCommandSource> {
         }
 
         header(msg, "Anvil Repair");
-        row(msg, "anvil_repair", ADText.colorValue(Boolean.toString(ETConfig.enabled("anvil_repair"))));
+        row(msg, "anvil_repair", CommandFeedback.value(Boolean.toString(ETConfig.enabled("anvil_repair"))));
         int repairCost = ETConfig.getOrDefault("anvil_repair_ingot_cost", 9);
         String costNote;
         if (repairCost <= 0) {
@@ -75,16 +79,15 @@ public class DiagnoseCommand implements Command<ServerCommandSource> {
             int blocks = repairCost / 9;
             costNote = " (payable with " + blocks + " iron block" + (blocks == 1 ? "" : "s") + ")";
         } else {
-            costNote = " (not block-payable)";
+            costNote = " (cannot be paid with iron blocks)";
         }
         row(msg, "cost", Text.literal(repairCost + " ingots" + costNote).formatted(Formatting.BLUE));
-        row(msg, "handler registered", ADText.colorValue(String.valueOf(AnvilRepairHandler.isRegistered())));
 
         header(msg, "Config File");
         row(msg, "path", Text.literal(config.getConfigPath()).formatted(Formatting.AQUA));
         row(msg, "keys", Text.literal(String.valueOf(config.getKeys().size())).formatted(Formatting.AQUA));
-        row(msg, "config_version", ADText.colorValue(config.getOrDefault("config_version", "?")));
-        row(msg, "loaded", ADText.colorValue(Boolean.toString(config.isLoaded())));
+        row(msg, "config_version", CommandFeedback.value(config.getOrDefault("config_version", "?")));
+        row(msg, "loaded", CommandFeedback.value(Boolean.toString(config.isLoaded())));
 
         CommandFeedback.feedback(context.getSource(), msg);
         return Command.SINGLE_SUCCESS;

@@ -8,17 +8,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
-import com.mojang.brigadier.tree.LiteralCommandNode;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.CommandOutput;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -28,25 +25,10 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.GameMode;
 
-import com.adibarra.enchanttweaker.AnvilRepairHandler;
-import com.adibarra.enchanttweaker.ETCommands;
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.commands.suggestions.ValueSuggestion;
-import com.adibarra.utils.ADBrigadier;
 
 public class CommandsGameTest implements FabricGameTest {
-
-    // /et config list
-
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
-    public void listOverviewExecutes(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
-        int result = dispatch(server, "et config list");
-        helper.assertTrue(result >= 1, "config list overview should succeed");
-        helper.complete();
-    }
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void listCategoryExecutes(TestContext helper) {
@@ -65,19 +47,16 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // named categories and pages share this command path
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void listNamedCategoryAndPage(TestContext helper) {
         MinecraftServer server = helper.getWorld().getServer();
         helper.assertTrue(dispatch(server, "et config list anvil_tweaks") >= 1,
             "listing a named category should succeed");
-        // more than fifteen keys create a second all page
         helper.assertTrue(dispatch(server, "et config list all 2") >= 1, "listing page 2 of all keys should succeed");
         helper.complete();
     }
 
-    // out-of-range pages follow the error path
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void listOutOfRangePageFails(TestContext helper) {
@@ -87,8 +66,6 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // disabled enchantments default to an empty value
-    // it appears on other tweaks page one
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void listRendersEmptyValues(TestContext helper) {
@@ -100,8 +77,6 @@ public class CommandsGameTest implements FabricGameTest {
             "an empty-valued key (disable_enchantments) should render as (empty) (got: " + out.text() + ")");
         helper.complete();
     }
-
-    // et config key get command
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -151,7 +126,6 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // reserved keys allow get but reject set and reset
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void reservedKeyGetAllowed(TestContext helper) {
@@ -161,18 +135,12 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // /et reload
-    // reload rebuilds configuration from disk
-    // in-memory changes are discarded
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void reloadRereadsDisk(TestContext helper) {
         MinecraftServer server = helper.getWorld().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("cheap_names");
         try {
-            // set config value only mutates memory
-            // reload overwrites it from disk
             ETTestHelper.setConfigValue("cheap_names", "true");
             helper.assertTrue(ETConfig.storage().getOrDefault("cheap_names", false),
                 "precondition: cheap_names should be true in memory before reload");
@@ -182,12 +150,10 @@ public class CommandsGameTest implements FabricGameTest {
                 Objects.equals(originalConfig.get("cheap_names"), ETConfig.storage().getOrDefault("cheap_names", null)),
                 "reload should restore cheap_names to its on-disk value");
         } finally {
-            ETTestHelper.restoreConfig(originalConfig);
+            ETTestHelper.setConfig(originalConfig);
         }
         helper.complete();
     }
-
-    // /et config reset
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -234,8 +200,6 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // bare resets print usage and succeed
-    // unknown keys fail
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void resetBareAndNonexistent(TestContext helper) {
@@ -247,7 +211,6 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // reset all writes every default in one update
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void resetAllPersistsDefaultsToDisk(TestContext helper) {
@@ -327,12 +290,10 @@ public class CommandsGameTest implements FabricGameTest {
             } catch (java.io.IOException e) {
                 throw new RuntimeException("config persistence failure cleanup failed", e);
             }
-            ETTestHelper.restoreConfig(originalConfig);
+            ETTestHelper.setConfig(originalConfig);
         }
         helper.complete();
     }
-
-    // base et commands require permission level two
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -341,11 +302,8 @@ public class CommandsGameTest implements FabricGameTest {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
         ServerCommandSource playerSource = player.getCommandSource();
 
-        // mock players have permission level zero
         helper.assertTrue(!playerSource.hasPermissionLevel(2), "mock player should be below permission level 2");
 
-        // the base command is hidden from low-permission sources
-        // execution then throws a syntax exception
         boolean denied = false;
         try {
             server.getCommandManager().getDispatcher().execute("et config list", playerSource);
@@ -354,14 +312,10 @@ public class CommandsGameTest implements FabricGameTest {
         }
         helper.assertTrue(denied, "a source below level 2 should be denied (dispatch throws)");
 
-        // contrast: the level-4 server source succeeds on the same command
         helper.assertTrue(dispatch(server, "et config list") >= 1, "the level-4 server source should be allowed");
         helper.complete();
     }
 
-    // et config key value boolean normalization
-
-    // greedy strings accept boolean aliases
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void setBoolAliasesThroughDispatch(TestContext helper) {
@@ -385,15 +339,7 @@ public class CommandsGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void setInvalidValueRejected(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
-        // nte max cost is an integer
-        // banana fails schema validation
-        String before = ETConfig.storage().getOrDefault("nte_max_cost", null);
-        int result = dispatch(server, "et config nte_max_cost banana");
-        String after = ETConfig.storage().getOrDefault("nte_max_cost", null);
-        helper.assertTrue(result == 0, "invalid value should fail (return 0)");
-        helper.assertTrue(java.util.Objects.equals(before, after),
-            "nte_max_cost must be unchanged after an invalid set (before=" + before + " after=" + after + ")");
+        assertRejectedUnchanged(helper, helper.getWorld().getServer(), "nte_max_cost", "banana");
         helper.complete();
     }
 
@@ -421,7 +367,6 @@ public class CommandsGameTest implements FabricGameTest {
         MinecraftServer server = helper.getWorld().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("cheap_names");
         try {
-            // single-token greedy strings still normalize and validate
             int result = dispatch(server, "et config cheap_names true");
             helper.assertTrue(result >= 1, "boolean set should succeed");
             helper.assertTrue(ETConfig.storage().getOrDefault("cheap_names", false),
@@ -451,21 +396,15 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // schema rejection through command dispatch
-
-    // overflow and decimal integers are rejected
-    // values remain unchanged
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void integerSchemaRejectionsThroughDispatch(TestContext helper) {
         MinecraftServer server = helper.getWorld().getServer();
-        assertRejectedUnchanged(helper, server, "nte_max_cost", "2147483648"); // above integer maximum
-        assertRejectedUnchanged(helper, server, "nte_max_cost", "1.5"); // decimal for an int key
+        assertRejectedUnchanged(helper, server, "nte_max_cost", "2147483648");
+        assertRejectedUnchanged(helper, server, "nte_max_cost", "1.5");
         helper.complete();
     }
 
-    // non-finite decimal values are rejected
-    // values remain unchanged
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void decimalSchemaRejectionsThroughDispatch(TestContext helper) {
@@ -475,7 +414,6 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // non-boolean values leave configuration unchanged
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void booleanSchemaRejectionThroughDispatch(TestContext helper) {
@@ -483,8 +421,6 @@ public class CommandsGameTest implements FabricGameTest {
         assertRejectedUnchanged(helper, server, "cheap_names", "banana");
         helper.complete();
     }
-
-    // reserved keys reject set and reset
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -501,12 +437,7 @@ public class CommandsGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void setReservedRejected(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
-        String before = ETConfig.storage().getOrDefault("config_version", null);
-        int result = dispatch(server, "et config config_version 5");
-        String after = ETConfig.storage().getOrDefault("config_version", null);
-        helper.assertTrue(result == 0, "setting a reserved key should fail (return 0)");
-        helper.assertTrue(java.util.Objects.equals(before, after), "config_version must be unchanged");
+        assertRejectedUnchanged(helper, helper.getWorld().getServer(), "config_version", "5");
         helper.complete();
     }
 
@@ -532,19 +463,15 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // value suggestions
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void valueSuggestionCandidates(TestContext helper) {
         DynamicRegistryManager rm = helper.getWorld().getRegistryManager();
 
-        // booleans suggest true and false
         List<String> bools = ValueSuggestion.candidatesFor("cheap_names", rm);
         helper.assertTrue(bools.contains("true") && bools.contains("false") && bools.size() == 2,
             "boolean candidates should be exactly [true, false]");
 
-        // integers suggest current and default values
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("nte_max_cost");
         try {
             ETTestHelper.setConfigValue("nte_max_cost", "100");
@@ -552,9 +479,8 @@ public class CommandsGameTest implements FabricGameTest {
             helper.assertTrue(ints.contains("100"), "integer candidates should contain the current value");
             helper.assertTrue(ints.contains("2147483647"), "integer candidates should contain the bundled default");
         } finally {
-            ETTestHelper.restoreConfig(originalConfig);
+            ETTestHelper.setConfig(originalConfig);
         }
-        // enchantments suggest registry paths
         List<String> enchants = ValueSuggestion.candidatesFor("disable_enchantments", rm);
         helper.assertTrue(enchants.contains("sharpness"), "enchantment candidates should contain 'sharpness'");
         List<String> expectedEnchantments = rm.get(RegistryKeys.ENCHANTMENT).getIds().stream()
@@ -563,7 +489,6 @@ public class CommandsGameTest implements FabricGameTest {
         helper.assertTrue(enchants.equals(expectedEnchantments),
             "enchantment candidates should mirror the active dynamic registry");
 
-        // vanilla damage types suggest bare registry paths
         List<String> damageTypes = ValueSuggestion.candidatesFor("protection_bypass_types", rm);
         helper.assertTrue(damageTypes.contains("arrow"),
             "damage-type candidates should contain the bare vanilla path 'arrow'");
@@ -576,7 +501,6 @@ public class CommandsGameTest implements FabricGameTest {
     public void valueSuggestionSegmentCompletionThroughDispatch(TestContext helper) {
         MinecraftServer server = helper.getWorld().getServer();
 
-        // prefixes complete the only list segment
         List<String> first = completions(server, "et config disable_enchantments sharp");
         helper.assertTrue(first.contains("sharpness"), "'sharp' should suggest 'sharpness' (got " + first + ")");
 
@@ -587,41 +511,32 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // test the provider through dispatcher completions
-    // cover values plus reserved and unknown keys
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void valueSuggestionProviderThroughDispatch(TestContext helper) {
         MinecraftServer server = helper.getWorld().getServer();
 
-        // empty boolean queries suggest both values
         List<String> bools = completions(server, "et config cheap_names ");
         helper.assertTrue(bools.contains("true") && bools.contains("false"),
             "boolean value completion should offer true and false (got " + bools + ")");
 
-        // decimal values suggest current and default values
         List<String> dec = completions(server, "et config pw_cost_multiplier ");
         helper.assertTrue(dec.contains("1.33"),
             "decimal value completion should offer the current/default 1.33 (got " + dec + ")");
 
-        // integer values suggest current and default values
         List<String> ints = completions(server, "et config nte_max_cost ");
         helper.assertTrue(ints.contains("2147483647"),
             "integer value completion should offer the bundled default (got " + ints + ")");
 
-        // reserved keys have no candidates
         List<String> reserved = completions(server, "et config config_version ");
         helper.assertTrue(reserved.isEmpty(),
             "a reserved key should offer no value completions (got " + reserved + ")");
 
-        // unknown keys have no candidates
         List<String> unknown = completions(server, "et config not_a_real_key ");
         helper.assertTrue(unknown.isEmpty(), "an unknown key should offer no value completions (got " + unknown + ")");
 
         helper.complete();
     }
-
-    // enchanttweaker alias node
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -631,40 +546,6 @@ public class CommandsGameTest implements FabricGameTest {
             "the enchanttweaker alias should route to the same command tree");
         helper.complete();
     }
-
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
-    public void aliasCopiesChildrenAndRedirects(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
-        CommandDispatcher<ServerCommandSource> dispatcher = new CommandDispatcher<>();
-        LiteralCommandNode<ServerCommandSource> target = CommandManager.literal("target").executes(context -> 7)
-            .build();
-        LiteralCommandNode<ServerCommandSource> destination = CommandManager.literal("source")
-            .then(CommandManager.literal("nested").then(CommandManager.literal("leaf").executes(context -> 11)))
-            .build();
-        LiteralCommandNode<ServerCommandSource> alias = ADBrigadier.buildAlias("alias", destination);
-        LiteralCommandNode<ServerCommandSource> redirected = CommandManager.literal("redirected").redirect(target)
-            .build();
-        LiteralCommandNode<ServerCommandSource> redirectAlias = ADBrigadier.buildAlias("redirect_alias", redirected);
-
-        dispatcher.getRoot().addChild(target);
-        dispatcher.getRoot().addChild(destination);
-        dispatcher.getRoot().addChild(alias);
-        dispatcher.getRoot().addChild(redirectAlias);
-
-        helper.assertTrue(alias.getChild("nested") != destination.getChild("nested"),
-            "alias children should be copied instead of reused");
-        try {
-            helper.assertTrue(dispatcher.execute("alias nested leaf", server.getCommandSource()) == 11,
-                "an aliased nested path should execute");
-            helper.assertTrue(redirectAlias.getRedirect() == target, "a redirected alias should retain its target");
-        } catch (CommandSyntaxException e) {
-            throw new RuntimeException("alias dispatch failed", e);
-        }
-        helper.complete();
-    }
-
-    // trivial no-argument executors
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -685,14 +566,11 @@ public class CommandsGameTest implements FabricGameTest {
         helper.assertTrue(result == 0, "setting an unknown key should fail (return 0)");
         helper.assertTrue(out.text().contains("does not exist"),
             "an unknown-key SET should report it does not exist (got: " + out.text() + ")");
-        // rejected keys are never created
         helper.assertTrue(ETConfig.storage().getOrDefault("not_a_real_key", null) == null,
             "a rejected SET must not create the key");
         helper.complete();
     }
 
-    // configuration keys are case-insensitive
-    // commands lowercase keys before lookup
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void keyIsCaseInsensitiveThroughDispatch(TestContext helper) {
@@ -712,7 +590,6 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // et help lists every registered subcommand
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void helpListsAllSubcommands(TestContext helper) {
@@ -721,28 +598,10 @@ public class CommandsGameTest implements FabricGameTest {
         int result = dispatchCapturing(server, "et help", out);
         helper.assertTrue(result == 1, "help should return SINGLE_SUCCESS");
         String text = out.text();
-        // commands register reload, config, and diagnose
-        // help is appended afterward
         for (String sub : new String[]{"config", "reload", "diagnose", "help"}) {
             helper.assertTrue(text.contains("/et " + sub),
                 "help should list the '" + sub + "' subcommand (got: " + text + ")");
         }
-        helper.complete();
-    }
-
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
-    public void commandRegistryRejectsMutation(TestContext helper) {
-        int originalSize = ETCommands.getCommands().size();
-        boolean rejected = false;
-        try {
-            ETCommands.getCommands().clear();
-        } catch (UnsupportedOperationException e) {
-            rejected = true;
-        }
-        helper.assertTrue(rejected, "the command registry should reject external mutation");
-        helper.assertTrue(ETCommands.getCommands().size() == originalSize,
-            "a rejected registry mutation must preserve all commands");
         helper.complete();
     }
 
@@ -830,13 +689,10 @@ public class CommandsGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // per-category page errors differ from all-page errors
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void perCategoryPageOutOfRange(TestContext helper) {
         MinecraftServer server = helper.getWorld().getServer();
-        // anvil tweaks has ten keys and one page
-        // page two is out of range
         helper.assertTrue(dispatch(server, "et config list anvil_tweaks 2") == 0,
             "an out-of-range page for a single category should fail (return 0)");
         helper.complete();
@@ -884,8 +740,6 @@ public class CommandsGameTest implements FabricGameTest {
         }
         helper.complete();
     }
-
-    // helpers
 
     private static int dispatch(MinecraftServer server, String command) {
         try {

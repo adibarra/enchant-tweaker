@@ -5,9 +5,6 @@ import java.util.Set;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.registry.Registries;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.text.MutableText;
 import net.minecraft.util.Identifier;
 
 import com.adibarra.enchanttweaker.ETConfig;
@@ -60,22 +57,6 @@ public class ADUtils {
             return false;
         Identifier id = Registries.ENCHANTMENT.getId(enchantment);
         return id != null && ids.contains(id);
-    }
-
-    /**
-     * broadcasts a message to all ops on the server
-     *
-     * @param server
-     *            the server to broadcast to
-     * @param msg
-     *            the message to broadcast
-     */
-    public static void broadcastOps(MinecraftServer server, MutableText msg) {
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            if (server.getPlayerManager().isOperator(player.getGameProfile())) {
-                player.sendMessage(msg);
-            }
-        }
     }
 
     /**
