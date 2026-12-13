@@ -194,6 +194,9 @@ final class ETConfigOptions {
         list(options, "disable_enchantments", category, "Disabled Enchantment IDs",
             "Enchantment IDs to block, separated by commas. Leave it empty to block nothing. An ID like mending means minecraft:mending, and example:mending matches only that exact ID. Datapacks can also block enchantments with the #enchanttweaker:disabled tag.",
             "disable_enchantments_enabled");
+        flag(options, "enforce_existing", false, category, "Enforce on Existing Items",
+            "Items that already have a disabled enchantment, or a level above its maximum, act as if the enchantment is gone or at its maximum. The items themselves don't change, so turning this off restores them.",
+            "mod_enabled", null);
         flag(options, "axes_not_tools", false, category, "Axes Are Not Tools",
             "Axes no longer lose double durability when you hit mobs with them. Turn on Axe Weapons too if you want weapon enchantments on axes.",
             "mod_enabled", null);
