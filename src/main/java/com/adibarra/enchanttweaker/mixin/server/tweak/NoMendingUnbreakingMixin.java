@@ -1,13 +1,13 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.registry.Registries;
+import net.minecraft.enchantment.Enchantments;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description make mending and unbreaking enchantments mutually exclusive
@@ -23,15 +23,11 @@ public abstract class NoMendingUnbreakingMixin {
         cancellable = true)
     private void enchanttweaker$noMendingUnbreaking$blockCoexist(Enchantment other,
         CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getMixinConfig("NoMendingUnbreakingMixin"))
+        if (!ETConfig.enabled("no_mending_unbreaking"))
             return;
-        String selfId = Registries.ENCHANTMENT.getKey((Enchantment) (Object) this).map(key -> key.getValue().toString())
-            .orElse(null);
-        String otherId = Registries.ENCHANTMENT.getKey(other).map(key -> key.getValue().toString()).orElse(null);
-        if (selfId == null || otherId == null)
-            return;
-        if ((selfId.equals("minecraft:mending") && otherId.equals("minecraft:unbreaking"))
-            || (selfId.equals("minecraft:unbreaking") && otherId.equals("minecraft:mending"))) {
+        Enchantment self = (Enchantment) (Object) this;
+        if ((self == Enchantments.MENDING && other == Enchantments.UNBREAKING)
+            || (self == Enchantments.UNBREAKING && other == Enchantments.MENDING)) {
             cir.setReturnValue(false);
         }
     }
