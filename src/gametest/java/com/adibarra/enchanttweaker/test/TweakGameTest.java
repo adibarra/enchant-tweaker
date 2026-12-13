@@ -852,14 +852,11 @@ public class TweakGameTest implements ETGameTest {
             user.equipStack(EquipmentSlot.CHEST, chest);
             try {
                 float attackerHealth = attacker.getHealth();
-                int armorDamage = 0;
-                for (int attempt = 0; attempt < 100 && armorDamage == 0; attempt++) {
-                    EnchantmentHelper.onUserDamaged(user, attacker);
-                    armorDamage = user.getEquippedStack(EquipmentSlot.CHEST).getDamage();
-                }
-                helper.assertTrue(attacker.getHealth() == attackerHealth,
-                    "NoThornsBacklash must not damage the attacker");
-                helper.assertTrue(armorDamage > 0, "NoThornsBacklash must preserve Thorns armor durability damage");
+                EnchantmentHelper.onUserDamaged(user, attacker);
+                helper.assertTrue(attacker.getHealth() < attackerHealth,
+                    "NoThornsBacklash must still let Thorns hurt the attacker");
+                helper.assertTrue(user.getEquippedStack(EquipmentSlot.CHEST).getDamage() == 0,
+                    "NoThornsBacklash must stop Thorns from wearing down the armor");
             } finally {
                 ETTestHelper.setFeature("no_thorns_backlash", false);
             }
