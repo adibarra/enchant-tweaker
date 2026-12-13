@@ -43,6 +43,7 @@
     "server.tweak.NoThornsBacklashMixin",
     "server.tweak.TridentWeaponsMixin",
     "server.tweak.VillagerTradeLimitsMixin",
+    "server.tweak.MerchantOfferSyncMixin",
     "server.tweak.XpScalingMixin"
   ],
   "client": [
