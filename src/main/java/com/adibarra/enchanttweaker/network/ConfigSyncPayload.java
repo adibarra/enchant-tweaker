@@ -21,8 +21,7 @@ public record ConfigSyncPayload(int version, Map<String, String> configData) imp
         configData = Map.copyOf(configData);
     }
 
-    public static final int PROTOCOL_VERSION = 1;
-    public static final int MAX_CONFIG_ENTRIES = 256;
+    public static final int PROTOCOL_VERSION = 2;
 
     public static final CustomPayload.Id<ConfigSyncPayload> ID = new CustomPayload.Id<>(
         Identifier.of("enchanttweaker", "config_sync_v" + PROTOCOL_VERSION));
@@ -33,8 +32,9 @@ public record ConfigSyncPayload(int version, Map<String, String> configData) imp
     }
 
     public static final PacketCodec<RegistryByteBuf, ConfigSyncPayload> CODEC = PacketCodec.of((value, buf) -> {
-        if (value.configData().size() > MAX_CONFIG_ENTRIES)
-            throw new IllegalArgumentException("Config sync payload has too many entries");
+        String error = ConfigSyncLimits.validationError(value.configData());
+        if (error != null)
+            throw new IllegalArgumentException(error);
         buf.writeVarInt(value.version());
         buf.writeVarInt(value.configData().size());
         value.configData().forEach((key, val) -> {
@@ -42,15 +42,18 @@ public record ConfigSyncPayload(int version, Map<String, String> configData) imp
             buf.writeString(val);
         });
     }, buf -> {
+        int payloadBytes = buf.readableBytes();
         // discard unknown protocol versions after consuming the payload
         int version = buf.readVarInt();
         if (version != PROTOCOL_VERSION) {
-            // consume the rest so Fabric does not disconnect
+            // consume the rest so fabric does not disconnect
             buf.skipBytes(buf.readableBytes());
             return new ConfigSyncPayload(version, Map.of());
         }
         int size = buf.readVarInt();
-        if (size < 0 || size > MAX_CONFIG_ENTRIES || size > buf.readableBytes() / 2)
+        if (payloadBytes > ConfigSyncLimits.MAX_ENCODED_BYTES)
+            throw new DecoderException("Config sync payload exceeds its encoded-byte limit");
+        if (size < 0 || size > ConfigSyncLimits.MAX_ENTRIES || size > buf.readableBytes() / 2)
             throw new DecoderException("Invalid config sync entry count: " + size);
         Map<String, String> map = new HashMap<>(size);
         for (int i = 0; i < size; i++) {
@@ -62,6 +65,9 @@ public record ConfigSyncPayload(int version, Map<String, String> configData) imp
         }
         if (buf.readableBytes() != 0)
             throw new DecoderException("Trailing bytes in config sync payload: " + buf.readableBytes());
+        String error = ConfigSyncLimits.validationError(map);
+        if (error != null)
+            throw new DecoderException(error);
         return new ConfigSyncPayload(version, map);
     });
 
