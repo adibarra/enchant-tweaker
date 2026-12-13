@@ -91,7 +91,7 @@ final class ETConfigPatchScreen extends Screen {
         List<Text> paragraphs = new ArrayList<>();
         paragraphs.add(description);
         paragraphs.add(ETConfigScreen.uiText("bulk.pending",
-            "Confirming edits the draft only. Save & Done is still required. Unlisted settings and the master switch are left unchanged unless listed below.")
+            "This only changes your draft, so you still need to press Save & Done. Anything not listed below stays as it is, including the master switch.")
             .formatted(Formatting.YELLOW));
         paragraphs.add(Text.empty());
         if (changes == null) {
@@ -100,8 +100,8 @@ final class ETConfigPatchScreen extends Screen {
                     "This patch contains settings that are now read-only. Leave the world before applying it.")
                 .formatted(Formatting.RED));
         } else if (changes.isEmpty()) {
-            paragraphs.add(
-                ETConfigScreen.uiText("bulk.empty", "No changes. This draft already matches the requested values."));
+            paragraphs
+                .add(ETConfigScreen.uiText("bulk.empty", "Nothing to change. Your draft already has these values."));
         } else {
             for (Change change : changes) {
                 paragraphs.add(ETConfigScreen.uiText("bulk.option", "%s / %s",
