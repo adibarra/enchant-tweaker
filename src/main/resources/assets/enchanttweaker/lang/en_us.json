@@ -1,4 +1,8 @@
 {
+  "enchanttweaker.tooltip.max": "/ %s",
+  "enchanttweaker.tooltip.capped": "/ %s (capped)",
+  "enchanttweaker.tooltip.unobtainable": "(unobtainable)",
+  "enchanttweaker.tooltip.inactive": "(inactive)",
   "config.enchanttweaker.title": "Enchant Tweaker Configuration",
   "config.enchanttweaker.search.narration": "Search names, keys, descriptions, and categories",
   "config.enchanttweaker.search.placeholder": "Search selected category...",
