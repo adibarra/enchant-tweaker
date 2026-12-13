@@ -14,28 +14,20 @@ import com.adibarra.enchanttweaker.network.ConfigSyncPayload;
 public class EnchantTweakerClient implements ClientModInitializer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EnchantTweaker.MOD_NAME);
-    private static volatile long connectionGeneration;
 
     @Override
     public void onInitializeClient() {
-        ClientPlayConnectionEvents.INIT.register((handler, client) -> {
-            connectionGeneration++;
-            ETConfig.beginConnection(client.isIntegratedServerRunning());
-        });
+        ClientPlayConnectionEvents.INIT
+            .register((handler, client) -> ETConfig.beginConnection(client.isIntegratedServerRunning()));
 
         ClientPlayNetworking.registerGlobalReceiver(ConfigSyncPayload.ID, (payload, context) -> {
-            long generation = connectionGeneration;
-            context.client().execute(() -> {
-                if (generation != connectionGeneration)
-                    return;
-                if (payload.version() != ConfigSyncPayload.PROTOCOL_VERSION) {
-                    LOGGER.warn("{}Unsupported config protocol {}. Using vanilla server behavior.",
-                        EnchantTweaker.PREFIX, payload.version());
-                    ETConfig.markUnsupported();
-                    return;
-                }
-                ETConfig.syncConfigFrom(payload.configData());
-            });
+            if (payload.version() != ConfigSyncPayload.PROTOCOL_VERSION) {
+                LOGGER.warn("{}Unsupported config protocol {}. Using vanilla server behavior.", EnchantTweaker.PREFIX,
+                    payload.version());
+                ETConfig.markUnsupported();
+                return;
+            }
+            ETConfig.syncConfigFrom(payload.configData());
         });
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
@@ -44,7 +36,6 @@ public class EnchantTweakerClient implements ClientModInitializer {
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            connectionGeneration++;
             if (ETConfig.connectionState() != ETConfig.ConnectionState.LOCAL)
                 ETConfig.restoreLocalConfig();
         });

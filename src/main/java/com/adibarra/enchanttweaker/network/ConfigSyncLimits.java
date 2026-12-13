@@ -8,7 +8,6 @@ import io.netty.buffer.ByteBufUtil;
 public final class ConfigSyncLimits {
     public static final int MAX_ENTRIES = 256;
     public static final int MAX_STRING_LENGTH = 32767;
-    // leaves room for the payload id under minecraft's 1 mib limit
     public static final int MAX_ENCODED_BYTES = 1_000_000;
 
     private ConfigSyncLimits() {
@@ -16,17 +15,12 @@ public final class ConfigSyncLimits {
 
     /** returns an error message, or null when the snapshot fits */
     public static String validationError(Map<String, String> values) {
-        if (values == null)
-            return "Configuration snapshot is missing";
         if (values.size() > MAX_ENTRIES)
             return "Configuration snapshot exceeds " + MAX_ENTRIES + " server settings";
-        // any protocol version int fits in five varint bytes
         int bytes = 5 + varIntSize(values.size());
         for (Map.Entry<String, String> entry : values.entrySet()) {
             String key = entry.getKey();
             String value = entry.getValue();
-            if (key == null || value == null)
-                return "Configuration snapshot contains a null key or value";
             if (key.length() > MAX_STRING_LENGTH || value.length() > MAX_STRING_LENGTH)
                 return "Configuration keys and values must not exceed " + MAX_STRING_LENGTH + " characters";
             int keyBytes = ByteBufUtil.utf8Bytes(key);

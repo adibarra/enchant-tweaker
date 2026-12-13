@@ -2,7 +2,6 @@ package com.adibarra.enchanttweaker.network;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Objects;
 
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.RegistryByteBuf;
@@ -10,14 +9,13 @@ import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.util.Identifier;
 
+/**
+ * the server's gameplay settings, sent to each client that joins and after
+ * every change
+ */
 public record ConfigSyncPayload(int version, Map<String, String> configData) implements CustomPayload {
-
+    /** copies the map, rejecting null keys and values */
     public ConfigSyncPayload {
-        Objects.requireNonNull(configData, "configData");
-        configData.forEach((key, value) -> {
-            Objects.requireNonNull(key, "configData key");
-            Objects.requireNonNull(value, "configData value");
-        });
         configData = Map.copyOf(configData);
     }
 
@@ -43,31 +41,24 @@ public record ConfigSyncPayload(int version, Map<String, String> configData) imp
         });
     }, buf -> {
         int payloadBytes = buf.readableBytes();
-        // discard unknown protocol versions after consuming the payload
         int version = buf.readVarInt();
         if (version != PROTOCOL_VERSION) {
-            // consume the rest so fabric does not disconnect
             buf.skipBytes(buf.readableBytes());
             return new ConfigSyncPayload(version, Map.of());
         }
-        int size = buf.readVarInt();
         if (payloadBytes > ConfigSyncLimits.MAX_ENCODED_BYTES)
             throw new DecoderException("Config sync payload exceeds its encoded-byte limit");
+        int size = buf.readVarInt();
         if (size < 0 || size > ConfigSyncLimits.MAX_ENTRIES || size > buf.readableBytes() / 2)
-            throw new DecoderException("Invalid config sync entry count: " + size);
+            throw new DecoderException("Invalid config sync entry count " + size);
         Map<String, String> map = new HashMap<>(size);
         for (int i = 0; i < size; i++) {
-            String key = Objects.requireNonNull(buf.readString(), "config sync key");
-            String value = Objects.requireNonNull(buf.readString(), "config sync value");
-            if (map.containsKey(key))
-                throw new DecoderException("Duplicate config sync key: " + key);
-            map.put(key, value);
+            String key = buf.readString();
+            if (map.put(key, buf.readString()) != null)
+                throw new DecoderException("Duplicate config sync key " + key);
         }
         if (buf.readableBytes() != 0)
-            throw new DecoderException("Trailing bytes in config sync payload: " + buf.readableBytes());
-        String error = ConfigSyncLimits.validationError(map);
-        if (error != null)
-            throw new DecoderException(error);
+            throw new DecoderException("Trailing bytes in config sync payload " + buf.readableBytes());
         return new ConfigSyncPayload(version, map);
     });
 

@@ -4,17 +4,23 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.MerchantScreenHandler;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.adibarra.enchanttweaker.ETConfigSchema.Option;
+import com.adibarra.enchanttweaker.ETConfigSchema.ValueType;
 import com.adibarra.enchanttweaker.network.ConfigSyncLimits;
+import com.adibarra.enchanttweaker.network.ConfigSyncPayload;
 import com.adibarra.utils.ADConfig;
 
 /** owns the saved config and the published effective snapshot */
@@ -24,29 +30,22 @@ public final class ETConfig {
         LOCAL, WAITING, SYNCED, UNSUPPORTED
     }
 
-    private record Snapshot(Map<String, String> saved, Map<String, String> values, Map<String, Object> typed,
-        Map<String, String> server, ConnectionState connection, long revision, long gameplayRevision) {
+    private record Snapshot(Map<String, String> saved, Map<String, String> values, Map<String, String> server,
+        ConnectionState connection, long revision, long gameplayRevision) {
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EnchantTweaker.MOD_NAME);
-    private static ADConfig storage;
-    private static boolean initialized;
-    private static volatile boolean startupEnabled;
-    private static Map<String, String> remoteValues = Map.of();
+    private static boolean startupEnabled;
     private static Map<String, String> compatibility = Map.of();
-    private static volatile Snapshot snapshot = new Snapshot(Map.of(), Map.of(), Map.of(), Map.of(),
-        ConnectionState.LOCAL, 0, 0);
+    private static ADConfig storage;
+    private static Map<String, String> remoteValues = Map.of();
+    private static volatile Snapshot snapshot = new Snapshot(Map.of(), Map.of(), Map.of(), ConnectionState.LOCAL, 0, 0);
 
     private ETConfig() {
     }
 
-    /**
-     * loads the config file once and records which features are blocked by other
-     * mods
-     */
+    /** loads the config file and records which features other mods block */
     public static synchronized void initialize() {
-        if (initialized)
-            return;
         storage = load();
         startupEnabled = storage.isLoaded() && storage.getOrDefault("mod_enabled", false);
         Map<String, String> blockers = new LinkedHashMap<>();
@@ -56,7 +55,6 @@ public final class ETConfig {
         if (loader.isModLoaded("fabrication"))
             blockers.put("not_too_expensive", "Fabrication controls the anvil limit");
         compatibility = Map.copyOf(blockers);
-        initialized = true;
         publish(ConnectionState.LOCAL);
         if (!storage.isLoaded())
             LOGGER.error("{}Configuration could not be loaded. Gameplay changes are disabled until restart.",
@@ -68,13 +66,16 @@ public final class ETConfig {
             "assets/enchanttweaker/enchant-tweaker.properties", ETConfigSchema::isDynamicKey, ETConfig::fitsSyncLimits);
     }
 
+    /**
+     * keeps saved and received settings within the sync payload limits, so any
+     * published snapshot can be sent to clients
+     */
     private static boolean fitsSyncLimits(Map<String, String> values) {
         Map<String, String> server = new LinkedHashMap<>();
-        for (ETConfigSchema.Option option : ETConfigSchema.options().values()) {
+        for (Option option : ETConfigSchema.options().values()) {
             if (option.scope() == ETConfigSchema.Scope.SERVER) {
-                // gates can turn true into the longer false, so size booleans as false
                 server.put(option.key(),
-                    option.type() == ETConfigSchema.ValueType.BOOLEAN
+                    option.type() == ValueType.BOOLEAN
                         ? "false"
                         : ETConfigSchema.effectiveValue(option.key(),
                             values.getOrDefault(option.key(), option.defaultValue())));
@@ -86,7 +87,7 @@ public final class ETConfig {
         }
         String error = ConfigSyncLimits.validationError(server);
         if (error != null)
-            LOGGER.warn("{}Configuration rejected: {}.", EnchantTweaker.PREFIX, error);
+            LOGGER.warn("{}Configuration rejected. {}.", EnchantTweaker.PREFIX, error);
         return error == null;
     }
 
@@ -151,40 +152,51 @@ public final class ETConfig {
         return snapshot.values().getOrDefault(key, fallback);
     }
 
-    /** gets an effective boolean value, or the fallback when the key is missing */
+    /** gets an effective boolean, or the fallback when it is not a boolean */
     public static boolean getOrDefault(String key, boolean fallback) {
-        Object value = snapshot.typed().get(key);
-        return value instanceof Boolean flag ? flag : fallback;
+        String value = snapshot.values().get(key);
+        if ("true".equals(value))
+            return true;
+        if ("false".equals(value))
+            return false;
+        return fallback;
     }
 
-    /** gets an effective integer value, or the fallback when the key is missing */
+    /** gets an effective integer, or the fallback when it is not an integer */
     public static int getOrDefault(String key, int fallback) {
-        Object value = snapshot.typed().get(key);
-        return value instanceof Integer number ? number : fallback;
+        String value = snapshot.values().get(key);
+        try {
+            return value == null ? fallback : Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
-    /** gets an effective decimal value, or the fallback when the key is missing */
+    /** gets an effective decimal, or the fallback when it is not a number */
     public static double getOrDefault(String key, double fallback) {
-        Object value = snapshot.typed().get(key);
-        return value instanceof Number number ? number.doubleValue() : fallback;
+        String value = snapshot.values().get(key);
+        try {
+            return value == null ? fallback : Double.parseDouble(value);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
-    /** gets an effective decimal value as a float, or the fallback when missing */
+    /** gets an effective decimal as a float, or the fallback when not a number */
     public static float getOrDefault(String key, float fallback) {
-        Object value = snapshot.typed().get(key);
-        return value instanceof Number number ? number.floatValue() : fallback;
+        return (float) getOrDefault(key, (double) fallback);
     }
 
     /**
      * gets the configured max level for a vanilla enchantment
      *
      * @param id
-     *            the enchantment id
+     *            the enchantment id, or null for an unregistered enchantment
      * @param vanillaLevel
      *            the vanilla max level
      * @return the capped level, or the vanilla level when no cap applies
      */
-    public static int getCapmodLevel(Identifier id, int vanillaLevel) {
+    public static int getCapmodLevel(@Nullable Identifier id, int vanillaLevel) {
         if (id == null || !Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()))
             return vanillaLevel;
         int cap = getOrDefault(id.getPath(), -1);
@@ -202,22 +214,15 @@ public final class ETConfig {
      * @return true if every update was saved
      */
     public static boolean apply(Map<String, String> updates, @Nullable MinecraftServer server) {
-        if (updates == null)
-            return false;
-        if (server != null && !server.isOnThread()) {
-            Map<String, String> pending = new LinkedHashMap<>(updates);
-            return server.submit(() -> apply(pending, server)).join();
-        }
-        return applyOnCurrentThread(updates, server);
+        return onServerThread(server, () -> applyNow(updates, server));
     }
 
-    private static synchronized boolean applyOnCurrentThread(Map<String, String> updates,
-        @Nullable MinecraftServer server) {
-        if (storage == null || !storage.isLoaded())
+    private static synchronized boolean applyNow(Map<String, String> updates, @Nullable MinecraftServer server) {
+        if (!storage.isLoaded())
             return false;
         Map<String, String> normalized = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : updates.entrySet()) {
-            ETConfigSchema.Option option = ETConfigSchema.option(entry.getKey());
+            Option option = ETConfigSchema.option(entry.getKey());
             if (option == null || ETConfigSchema.isReserved(option.key())
                 || (snapshot.connection() != ConnectionState.LOCAL && !ETConfigSchema.isClientLocal(option.key())))
                 return false;
@@ -225,12 +230,9 @@ public final class ETConfig {
             if (value == null || normalized.putIfAbsent(option.key(), value) != null)
                 return false;
         }
-        long previousGameplayRevision = gameplayRevision();
         if (!storage.setAllAndPersist(normalized))
             return false;
-        publish(snapshot.connection());
-        if (gameplayRevision() != previousGameplayRevision)
-            notifyServer(server);
+        republish(server);
         return true;
     }
 
@@ -242,23 +244,25 @@ public final class ETConfig {
      * @return true if the file was reloaded
      */
     public static boolean reload(@Nullable MinecraftServer server) {
-        if (server != null && !server.isOnThread())
-            return server.submit(() -> reload(server)).join();
-        return reloadOnCurrentThread(server);
+        return onServerThread(server, () -> reloadNow(server));
     }
 
-    private static synchronized boolean reloadOnCurrentThread(@Nullable MinecraftServer server) {
+    private static synchronized boolean reloadNow(@Nullable MinecraftServer server) {
         ADConfig replacement = load();
         if (!replacement.isLoaded()) {
             LOGGER.warn("{}Config reload failed. The previous configuration remains active.", EnchantTweaker.PREFIX);
             return false;
         }
-        long previousGameplayRevision = gameplayRevision();
         storage = replacement;
-        publish(snapshot.connection());
-        if (gameplayRevision() != previousGameplayRevision)
-            notifyServer(server);
+        republish(server);
         return true;
+    }
+
+    /** screen handlers and the player list belong to the server thread */
+    private static boolean onServerThread(@Nullable MinecraftServer server, BooleanSupplier action) {
+        if (server == null || server.isOnThread())
+            return action.getAsBoolean();
+        return server.submit(action::getAsBoolean).join();
     }
 
     /** republishes after in-memory storage edits */
@@ -286,22 +290,19 @@ public final class ETConfig {
 
     /** applies settings received from a remote server */
     public static synchronized void syncConfigFrom(Map<String, String> data) {
-        // the integrated server shares this class and is already authoritative
-        if (snapshot.connection() == ConnectionState.LOCAL || data == null)
+        if (snapshot.connection() == ConnectionState.LOCAL)
             return;
         Map<String, String> replacement = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : data.entrySet()) {
-            ETConfigSchema.Option option = ETConfigSchema.option(entry.getKey());
-            if (option != null && !ETConfigSchema.isClientLocal(option.key())
-                && !ETConfigSchema.isReserved(option.key())) {
-                String value = ETConfigSchema.normalizeValue(option.key(), entry.getValue());
-                if (value == null || replacement.putIfAbsent(option.key(), value) != null) {
-                    markUnsupported();
-                    return;
-                }
+            Option option = ETConfigSchema.option(entry.getKey());
+            if (option == null || ETConfigSchema.isClientLocal(option.key()) || ETConfigSchema.isReserved(option.key()))
+                continue;
+            String value = ETConfigSchema.normalizeValue(option.key(), entry.getValue());
+            if (value == null || replacement.putIfAbsent(option.key(), value) != null) {
+                markUnsupported();
+                return;
             }
         }
-        // a missing master switch never enables a remote server's features
         replacement.putIfAbsent("mod_enabled", "false");
         if (!fitsSyncLimits(replacement)) {
             markUnsupported();
@@ -314,7 +315,6 @@ public final class ETConfig {
     /** drops server settings and reloads the local file after disconnecting */
     public static synchronized void restoreLocalConfig() {
         remoteValues = Map.of();
-        // pick up disk edits made during the session, keep the old storage on failure
         ADConfig replacement = load();
         if (replacement.isLoaded())
             storage = replacement;
@@ -330,11 +330,10 @@ public final class ETConfig {
      */
     public static String reason(String key) {
         Snapshot current = snapshot;
-        ETConfigSchema.Option option = ETConfigSchema.option(key);
+        Option option = ETConfigSchema.option(key);
         if (option == null)
             return "";
-        if (option.restartRequired() && Boolean.parseBoolean(
-            ETConfigSchema.effectiveValue(option.key(), current.saved().get(option.key()))) != startupEnabled)
+        if (ETConfigSchema.needsRestart(option.key(), current.saved().get(option.key()), startupEnabled))
             return "Saved for the next restart";
         String blocker = compatibility.get(key);
         if (blocker != null)
@@ -360,78 +359,61 @@ public final class ETConfig {
         return "";
     }
 
+    private static void republish(@Nullable MinecraftServer server) {
+        long previousGameplayRevision = snapshot.gameplayRevision();
+        publish(snapshot.connection());
+        if (snapshot.gameplayRevision() != previousGameplayRevision)
+            notifyServer(server);
+    }
+
     private static void publish(ConnectionState connection) {
+        boolean local = connection == ConnectionState.LOCAL;
         Map<String, String> saved = new LinkedHashMap<>(ETConfigSchema.defaults());
-        if (storage != null && storage.isLoaded()) {
+        if (storage.isLoaded()) {
             for (Map.Entry<String, String> entry : storage.getEntries())
                 saved.put(entry.getKey(), entry.getValue());
         }
         Map<String, String> effective = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : saved.entrySet()) {
-            if (ETConfigSchema.isKnown(entry.getKey()))
-                effective.put(entry.getKey(), ETConfigSchema.effectiveValue(entry.getKey(), entry.getValue()));
-        }
-        if (connection != ConnectionState.LOCAL) {
-            effective.entrySet().removeIf(entry -> !ETConfigSchema.isClientLocal(entry.getKey()));
-            ETConfigSchema.defaults().forEach((key, value) -> {
-                if (!ETConfigSchema.isClientLocal(key))
-                    effective.put(key, value);
-            });
+        saved.forEach((key, value) -> {
+            if (ETConfigSchema.isKnown(key) && (local || ETConfigSchema.isClientLocal(key)))
+                effective.put(key, ETConfigSchema.effectiveValue(key, value));
+        });
+        if (!local) {
+            ETConfigSchema.defaults().forEach(effective::putIfAbsent);
             effective.putAll(remoteValues);
         }
-        boolean active = connection == ConnectionState.LOCAL
-            ? startupEnabled
-            : connection == ConnectionState.SYNCED && Boolean.parseBoolean(remoteValues.get("mod_enabled"));
+        boolean active = local ? startupEnabled : Boolean.parseBoolean(remoteValues.get("mod_enabled"));
         effective.put("mod_enabled", Boolean.toString(active));
         for (Map.Entry<String, String> entry : effective.entrySet()) {
-            if (ETConfigSchema.typeOf(entry.getKey()) == ETConfigSchema.ValueType.BOOLEAN
-                && !entry.getKey().equals("mod_enabled")) {
-                boolean master = ETConfigSchema.isClientLocal(entry.getKey()) ? startupEnabled : active;
-                if (!master || compatibility.containsKey(entry.getKey()))
-                    entry.setValue("false");
-            }
+            String key = entry.getKey();
+            if (key.equals("mod_enabled") || ETConfigSchema.typeOf(key) != ValueType.BOOLEAN)
+                continue;
+            boolean master = ETConfigSchema.isClientLocal(key) ? startupEnabled : active;
+            if (!master || compatibility.containsKey(key))
+                entry.setValue("false");
         }
-        for (ETConfigSchema.Option option : ETConfigSchema.options().values()) {
+        for (Option option : ETConfigSchema.options().values()) {
             String override = option.overriddenBy();
-            if (option.type() == ETConfigSchema.ValueType.BOOLEAN && override != null
-                && Boolean.parseBoolean(effective.get(override)))
+            if (option.type() == ValueType.BOOLEAN && override != null && Boolean.parseBoolean(effective.get(override)))
                 effective.put(option.key(), "false");
         }
-        Map<String, Object> typed = new LinkedHashMap<>();
         Map<String, String> server = new LinkedHashMap<>();
         effective.forEach((key, value) -> {
-            ETConfigSchema.ValueType type = ETConfigSchema.typeOf(key);
-            if (type != null) {
-                typed.put(key, switch (type) {
-                    case BOOLEAN -> Boolean.parseBoolean(value);
-                    case INTEGER -> Integer.parseInt(value);
-                    case DECIMAL -> Double.parseDouble(value);
-                    case LIST -> value;
-                });
-            }
             if (!ETConfigSchema.isClientLocal(key) && !ETConfigSchema.isReserved(key))
                 server.put(key, value);
         });
-        String error = ConfigSyncLimits.validationError(server);
-        if (error != null) {
-            LOGGER.error("{}Refusing to publish invalid configuration: {}.", EnchantTweaker.PREFIX, error);
-            return;
-        }
         Snapshot previous = snapshot;
-        long revision = previous.revision() + (previous.saved().equals(saved) && previous.values().equals(effective)
-            && previous.connection() == connection ? 0 : 1);
-        snapshot = new Snapshot(immutable(saved), immutable(effective), Map.copyOf(typed), immutable(server),
-            connection, revision, previous.gameplayRevision() + (previous.server().equals(server) ? 0 : 1));
-    }
-
-    private static Map<String, String> immutable(Map<String, String> values) {
-        return Collections.unmodifiableMap(new LinkedHashMap<>(values));
+        boolean changed = !previous.saved().equals(saved) || !previous.values().equals(effective)
+            || previous.connection() != connection;
+        snapshot = new Snapshot(Collections.unmodifiableMap(saved), Collections.unmodifiableMap(effective),
+            Collections.unmodifiableMap(server), connection, previous.revision() + (changed ? 1 : 0),
+            previous.gameplayRevision() + (previous.server().equals(server) ? 0 : 1));
     }
 
     private static void notifyServer(@Nullable MinecraftServer server) {
         if (server == null || !startupEnabled)
             return;
-        for (var player : server.getPlayerManager().getPlayerList()) {
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             var handler = player.currentScreenHandler;
             if (handler instanceof AnvilScreenHandler anvil)
                 anvil.updateResult();
@@ -444,6 +426,10 @@ public final class ETConfig {
             }
             handler.sendContentUpdates();
         }
-        ETCommands.broadcastConfigSync(server);
+        ConfigSyncPayload payload = new ConfigSyncPayload(serverValues());
+        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            if (ServerPlayNetworking.canSend(player, ConfigSyncPayload.ID))
+                ServerPlayNetworking.send(player, payload);
+        }
     }
 }
