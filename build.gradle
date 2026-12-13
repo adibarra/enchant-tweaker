@@ -21,7 +21,6 @@ plugins {
     id 'com.diffplug.spotless' version '8.8.0'
 }
 
-// name jar with supported mc versions
 String supportedVersions = project.minecraft_version
 List<String> supportedVersionsArray = [project.minecraft_version]
 
@@ -39,7 +38,6 @@ repositories {
 }
 
 dependencies {
-    // to change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
@@ -193,7 +191,6 @@ tasks.named("runGametest") {
 def verify = tasks.register("verify") {
     group = "verification"
     description = "Builds artifacts and checks formatting, unit tests, and Fabric GameTests."
-    // build already runs check, which covers spotlessCheck and test
     dependsOn("build", "runGametest")
 }
 
@@ -225,7 +222,6 @@ publishing {
     }
 }
 
-// extract only the current version's section from CHANGELOG.md for modrinth upload
 def changelogFile = new File(projectDir, "CHANGELOG.md")
 def modVersion = project.mod_version.toString()
 def extractChangelogEntry = { String rawChangelog, String version ->
@@ -253,7 +249,6 @@ tasks.register("writeReleaseNotes") {
 }
 
 modrinth {
-    // dry-run everywhere except explicit `-Prelease`
     debugMode = !project.hasProperty("release")
     token = System.getenv("MODRINTH_TOKEN") ?: ""
     projectId = "e4Vpm1dD"
