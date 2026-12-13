@@ -163,7 +163,7 @@ public final class ETConfigScreen extends Screen {
         presets = action(uiText("presets", "Presets..."), left, height - 58, step - 4,
             () -> client.setScreen(new ETConfigPresetScreen(this, model)));
         presets.setTooltip(Tooltip.of(uiText("presets.hint",
-            "Optional pending patches; review before confirming. Leave the world to use gameplay presets.")));
+            "Presets only change your draft. Check the list before you confirm. Leave the world to apply gameplay presets.")));
         resetCategory = action(uiText("reset_category", "Reset Category"), left + step, height - 58, step - 4,
             () -> confirmPatch(uiText("reset_category.title", "Reset %s?", categoryName(model.currentCategory())),
                 model.resetPatch(model.currentCategory())));
@@ -173,12 +173,12 @@ public final class ETConfigScreen extends Screen {
             model.undoBulkEdit();
             refreshPending = true;
         });
-        undo.setTooltip(Tooltip.of(uiText("undo.hint", "Undo the last preset or reset; unrelated edits are kept.")));
+        undo.setTooltip(Tooltip.of(uiText("undo.hint", "Undo the last preset or reset. Your other edits stay.")));
         int bottomWidth = (contentWidth - 4) / 2;
         action(uiText("cancel", "Cancel"), left, height - 30, bottomWidth, this::requestClose);
         save = action(uiText("save_done", "Save & Done"), left + bottomWidth + 4, height - 30, bottomWidth, this::save);
         save.setTooltip(Tooltip.of(uiText("save.hint",
-            "Persist local pending changes. Viewed server settings are never copied into your file.")));
+            "Save your pending changes. Server settings you looked at are never copied into your file.")));
         updateControls();
         restoreFocus();
     }
@@ -198,11 +198,10 @@ public final class ETConfigScreen extends Screen {
 
     /** open a preview for a reset patch */
     private void confirmPatch(Text title, Map<String, String> patch) {
-        client
-            .setScreen(new ETConfigPatchScreen(this, this, model, title,
-                uiText("reset.message",
-                    "Only editable settings listed below are reset. Search and filters do not narrow the reset."),
-                patch));
+        client.setScreen(new ETConfigPatchScreen(this, this, model, title,
+            uiText("reset.message",
+                "Only the editable settings listed below are reset. Search and filters don't change what gets reset."),
+            patch));
     }
 
     /** refresh button labels and states, header labels and the status line */
@@ -229,22 +228,23 @@ public final class ETConfigScreen extends Screen {
         save.setMessage(saveFailed ? uiText("save_retry", "Retry Save") : uiText("save_done", "Save & Done"));
         categories.updateLabels();
         connectionLabel = clipped(connectionText());
-        countLabel = clipped(uiText("counts", "Showing %s / %s settings; %s read-only", counts.shown(), counts.total(),
-            counts.readOnly()));
+        countLabel = clipped(uiText("counts", "Showing %s of %s settings. %s are read-only", counts.shown(),
+            counts.total(), counts.readOnly()));
         if (saveFailed) {
-            statusText = uiText("save_failed", "Save failed. Draft kept; retry Save.");
+            statusText = uiText("save_failed", "Saving failed, but your draft is still here. Press Retry Save.");
             statusColor = 0xFF5555;
         } else if (!model.canSave()) {
-            statusText = uiText("save_locked", "Gameplay draft retained; leave the world to save.");
+            statusText = uiText("save_locked", "Your gameplay changes are kept. Leave the world to save them.");
             statusColor = 0xFFAA00;
         } else if (model.isRestartRequired("mod_enabled", ETConfig.startupEnabled())) {
-            statusText = uiText("restart", "Local master-switch change requires restart.");
+            statusText = uiText("restart", "Changing the master switch needs a restart.");
             statusColor = 0xFFAAFF;
         } else if (model.inWorld()) {
-            statusText = uiText("read_only", "Cosmetics editable; gameplay is read-only.");
+            statusText = uiText("read_only", "You can change cosmetic settings here. Gameplay settings are read-only.");
             statusColor = 0xFFFF55;
         } else {
-            statusText = uiText("pending", "%s pending edits; nothing saves until Save & Done.", counts.pending());
+            statusText = uiText("pending", "%s pending edits. Nothing is saved until you press Save & Done.",
+                counts.pending());
             statusColor = 0xA0A0A0;
         }
         statusLabel = clipped(statusText);
@@ -377,29 +377,30 @@ public final class ETConfigScreen extends Screen {
         text.add(uiText("state.effective", "Effective now: %s", valueText(key, model.effectiveValue(key))));
         text.add(uiText("state.source", "Source: %s", sourceName(key)).formatted(Formatting.AQUA));
         if (!model.canEdit(key))
-            text.add(uiText("state.read_only", "Read-only in a world. Use server commands for gameplay settings.")
+            text.add(uiText("state.read_only",
+                "You can't edit this while in a world. Use server commands to change gameplay settings.")
                 .formatted(Formatting.YELLOW));
         String reason = ETConfig.reason(key);
         if (reason != null && !reason.isEmpty())
             text.add(uiText("state.reason", "Runtime status: %s", reason).formatted(Formatting.YELLOW));
         if (ETConfig.compatOverrides().containsKey(key))
-            text.add(uiText("state.blocked", "Blocked by compatibility; saving cannot override this blocker.")
+            text.add(uiText("state.blocked", "Turned off for compatibility with another mod. Saving won't change that.")
                 .formatted(Formatting.RED));
         if (option.restartRequired())
-            text.add(uiText("state.restart", "Requires a game restart. Startup master switch: %s.", startup)
+            text.add(uiText("state.restart", "Needs a game restart. The master switch was %s at startup.", startup)
                 .formatted(Formatting.LIGHT_PURPLE));
         String parentKey = option.parentKey();
         if (parentKey != null) {
             if (ETConfigSchema.isClientLocal(key) && parentKey.equals("mod_enabled"))
-                text.add(uiText("dependency.startup", "Requires local startup master: %s", startup)
+                text.add(uiText("dependency.startup", "Needs the master switch on at startup (currently %s)", startup)
                     .formatted(Formatting.GRAY));
             else
-                text.add(uiText("dependency", "Requires %s (effective now: %s)", optionName(parentKey),
+                text.add(uiText("dependency", "Needs %s (currently %s)", optionName(parentKey),
                     valueText(parentKey, model.effectiveValue(parentKey))).formatted(Formatting.GRAY));
         }
         String overriddenBy = option.overriddenBy();
         if (overriddenBy != null)
-            text.add(uiText("override", "May be overridden by %s (effective now: %s). See description.",
+            text.add(uiText("override", "Can be overridden by %s (currently %s). See the description.",
                 optionName(overriddenBy), valueText(overriddenBy, model.effectiveValue(overriddenBy)))
                 .formatted(Formatting.GRAY));
         text.add(uiText("tooltip.expected", "Expected: %s", ETConfigSchema.expected(key)));
@@ -425,10 +426,10 @@ public final class ETConfigScreen extends Screen {
             return uiText("source.cosmetic", "Local cosmetic preference");
         return switch (ETConfig.connectionState()) {
             case LOCAL -> uiText("source.local", "Local / integrated server");
-            case WAITING -> uiText("source.waiting", "Vanilla-safe defaults while waiting for the server");
+            case WAITING -> uiText("source.waiting", "Vanilla behavior while waiting for the server");
             case SYNCED -> uiText("source.server", "Connected server (not saved locally)");
             case UNSUPPORTED ->
-                uiText("source.unsupported", "Vanilla-safe defaults; server does not support config sync");
+                uiText("source.unsupported", "Vanilla behavior, because the server can't send its settings");
         };
     }
 
@@ -499,7 +500,7 @@ public final class ETConfigScreen extends Screen {
             case LOCAL -> uiText("connection.local", "Local settings");
             case WAITING -> uiText("connection.waiting", "Waiting for server settings");
             case SYNCED -> uiText("connection.synced", "Server settings received");
-            case UNSUPPORTED -> uiText("connection.unsupported", "Server sync unsupported; vanilla-safe settings");
+            case UNSUPPORTED -> uiText("connection.unsupported", "Server can't send settings. Using vanilla behavior");
         };
         return uiText("connection.master", "%s | Startup mod: %s", source,
             valueText("mod_enabled", Boolean.toString(ETConfig.startupEnabled())));
@@ -643,7 +644,7 @@ public final class ETConfigScreen extends Screen {
                     supplier -> uiText("option.narration", "%s. Category: %s. %s. %s", label, category, sourceName(key),
                         model.canEdit(key)
                             ? uiText("option.edit", "Activate to edit")
-                            : uiText("option.inspect", "Read-only; activate for details")))
+                            : uiText("option.inspect", "Read-only. Activate for details")))
                 .build();
             MutableText resetHint = uiText("reset_key.hint", "Reset %s to %s", optionName(key),
                 valueText(key, ETConfigSchema.defaultOf(key)));
@@ -663,12 +664,12 @@ public final class ETConfigScreen extends Screen {
                     ? uiText("state.read_only.short", "Read-only")
                     : uiText("state.saved.short", "Saved");
             if (!Objects.equals(model.displayedValue(key), model.effectiveValue(key)))
-                state = uiText("state.different", "%s; effective: %s", state,
+                state = uiText("state.different", "%s. Effective: %s", state,
                     valueText(key, model.effectiveValue(key)));
             if (ETConfig.compatOverrides().containsKey(key))
                 state = uiText("state.blocked.short", "Compatibility blocked");
             else if (model.isRestartRequired(key, ETConfig.startupEnabled()))
-                state = uiText("state.restart.short", "%s; local restart required", state);
+                state = uiText("state.restart.short", "%s. Local restart required", state);
             stateLabel = textRenderer.trimToWidth(state.getString(), rowWidth);
         }
 

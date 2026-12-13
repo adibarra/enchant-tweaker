@@ -91,7 +91,7 @@ final class ETConfigValueScreen extends Screen {
             ButtonWidget.builder(ETConfigScreen.uiText("edit.accept", "Keep Edit"), button -> apply())
                 .dimensions(left + 2 * (buttonWidth + 4), height - 28, buttonWidth, 20)
                 .tooltip(Tooltip
-                    .of(ETConfigScreen.uiText("edit.pending", "Keep this draft value. Nothing is saved to disk yet.")))
+                    .of(ETConfigScreen.uiText("edit.pending", "Keeps this value in your draft. Nothing is saved yet.")))
                 .build());
         refreshAuthority();
         updateDetails();
@@ -110,13 +110,15 @@ final class ETConfigValueScreen extends Screen {
         resetButton.active = editable;
         input.setEditableColor(valid ? TextFieldWidget.DEFAULT_EDITABLE_COLOR : 0xFF5555);
         Text hint = editable
-            ? ETConfigScreen.uiText("edit.pending", "Keep this draft value. Nothing is saved to disk yet.")
-            : ETConfigScreen.uiText("edit.remote", "Effective view only. Your saved local preference is unchanged.");
+            ? ETConfigScreen.uiText("edit.pending", "Keeps this value in your draft. Nothing is saved yet.")
+            : ETConfigScreen.uiText("edit.remote",
+                "This shows the value in effect. Your own saved setting is unchanged.");
         caption = textRenderer.trimToWidth(hint.getString(), ETConfigScreen.boundedContentWidth(width));
         List<Text> paragraphs = new ArrayList<>();
         if (!editable) {
             paragraphs.add(ETConfigScreen
-                .uiText("state.read_only", "Read-only in a world. Use server commands for gameplay settings.")
+                .uiText("state.read_only",
+                    "You can't edit this while in a world. Use server commands to change gameplay settings.")
                 .formatted(Formatting.YELLOW));
         } else if (!valid) {
             paragraphs.add(ETConfigScreen.uiText("edit.invalid", "Enter %s", ETConfigSchema.expected(key))
