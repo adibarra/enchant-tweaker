@@ -1,3 +1,19 @@
+import java.nio.charset.StandardCharsets
+
+import javax.tools.Diagnostic
+import javax.tools.DiagnosticCollector
+import javax.tools.JavaFileObject
+import javax.tools.StandardJavaFileManager
+import javax.tools.ToolProvider
+
+import com.sun.source.tree.ClassTree
+import com.sun.source.tree.CompilationUnitTree
+import com.sun.source.tree.MethodTree
+import com.sun.source.util.JavacTask
+import com.sun.source.util.TreeScanner
+import groovy.json.JsonSlurper
+import groovy.transform.CompileStatic
+
 plugins {
     id 'maven-publish'
     id 'fabric-loom' version '1.15.3'
@@ -94,7 +110,83 @@ loom {
     }
 }
 
+@CompileStatic
+static Set<String> discoverGameTests(Set<File> sources) {
+    Set<String> discovered = new TreeSet<>()
+    def compiler = ToolProvider.getSystemJavaCompiler()
+    if (compiler == null) {
+        throw new GradleException("GameTest discovery requires a JDK.")
+    }
+    def diagnostics = new DiagnosticCollector<JavaFileObject>()
+    try (StandardJavaFileManager manager = compiler.getStandardFileManager(diagnostics, null, StandardCharsets.UTF_8)) {
+        JavacTask parser = (JavacTask) compiler.getTask(null, manager, diagnostics, ["-proc:none"], null,
+            manager.getJavaFileObjectsFromFiles(sources))
+        Iterable<CompilationUnitTree> units = (Iterable<CompilationUnitTree>) parser.parse()
+        def errors = diagnostics.diagnostics.findAll { it.kind == Diagnostic.Kind.ERROR }
+        if (!errors.isEmpty()) {
+            throw new GradleException("Cannot discover GameTests from invalid Java sources:\n${errors.join('\n')}")
+        }
+        for (CompilationUnitTree unit : units) {
+            String packageName = unit.packageName?.toString() ?: ""
+            Set<String> annotations = ["net.minecraft.test.GameTest"] as Set
+            if (packageName == "net.minecraft.test" || unit.imports.any {
+                it.qualifiedIdentifier.toString() in ["net.minecraft.test.GameTest", "net.minecraft.test.*"]
+            }) {
+                annotations.add("GameTest")
+            }
+            new TreeScanner<Void, String>() {
+                @Override
+                Void visitClass(ClassTree node, String owner) {
+                    String className = owner == null ?
+                        (packageName ? "${packageName}.${node.simpleName}" : node.simpleName.toString()) :
+                        "${owner}\$${node.simpleName}"
+                    return super.visitClass(node, className)
+                }
+
+                @Override
+                Void visitMethod(MethodTree node, String owner) {
+                    if (node.modifiers.annotations.any { annotations.contains(it.annotationType.toString()) }) {
+                        discovered.add(owner)
+                    }
+                    return super.visitMethod(node, owner)
+                }
+            }.scan(unit, null)
+        }
+    }
+    return discovered
+}
+
+def gametestSources = sourceSets.gametest.allJava
+def gametestMetadata = layout.projectDirectory.file("src/gametest/resources/fabric.mod.json")
+def validateGameTestDiscovery = tasks.register("validateGameTestDiscovery") {
+    group = "verification"
+    description = "Checks that every annotated GameTest class is registered exactly once."
+    inputs.files(gametestSources).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(gametestMetadata).withPathSensitivity(PathSensitivity.RELATIVE)
+    doLast {
+        def metadata = new JsonSlurper().parse(gametestMetadata.asFile, "UTF-8")
+        def registered = (metadata.entrypoints?.get("fabric-gametest") ?: []).collect { it instanceof Map ? it.value : it }
+        if (registered.size() != registered.toSet().size()) {
+            throw new GradleException("Duplicate fabric-gametest entrypoints: ${registered}")
+        }
+
+        Set<String> discovered = discoverGameTests(gametestSources.files)
+
+        def missing = discovered - registered.toSet()
+        def stale = registered.toSet() - discovered
+        if (!missing.isEmpty() || !stale.isEmpty()) {
+            throw new GradleException("GameTest discovery mismatch. Missing entrypoints: ${missing.sort()}; "
+                + "entrypoints without @GameTest methods: ${stale.sort()}")
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn(validateGameTestDiscovery)
+}
+
 tasks.named("runGametest") {
+    dependsOn(validateGameTestDiscovery)
     mustRunAfter("build")
 }
 
