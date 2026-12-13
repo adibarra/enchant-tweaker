@@ -1,103 +1,65 @@
 package com.adibarra.utils;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.function.Predicate;
 
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.MutableText;
 import net.minecraft.util.Identifier;
-import org.jetbrains.annotations.Nullable;
 
 import com.adibarra.enchanttweaker.ETConfig;
 
-@SuppressWarnings("unused")
 public class ADUtils {
-
-    private record IdentifierList(String raw, Set<Identifier> ids) {
-    }
-
-    private static volatile IdentifierList disabledEnchantments = new IdentifierList("", Set.of());
-
     private ADUtils() {
         throw new IllegalStateException("Utility class. Do not instantiate.");
     }
 
     /**
-     * parses a comma-separated list of enchantment ids, bare names refer only to
-     * the minecraft namespace
+     * parses a comma-separated id list where bare names mean the minecraft
+     * namespace
      *
      * @param raw
      *            the comma-separated list
      * @return the parsed ids, skipping malformed entries
      */
-    public static Set<Identifier> parseEnchantmentIds(String raw) {
+    public static Set<Identifier> parseIds(String raw) {
         Set<Identifier> ids = new HashSet<>();
         for (String entry : raw.split(",")) {
             Identifier id = Identifier.tryParse(entry.trim());
             if (id != null)
                 ids.add(id);
         }
-        return Set.copyOf(ids);
+        return ids;
     }
 
     /**
-     * gets the shared deny-list for generation, loot, and existing trade offers
+     * gets the shared deny-list for generation, loot and trade offers
      *
      * @return the disabled ids, or an empty set when the feature is off
      */
     public static Set<Identifier> disabledEnchantments() {
         if (!ETConfig.enabled("disable_enchantments_enabled"))
             return Set.of();
-        String raw = ETConfig.getOrDefault("disable_enchantments", "");
-        IdentifierList cached = disabledEnchantments;
-        if (!cached.raw().equals(raw)) {
-            cached = new IdentifierList(raw, parseEnchantmentIds(raw));
-            disabledEnchantments = cached;
-        }
-        return cached.ids();
+        return parseIds(ETConfig.getOrDefault("disable_enchantments", ""));
     }
 
     /**
-     * checks if an enchantment is on the deny-list
+     * checks whether an enchantment's registry id is in a set
      *
+     * @param ids
+     *            the ids to search
      * @param enchantment
      *            the enchantment
-     * @return true if the enchantment is disabled
+     * @return true if the enchantment is registered under one of the ids
      */
-    public static boolean isEnchantmentDisabled(Enchantment enchantment) {
-        Set<Identifier> disabled = disabledEnchantments();
-        if (disabled.isEmpty())
+    public static boolean containsEnchantment(Set<Identifier> ids, Enchantment enchantment) {
+        if (ids.isEmpty())
             return false;
         Identifier id = Registries.ENCHANTMENT.getId(enchantment);
-        return id != null && disabled.contains(id);
-    }
-
-    /**
-     * checks if a stack carries any disabled enchantment
-     *
-     * @param stack
-     *            the item stack
-     * @return true if any enchantment on the stack is disabled
-     */
-    public static boolean hasDisabledEnchantment(ItemStack stack) {
-        Set<Identifier> disabled = disabledEnchantments();
-        if (disabled.isEmpty())
-            return false;
-        for (var entry : EnchantmentHelper.getEnchantments(stack).getEnchantments()) {
-            Identifier id = Registries.ENCHANTMENT.getId(entry.value());
-            if (id != null && disabled.contains(id))
-                return true;
-        }
-        return false;
+        return id != null && ids.contains(id);
     }
 
     /**
@@ -117,67 +79,32 @@ public class ADUtils {
     }
 
     /**
-     * gets a random matching item from the first tier that has one, checking main
-     * hand, offhand, armor, hotbar, then the rest of the inventory
+     * decides whether a binding curse roll keeps the item instead of dropping it
      *
-     * @param inventory
-     *            the player inventory
-     * @param condition
-     *            the condition
-     * @return the matching item, or null if none was found
-     */
-    public static @Nullable ItemStack getMatchingItem(PlayerInventory inventory, Predicate<ItemStack> condition) {
-        ItemStack mainHand = inventory.getMainHandStack();
-        if (!mainHand.isEmpty() && condition.test(mainHand))
-            return mainHand;
-        ItemStack selected = getMatchingItem(inventory.offHand, 0, inventory.offHand.size(), condition);
-        if (selected != null)
-            return selected;
-        selected = getMatchingItem(inventory.armor, 0, inventory.armor.size(), condition);
-        if (selected != null)
-            return selected;
-        selected = getMatchingItem(inventory.main, 0, PlayerInventory.getHotbarSize(), condition);
-        if (selected != null)
-            return selected;
-        return getMatchingItem(inventory.main, PlayerInventory.getHotbarSize(), inventory.main.size(), condition);
-    }
-
-    /**
-     * gets a random matching item from a slot range
-     *
-     * @param inventory
-     *            the slots to search
-     * @param start
-     *            the first slot, inclusive
-     * @param end
-     *            the last slot, exclusive
-     * @param condition
-     *            the condition
-     * @return the matching item, or null if none was found
-     */
-    private static @Nullable ItemStack getMatchingItem(List<ItemStack> inventory, int start, int end,
-        Predicate<ItemStack> condition) {
-        ItemStack selected = null;
-        int matches = 0;
-        for (int slot = start; slot < end; slot++) {
-            ItemStack stack = inventory.get(slot);
-            if (!stack.isEmpty() && condition.test(stack)
-                && (++matches == 1 || ThreadLocalRandom.current().nextInt(matches) == 0)) {
-                selected = stack;
-            }
-        }
-        return selected;
-    }
-
-    /**
-     * returns whether a binding curse roll keeps the item instead of dropping it
+     * @param level
+     *            the binding level
+     * @param step
+     *            the keep chance gained per level above one
+     * @param roll
+     *            a uniform roll in [0, 1)
+     * @return true if the item stays with the player
      */
     public static boolean bindingKeepsItem(int level, double step, float roll) {
         double dropChance = Math.clamp(1.0 - step * (level - 1.0), 0.0, 1.0);
         return roll >= dropChance;
     }
 
-    /** returns whether an infinity roll preserves the arrow */
+    /**
+     * decides whether an infinity roll preserves the arrow
+     *
+     * @param level
+     *            the infinity level
+     * @param percentPerLevel
+     *            the save chance per level
+     * @param roll
+     *            a uniform roll in [0, 1)
+     * @return true if the arrow is not consumed
+     */
     public static boolean infinityPreservesArrow(int level, double percentPerLevel, float roll) {
         double consumeChance = Math.clamp(1.0 - percentPerLevel * level, 0.0, 1.0);
         return roll >= consumeChance;
