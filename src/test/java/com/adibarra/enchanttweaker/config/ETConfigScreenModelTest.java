@@ -2,14 +2,12 @@ package com.adibarra.enchanttweaker.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
@@ -73,33 +71,11 @@ class ETConfigScreenModelTest {
         assertEquals("false", disk.get("cheap_names"));
         assertEquals("true", disk.get("shiny_name"));
 
-        model.refresh(disk, Map.of("mod_enabled", "true", "nte_max_cost", "45"), true);
+        model.refresh(disk, Map.of("mod_enabled", "true", "nte_max_cost", "45"));
         assertFalse(model.visibleKeys().contains("trade_example:remote"));
-        model.refresh(disk, disk, false);
-        assertEquals("120", model.displayedValue("nte_max_cost"));
-        assertFalse(model.isDirty());
-    }
-
-    @Test
-    void enteringWorldKeepsGameplayDraftButRejectsPartialSaving() {
-        ETConfigScreenModel model = defaults();
-        model.setValue("cheap_names", "true");
-        model.refresh(ETConfigSchema.defaults(), Map.of("cheap_names", "false"), true);
-        model.setValue("shiny_name", "true");
-        AtomicReference<Map<String, String>> attemptedSave = new AtomicReference<>();
-
-        assertFalse(model.canSave());
-        assertFalse(model.save(updates -> {
-            attemptedSave.set(updates);
-            return true;
-        }));
-        assertNull(attemptedSave.get());
-        assertEquals(Map.of("cheap_names", "true", "shiny_name", "true"), model.changes());
-        assertEquals("false", model.displayedValue("cheap_names"));
-
-        model.refresh(ETConfigSchema.defaults(), ETConfigSchema.defaults(), false);
-        assertTrue(model.canSave());
-        assertEquals("true", model.displayedValue("cheap_names"));
+        ETConfigScreenModel outsideWorld = fromFile(disk);
+        assertEquals("120", outsideWorld.displayedValue("nte_max_cost"));
+        assertFalse(outsideWorld.isDirty());
     }
 
     @Test
@@ -117,7 +93,7 @@ class ETConfigScreenModelTest {
         effective.put("roman_numerals", "false");
         effective.put("trade_example:remote", "0");
 
-        model.refresh(local, effective, true);
+        model.refresh(local, effective);
         assertEquals("90", model.savedValue("nte_max_cost"));
         assertEquals("90", model.value("nte_max_cost"));
         assertEquals("60", model.displayedValue("nte_max_cost"));
@@ -130,7 +106,6 @@ class ETConfigScreenModelTest {
         assertEquals("-1", model.savedValue("trade_example:remote"));
         assertFalse(model.isDirty());
 
-        // returning to the screen's original cosmetic value is now a real edit
         assertTrue(model.setValue("roman_numerals", "true"));
         assertEquals(Map.of("roman_numerals", "true"), model.changes());
         assertTrue(model.save(updates -> {
@@ -147,7 +122,7 @@ class ETConfigScreenModelTest {
         Map<String, String> local = new LinkedHashMap<>(ETConfigSchema.defaults());
         local.put("nte_max_cost", "100");
         local.put("cheap_names", "true");
-        ETConfigScreenModel model = new ETConfigScreenModel(local);
+        ETConfigScreenModel model = fromFile(local);
         model.setValue("nte_max_cost", "140");
         assertTrue(model.applyPatch(model.resetPatch("anvil_tweaks")));
         model.setValue("shiny_name", "true");
@@ -155,7 +130,7 @@ class ETConfigScreenModelTest {
         local.put("cheap_names", "false");
         local.put("roman_numerals", "false");
 
-        model.refresh(local, local, false);
+        model.refresh(local, local);
         assertEquals("120", model.savedValue("nte_max_cost"));
         assertEquals(ETConfigSchema.defaultOf("nte_max_cost"), model.value("nte_max_cost"));
         assertTrue(model.isPending("nte_max_cost"));
@@ -163,7 +138,7 @@ class ETConfigScreenModelTest {
         assertEquals("false", model.value("roman_numerals"));
         Map<String, String> draft = model.changes();
         assertFalse(model.save(updates -> false));
-        model.refresh(local, local, false);
+        model.refresh(local, local);
         assertEquals(draft, model.changes());
         assertTrue(model.canUndo());
 
@@ -187,13 +162,13 @@ class ETConfigScreenModelTest {
     void undoRestoresDynamicDraftAfterReloadRemovesItsSavedKey() {
         Map<String, String> local = new LinkedHashMap<>(ETConfigSchema.defaults());
         local.put("trade_minecraft:mending", "8");
-        ETConfigScreenModel model = new ETConfigScreenModel(local);
+        ETConfigScreenModel model = fromFile(local);
         assertTrue(model.applyPatch(Map.of("trade_minecraft:mending", "0")));
         local.put("trade_minecraft:mending", "0");
-        model.refresh(local, local, false);
+        model.refresh(local, local);
         assertFalse(model.isDirty());
         local.remove("trade_minecraft:mending");
-        model.refresh(local, local, false);
+        model.refresh(local, local);
         assertFalse(model.visibleKeys().contains("trade_minecraft:mending"));
 
         assertTrue(model.undoBulkEdit());
@@ -220,7 +195,8 @@ class ETConfigScreenModelTest {
         model.setSearchQuery("shiny");
         assertEquals(List.of("shiny_name"), model.visibleKeys());
         model.setSearchQuery("");
-        assertEquals(3, model.counts().pending());
+        assertEquals(3, model.count("", Filter.PENDING));
+        assertEquals(2, model.count("anvil_tweaks", Filter.PENDING));
 
         model.setFilter(Filter.ENABLED);
         assertFalse(model.visibleKeys().contains("cheap_names"));
@@ -228,7 +204,7 @@ class ETConfigScreenModelTest {
         model.setValue("not_too_expensive", "true");
         assertFalse(model.visibleKeys().contains("nte_max_cost"));
         model.refresh(ETConfigSchema.defaults(),
-            Map.of("mod_enabled", "true", "cheap_names", "true", "not_too_expensive", "true"), false);
+            Map.of("mod_enabled", "true", "cheap_names", "true", "not_too_expensive", "true"));
         assertTrue(model.visibleKeys().contains("cheap_names"));
         assertTrue(model.visibleKeys().contains("nte_max_cost"));
         model.setFilter(Filter.NON_DEFAULT);
@@ -253,7 +229,7 @@ class ETConfigScreenModelTest {
         assertFalse(model.isEnabled("bow_infinity_fix"));
         effective.put("more_infinity", "false");
         effective.put("bow_infinity_fix", "true");
-        model.refresh(local, effective, false);
+        model.refresh(local, effective);
         assertTrue(model.isEnabled("bow_infinity_fix"));
         assertTrue(model.isPending("more_infinity"));
     }
@@ -276,9 +252,6 @@ class ETConfigScreenModelTest {
         model.setValue("roman_numerals", "false");
         assertFalse(model.isRestartRequired("mod_enabled", true));
         assertTrue(model.visibleKeys().containsAll(List.of("cheap_names", "roman_numerals")));
-        model.refresh(local, effective, true);
-        assertTrue(model.visibleKeys().contains("roman_numerals"));
-        assertEquals("false", model.displayedValue("roman_numerals"));
     }
 
     @Test
@@ -340,7 +313,7 @@ class ETConfigScreenModelTest {
         assertTrue(model.visibleKeys().contains("roman_numerals"));
         local.put("roman_numerals", "false");
         effective.put("roman_numerals", "false");
-        model.refresh(local, effective, true);
+        model.refresh(local, effective);
         assertFalse(model.visibleKeys().contains("roman_numerals"));
         assertTrue(model.visibleKeys().contains("shiny_name"));
         assertFalse(model.isDirty());
@@ -360,7 +333,7 @@ class ETConfigScreenModelTest {
         local.put("cheap_names", "true");
         local.put("nte_max_cost", "100");
         local.put("shiny_name", "true");
-        ETConfigScreenModel model = new ETConfigScreenModel(local);
+        ETConfigScreenModel model = fromFile(local);
         model.selectCategory("anvil_tweaks");
         model.setSearchQuery("cheap names");
         model.setFilter(Filter.NON_DEFAULT);
@@ -403,7 +376,7 @@ class ETConfigScreenModelTest {
         Map<String, String> local = new LinkedHashMap<>(ETConfigSchema.defaults());
         local.put("trade_minecraft:mending", "8");
         local.put("trade_minecraft:sharpness", "12");
-        ETConfigScreenModel model = new ETConfigScreenModel(local);
+        ETConfigScreenModel model = fromFile(local);
         List<Change> preview = model.previewPatch(ETConfigPreset.RESTRICTED_TRADING.patch());
         assertTrue(preview.contains(new Change("enchant_trade_max_uses", "-1", "4")));
         assertTrue(preview.contains(new Change("trade_mending", "-1", "0")));
@@ -468,10 +441,11 @@ class ETConfigScreenModelTest {
         assertTrue(model.undoBulkEdit());
         assertEquals(Map.of("sharpness", "7"), model.changes());
 
-        model.refresh(ETConfigSchema.defaults(), ETConfigSchema.defaults(), true);
-        assertFalse(model.applyPatch(ETConfigPreset.VANILLA_QOL.patch()));
-        assertEquals("false", model.value("shiny_name"));
-        assertThrows(IllegalArgumentException.class, () -> model.previewPatch(ETConfigPreset.VANILLA_QOL.patch()));
+        ETConfigScreenModel inWorld = new ETConfigScreenModel(ETConfigSchema.defaults(), ETConfigSchema.defaults(),
+            true);
+        assertFalse(inWorld.applyPatch(ETConfigPreset.VANILLA_QOL.patch()));
+        assertEquals("false", inWorld.value("shiny_name"));
+        assertThrows(IllegalArgumentException.class, () -> inWorld.previewPatch(ETConfigPreset.VANILLA_QOL.patch()));
     }
 
     @Test
@@ -480,7 +454,7 @@ class ETConfigScreenModelTest {
         saved.put("mod_enabled", " TRUE ");
         saved.put("anvil_damage_chance", "2.5");
         saved.put("disable_enchantments", "minecraft:mending, sharpness");
-        ETConfigScreenModel model = new ETConfigScreenModel(saved);
+        ETConfigScreenModel model = fromFile(saved);
         assertFalse(model.setValue("nte_max_cost", "not-a-number"));
         assertFalse(model.setValue("anvil_damage_chance", "2.5"));
         assertFalse(model.applyPatch(Map.of("shiny_name", "true", "nte_max_cost", "invalid")));
@@ -501,6 +475,10 @@ class ETConfigScreenModelTest {
     }
 
     private static ETConfigScreenModel defaults() {
-        return new ETConfigScreenModel(ETConfigSchema.defaults());
+        return fromFile(ETConfigSchema.defaults());
+    }
+
+    private static ETConfigScreenModel fromFile(Map<String, String> saved) {
+        return new ETConfigScreenModel(saved, saved, false);
     }
 }

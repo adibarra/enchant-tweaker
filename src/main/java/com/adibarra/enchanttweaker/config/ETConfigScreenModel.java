@@ -18,8 +18,8 @@ import com.adibarra.enchanttweaker.ETConfigSchema.Option;
 import com.adibarra.enchanttweaker.ETConfigSchema.ValueType;
 
 /**
- * local drafts and a separate, read-only effective view. never imports client
- * or runtime classes
+ * local drafts beside a read-only effective view, without any client or runtime
+ * classes
  */
 public final class ETConfigScreenModel {
 
@@ -41,44 +41,15 @@ public final class ETConfigScreenModel {
     public record Change(String key, String before, String after) {
     }
 
-    /**
-     * row totals shown in the screen header and filter buttons
-     *
-     * @param shown
-     *            rows that pass the category, search and filter
-     * @param total
-     *            all rows
-     * @param nonDefault
-     *            rows whose displayed value differs from the default
-     * @param enabled
-     *            rows that are active in the effective view
-     * @param pending
-     *            rows with unsaved draft edits
-     * @param readOnly
-     *            rows that cannot be edited right now
-     */
-    public record Counts(int shown, int total, int nonDefault, int enabled, int pending, int readOnly) {
-    }
-
     private final Map<String, String> savedValues = new LinkedHashMap<>();
     private final Map<String, String> pendingValues = new LinkedHashMap<>();
     private final Deque<Map<String, String>> undo = new ArrayDeque<>();
+    private final boolean inWorld;
     private Map<String, String> effectiveValues;
     private List<String> keys;
-    private boolean inWorld;
     private String category = "";
     private String searchQuery = "";
     private Filter filter = Filter.ALL;
-
-    /**
-     * create a model outside a world, using the saved values as the effective view
-     *
-     * @param savedValues
-     *            the values stored in the local config file
-     */
-    public ETConfigScreenModel(Map<String, String> savedValues) {
-        this(savedValues, savedValues, false);
-    }
 
     /**
      * create a model with separate saved and effective values
@@ -89,29 +60,25 @@ public final class ETConfigScreenModel {
      *            the values currently in effect, possibly from a server
      * @param inWorld
      *            whether the player is in a world, which makes gameplay keys
-     *            read-only
+     *            read-only for the life of the model
      */
     public ETConfigScreenModel(Map<String, String> savedValues, Map<String, String> effectiveValues, boolean inWorld) {
-        refresh(savedValues, effectiveValues, inWorld);
+        this.inWorld = inWorld;
+        refresh(savedValues, effectiveValues);
     }
 
     /**
      * reconcile untouched drafts with the latest local file, keeping dirty fields
-     * and bulk undo history. the effective/server view never supplies local values
+     * and bulk undo history. the effective view never supplies local values
      *
      * @param saved
      *            the values stored in the local config file
      * @param effective
      *            the values currently in effect
-     * @param inWorld
-     *            whether the player is in a world
      */
-    public void refresh(Map<String, String> saved, Map<String, String> effective, boolean inWorld) {
-        Map<String, String> replacement = new LinkedHashMap<>();
-        ETConfigSchema.defaults().forEach((key, value) -> {
-            if (!ETConfigSchema.isReserved(key))
-                replacement.put(key, saved.getOrDefault(key, value));
-        });
+    public void refresh(Map<String, String> saved, Map<String, String> effective) {
+        Map<String, String> replacement = new LinkedHashMap<>(ETConfigSchema.defaults());
+        replacement.replaceAll(saved::getOrDefault);
         saved.forEach((key, value) -> {
             if (ETConfigSchema.isDynamicKey(key))
                 replacement.put(key, value);
@@ -130,7 +97,6 @@ public final class ETConfigScreenModel {
         savedValues.clear();
         savedValues.putAll(replacement);
         effectiveValues = Map.copyOf(effective);
-        this.inWorld = inWorld;
         rebuildKeys();
     }
 
@@ -144,7 +110,7 @@ public final class ETConfigScreenModel {
         keys = List.copyOf(all);
     }
 
-    /** empty category selects all categories */
+    /** selected category, empty for all categories */
     public String currentCategory() {
         return category;
     }
@@ -180,59 +146,43 @@ public final class ETConfigScreenModel {
      * @return an immutable list in display order
      */
     public List<String> visibleKeys() {
-        List<String> result = new ArrayList<>();
-        String query = searchQuery.trim().toLowerCase(Locale.ROOT);
-        for (String key : keys) {
-            Option option = ETConfigSchema.option(key);
-            if (!category.isEmpty() && !category.equals(option.category()))
-                continue;
-            if (!query.isEmpty() && !Arrays.stream(query.split("\\s+")).allMatch(searchText(key, option)::contains))
-                continue;
-            boolean matches = switch (filter) {
-                case ALL -> true;
-                case NON_DEFAULT -> isNonDefault(key);
-                case ENABLED -> isEnabled(key);
-                case PENDING -> isPending(key);
-            };
-            if (matches)
-                result.add(key);
-        }
-        return List.copyOf(result);
-    }
-
-    /** row totals for the header and filter buttons */
-    public Counts counts() {
-        int nonDefault = 0;
-        int enabled = 0;
-        int pending = 0;
-        int readOnly = 0;
-        for (String key : keys) {
-            if (isNonDefault(key))
-                nonDefault++;
-            if (isEnabled(key))
-                enabled++;
-            if (isPending(key))
-                pending++;
-            if (!canEdit(key))
-                readOnly++;
-        }
-        return new Counts(visibleKeys().size(), keys.size(), nonDefault, enabled, pending, readOnly);
+        String[] words = searchQuery.trim().toLowerCase(Locale.ROOT).split("\\s+");
+        return keys.stream()
+            .filter(key -> matches(key, category, filter) && Arrays.stream(words).allMatch(searchText(key)::contains))
+            .toList();
     }
 
     /**
-     * count rows in a category, ignoring search and filter
+     * count rows, ignoring the search text
      *
      * @param category
-     *            the category id, or empty for all rows
-     * @return the number of rows in that category
+     *            the category id, or empty for all categories
+     * @param filter
+     *            the filter rows must pass
+     * @return the number of matching rows
      */
-    public int categoryCount(String category) {
-        if (category.isEmpty())
-            return keys.size();
-        return (int) keys.stream().filter(key -> category.equals(ETConfigSchema.categoryOf(key))).count();
+    public int count(String category, Filter filter) {
+        return (int) keys.stream().filter(key -> matches(key, category, filter)).count();
     }
 
-    /** whether the player is in a world */
+    /** number of rows that cannot be edited */
+    public int readOnlyCount() {
+        return (int) keys.stream().filter(key -> !canEdit(key)).count();
+    }
+
+    /** whether a key is in a category, empty meaning all, and passes a filter */
+    private boolean matches(String key, String category, Filter filter) {
+        if (!category.isEmpty() && !category.equals(ETConfigSchema.categoryOf(key)))
+            return false;
+        return switch (filter) {
+            case ALL -> true;
+            case NON_DEFAULT -> isNonDefault(key);
+            case ENABLED -> isEnabled(key);
+            case PENDING -> isPending(key);
+        };
+    }
+
+    /** whether the player was in a world when the model was created */
     public boolean inWorld() {
         return inWorld;
     }
@@ -291,13 +241,10 @@ public final class ETConfigScreenModel {
         Option option = ETConfigSchema.option(key);
         if (option.type() == ValueType.BOOLEAN && !booleanValue(key, effectiveValue(key)))
             return false;
-        // effective cosmetics already include the local startup gate, not the server
-        // master switch
         if (ETConfigSchema.isClientLocal(key) && "mod_enabled".equals(option.parentKey()))
             return true;
         if (option.parentKey() != null && !isEnabled(option.parentKey()))
             return false;
-        // id-specific restrictions do not disable a whole numeric setting
         return option.type() != ValueType.BOOLEAN || option.overriddenBy() == null || !isEnabled(option.overriddenBy());
     }
 
@@ -404,30 +351,28 @@ public final class ETConfigScreenModel {
     public boolean applyPatch(Map<String, String> patch) {
         if (!canApplyPatch(patch))
             return false;
-        List<Change> changes = previewPatch(patch);
-        if (changes.isEmpty())
-            return true;
         Map<String, String> before = new LinkedHashMap<>();
-        for (Change change : changes) {
+        for (Change change : previewPatch(patch)) {
             before.put(change.key(), change.before());
             setValue(change.key(), change.after());
         }
-        undo.push(before);
+        if (!before.isEmpty())
+            undo.push(before);
         return true;
     }
 
-    /** whether a bulk edit exists and all of its keys are still editable */
+    /** whether a bulk edit can be undone */
     public boolean canUndo() {
-        return !undo.isEmpty() && undo.peek().keySet().stream().allMatch(this::canEdit);
+        return !undo.isEmpty();
     }
 
     /**
      * undo the last confirmed bulk edit, without discarding edits to unrelated keys
      *
-     * @return false when there is nothing to undo or a key is read-only
+     * @return false when there is nothing to undo
      */
     public boolean undoBulkEdit() {
-        if (!canUndo())
+        if (undo.isEmpty())
             return false;
         pendingValues.putAll(undo.pop());
         rebuildKeys();
@@ -449,13 +394,7 @@ public final class ETConfigScreenModel {
      * @return true when saving this draft needs a restart to take effect
      */
     public boolean isRestartRequired(String key, boolean startupEnabled) {
-        Option option = ETConfigSchema.option(key);
-        return option != null && option.restartRequired() && booleanValue(key, value(key)) != startupEnabled;
-    }
-
-    /** whether every pending edit is still editable */
-    public boolean canSave() {
-        return pendingValues.keySet().stream().filter(this::isPending).allMatch(this::canEdit);
+        return ETConfigSchema.needsRestart(key, value(key), startupEnabled);
     }
 
     /** unmodifiable map of pending keys to their draft values */
@@ -476,8 +415,6 @@ public final class ETConfigScreenModel {
      * @return true when the changes were saved or there were none
      */
     public boolean save(Predicate<Map<String, String>> persist) {
-        if (!canSave())
-            return false;
         Map<String, String> changes = changes();
         if (!changes.isEmpty() && !persist.test(changes))
             return false;
@@ -495,7 +432,8 @@ public final class ETConfigScreenModel {
     }
 
     /** lowercase text that search words are matched against */
-    private static String searchText(String key, Option option) {
+    private static String searchText(String key) {
+        Option option = ETConfigSchema.option(key);
         return (key + " " + key.replace('_', ' ') + " " + option.name() + " " + option.description() + " "
             + option.category().replace('_', ' ')).toLowerCase(Locale.ROOT);
     }

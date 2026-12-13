@@ -1,14 +1,17 @@
 package com.adibarra.enchanttweaker.client;
 
+import static com.adibarra.enchanttweaker.client.ETConfigText.categoryName;
+import static com.adibarra.enchanttweaker.client.ETConfigText.optionName;
+import static com.adibarra.enchanttweaker.client.ETConfigText.sourceName;
+import static com.adibarra.enchanttweaker.client.ETConfigText.uiText;
+import static com.adibarra.enchanttweaker.client.ETConfigText.valueText;
+
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -17,61 +20,56 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import org.lwjgl.glfw.GLFW;
 
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
+import com.adibarra.enchanttweaker.ETConfigSchema.Option;
 import com.adibarra.enchanttweaker.config.ETConfigPreview;
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel;
 
 /** edits or inspects a single option */
 @Environment(EnvType.CLIENT)
 final class ETConfigValueScreen extends Screen {
+    private static final int MAX_VALUE_LENGTH = 4096;
 
-    private final ETConfigScreen parent;
+    private final ETConfigScreen root;
     private final ETConfigScreenModel model;
     private final String key;
+    private final boolean editable;
     private TextFieldWidget input;
-    private ButtonWidget applyButton;
-    private ButtonWidget resetButton;
     private ETConfigTextList details;
-    private long revision;
-    private boolean editable;
-    private String pendingInput;
+    private ButtonWidget apply;
     private String caption;
-    private int focusIndex;
 
     /**
      * create an editor for one option
      *
-     * @param parent
-     *            the config screen to return to
-     * @param model
-     *            the draft model to edit
+     * @param root
+     *            the config screen whose draft is edited
      * @param key
      *            the option key
      */
-    ETConfigValueScreen(ETConfigScreen parent, ETConfigScreenModel model, String key) {
-        super(ETConfigScreen.uiText("edit.title", "Edit / Inspect %s", ETConfigScreen.optionName(key)));
-        this.parent = parent;
-        this.model = model;
+    ETConfigValueScreen(ETConfigScreen root, String key) {
+        super(uiText("edit.title", optionName(key)));
+        this.root = root;
+        this.model = root.model;
         this.key = key;
-        pendingInput = model.value(key);
+        this.editable = model.canEdit(key);
     }
-    /**
-     * build the input, details and buttons, restoring focus to an enabled widget
-     */
 
+    /**
+     * build the widgets, keeping the typed input and details scroll across resizes
+     */
     @Override
     protected void init() {
         int contentWidth = ETConfigScreen.boundedContentWidth(width);
         int left = (width - contentWidth) / 2;
         if (input == null) {
             input = new TextFieldWidget(textRenderer, left, 40, contentWidth, 20,
-                ETConfigScreen.uiText("edit.narration", "Value for %s", ETConfigScreen.optionName(key)));
-            input.setMaxLength(ETConfigScreen.MAX_VALUE_LENGTH);
-            input.setChangedListener(value -> {
-                if (editable)
-                    pendingInput = value;
-                updateDetails();
-            });
+                uiText("edit.narration", optionName(key)));
+            input.setMaxLength(MAX_VALUE_LENGTH);
+            input.setText(model.displayedValue(key));
+            input.setEditable(editable);
+            input.setChangedListener(value -> updateDetails());
             details = new ETConfigTextList(client, left, 82, contentWidth, Math.max(24, height - 118));
         } else {
             input.setDimensionsAndPosition(contentWidth, 20, left, 40);
@@ -81,123 +79,130 @@ final class ETConfigValueScreen extends Screen {
         addDrawableChild(details);
 
         int buttonWidth = (contentWidth - 8) / 3;
-        addDrawableChild(ButtonWidget.builder(ETConfigScreen.uiText("cancel", "Cancel"), button -> close())
+        addDrawableChild(ButtonWidget.builder(uiText("cancel"), button -> close())
             .dimensions(left, height - 28, buttonWidth, 20).build());
-        resetButton = addDrawableChild(ButtonWidget
-            .builder(ETConfigScreen.uiText("default", "Default"),
-                button -> input.setText(ETConfigSchema.defaultOf(key)))
-            .dimensions(left + buttonWidth + 4, height - 28, buttonWidth, 20).build());
-        applyButton = addDrawableChild(
-            ButtonWidget.builder(ETConfigScreen.uiText("edit.accept", "Keep Edit"), button -> apply())
-                .dimensions(left + 2 * (buttonWidth + 4), height - 28, buttonWidth, 20)
-                .tooltip(Tooltip
-                    .of(ETConfigScreen.uiText("edit.pending", "Keeps this value in your draft. Nothing is saved yet.")))
-                .build());
-        refreshAuthority();
+        addDrawableChild(ButtonWidget.builder(uiText("default"), button -> input.setText(ETConfigSchema.defaultOf(key)))
+            .dimensions(left + buttonWidth + 4, height - 28, buttonWidth, 20).build()).active = editable;
+        apply = addDrawableChild(ButtonWidget.builder(uiText("edit.accept"), button -> apply())
+            .dimensions(left + 2 * (buttonWidth + 4), height - 28, buttonWidth, 20)
+            .tooltip(Tooltip.of(uiText("edit.pending"))).build());
+        caption = textRenderer.trimToWidth(uiText(editable ? "edit.pending" : "edit.remote").getString(), contentWidth);
         updateDetails();
-        Element focused = children().get(focusIndex);
-        if (focused == input && !editable || focused instanceof ButtonWidget button && !button.active)
-            focused = details;
-        setInitialFocus(focused);
     }
 
-    /**
-     * refresh button state, input color, caption and details for the current input
-     */
+    /** refresh the apply button, input color and details for the current input */
     private void updateDetails() {
-        boolean valid = ETConfigSchema.normalizeValue(key, input.getText()) != null;
-        applyButton.active = editable && valid;
-        resetButton.active = editable;
+        String text = input.getText();
+        boolean valid = ETConfigSchema.normalizeValue(key, text) != null;
+        apply.active = editable && valid;
         input.setEditableColor(valid ? TextFieldWidget.DEFAULT_EDITABLE_COLOR : 0xFF5555);
-        Text hint = editable
-            ? ETConfigScreen.uiText("edit.pending", "Keeps this value in your draft. Nothing is saved yet.")
-            : ETConfigScreen.uiText("edit.remote",
-                "This shows the value in effect. Your own saved setting is unchanged.");
-        caption = textRenderer.trimToWidth(hint.getString(), ETConfigScreen.boundedContentWidth(width));
-        List<Text> paragraphs = new ArrayList<>();
-        if (!editable) {
-            paragraphs.add(ETConfigScreen
-                .uiText("state.read_only",
-                    "You can't edit this while in a world. Use server commands to change gameplay settings.")
-                .formatted(Formatting.YELLOW));
-        } else if (!valid) {
-            paragraphs.add(ETConfigScreen.uiText("edit.invalid", "Enter %s", ETConfigSchema.expected(key))
-                .formatted(Formatting.RED));
+        List<Text> lines = new ArrayList<>();
+        if (editable && !valid) {
+            lines.add(uiText("edit.invalid", ETConfigSchema.expected(key)).formatted(Formatting.RED));
         } else {
             ETConfigPreview.Hint preview = ETConfigPreview.effect(key,
-                other -> other.equals(key) ? input.getText() : model.value(other));
+                editable ? (other -> other.equals(key) ? text : model.value(other)) : model::effectiveValue);
             if (preview != null) {
-                paragraphs
-                    .add(ETConfigScreen.uiText("preview.input", "Preview of this input, if the feature is active:")
-                        .formatted(Formatting.AQUA));
-                paragraphs.add(ETConfigScreen.previewText(preview));
-                paragraphs.add(Text.empty());
+                lines.add(uiText(editable ? "preview.input" : "preview.effective").formatted(Formatting.AQUA));
+                lines.add(uiText("preview." + preview.id(), preview.arguments().toArray()));
             }
         }
-        paragraphs.addAll(parent.optionDetails(key));
-        details.setParagraphs(paragraphs);
+        if (!lines.isEmpty())
+            lines.add(Text.empty());
+        addOptionDetails(lines);
+        details.setParagraphs(lines);
     }
 
-    /** store the input as a draft and return to the config screen when valid */
+    /** describe the option with its values, source and dependencies */
+    private void addOptionDetails(List<Text> lines) {
+        Option option = ETConfigSchema.option(key);
+        Text startup = valueText("mod_enabled", Boolean.toString(ETConfig.startupEnabled()));
+        lines.add(optionName(key).formatted(Formatting.YELLOW));
+        lines.add(categoryName(option.category()).formatted(Formatting.GRAY));
+        lines.add(uiText("tooltip.key", key).formatted(Formatting.DARK_GRAY));
+        lines.add(Text.literal(option.description()));
+        lines.add(Text.empty());
+        lines.add(uiText("state.saved", valueText(key, model.savedValue(key))));
+        lines.add(uiText("state.draft", valueText(key, model.value(key))));
+        lines.add(uiText("state.effective", valueText(key, model.effectiveValue(key))));
+        lines.add(uiText("state.source", sourceName(key)).formatted(Formatting.AQUA));
+        if (!editable)
+            lines.add(uiText("state.read_only").formatted(Formatting.YELLOW));
+        String reason = ETConfig.reason(key);
+        if (!reason.isEmpty())
+            lines.add(uiText("state.reason", reason).formatted(Formatting.YELLOW));
+        if (ETConfig.compatOverrides().containsKey(key))
+            lines.add(uiText("state.blocked").formatted(Formatting.RED));
+        if (option.restartRequired())
+            lines.add(uiText("state.restart", startup).formatted(Formatting.LIGHT_PURPLE));
+        String parentKey = option.parentKey();
+        if (parentKey != null && ETConfigSchema.isClientLocal(key) && parentKey.equals("mod_enabled"))
+            lines.add(uiText("dependency.startup", startup).formatted(Formatting.GRAY));
+        else if (parentKey != null)
+            lines.add(uiText("dependency", optionName(parentKey), valueText(parentKey, model.effectiveValue(parentKey)))
+                .formatted(Formatting.GRAY));
+        String overriddenBy = option.overriddenBy();
+        if (overriddenBy != null)
+            lines.add(uiText("override", optionName(overriddenBy),
+                valueText(overriddenBy, model.effectiveValue(overriddenBy))).formatted(Formatting.GRAY));
+        lines.add(uiText("tooltip.expected", ETConfigSchema.expected(key)));
+        lines.add(uiText("tooltip.default", valueText(key, option.defaultValue())));
+        if (option.unit() != null)
+            lines.add(uiText("tooltip.unit", option.unit()));
+    }
+
+    /** store the input as a draft and return to the config screen */
     private void apply() {
-        refreshAuthority();
-        if (model.setValue(key, input.getText()))
-            client.setScreen(parent);
+        model.setValue(key, input.getText());
+        client.setScreen(root);
     }
-    /** refresh when the config or world state changes */
 
+    /** reload on config changes, moving untouched input to the reloaded value */
     @Override
     public void tick() {
-        super.tick();
-        if (ETConfigScreen.isStale(revision, model, client)) {
-            refreshAuthority();
+        String before = model.displayedValue(key);
+        if (!root.sync())
+            return;
+        String after = model.displayedValue(key);
+        if (input.getText().equals(before) && !after.equals(before))
+            input.setText(after);
+        else
             updateDetails();
-        }
     }
 
-    /**
-     * reload the model and update editability. untouched input follows the reloaded
-     * draft, read-only keys show the effective value
-     */
-    private void refreshAuthority() {
-        String previousDraft = model.value(key);
-        revision = ETConfigScreen.reload(model, client);
-        if (Objects.equals(pendingInput, previousDraft))
-            pendingInput = model.value(key);
-        editable = model.canEdit(key);
-        input.setEditable(editable);
-        String displayedInput = editable ? pendingInput : model.effectiveValue(key);
-        if (!Objects.equals(input.getText(), displayedInput))
-            input.setText(displayedInput);
-    }
-    /** remember the focused child before widgets are rebuilt */
-
+    /** start in the input, or in the details when the option is read-only */
     @Override
-    public void resize(MinecraftClient client, int width, int height) {
-        int index = children().indexOf(getFocused());
-        if (index >= 0)
-            focusIndex = index;
-        super.resize(client, width, height);
+    protected void setInitialFocus() {
+        setInitialFocus(editable ? input : details);
     }
-    /** apply on enter while the input is focused and valid */
 
+    /** keep focus on the same widget across resizes */
+    @Override
+    protected void clearAndInit() {
+        int focused = children().indexOf(getFocused());
+        super.clearAndInit();
+        if (focused >= 0)
+            setInitialFocus(children().get(focused));
+    }
+
+    /** apply on enter while the input is focused and valid */
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if ((keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) && input.isFocused()
-            && applyButton.active) {
+            && apply.active) {
             apply();
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
-    /** return to the config screen without applying */
 
+    /** return to the config screen without applying */
     @Override
     public void close() {
-        client.setScreen(parent);
+        client.setScreen(root);
     }
-    /** draw the title and caption over the widgets */
 
+    /** draw the title and caption over the widgets */
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);

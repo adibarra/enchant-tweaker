@@ -55,20 +55,20 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
             setSelected(getEntry(Math.min(selected, children().size() - 1)));
         setScrollAmount(scroll);
     }
-    /** list width minus room for the scrollbar, at least 20 */
 
+    /** list width minus room for the scrollbar, at least 20 */
     @Override
     public int getRowWidth() {
         return Math.max(20, getWidth() - 16);
     }
-    /** small inset from the left edge */
 
+    /** small inset from the left edge */
     @Override
     public int getRowLeft() {
         return getX() + 4;
     }
-    /** scrollbar along the right edge */
 
+    /** scrollbar along the right edge */
     @Override
     protected int getScrollbarX() {
         return getRight() - 6;
@@ -89,21 +89,21 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
             });
             narration = Text.literal(plain.toString());
         }
-        /** draw the line with a shadow */
 
+        /** draw the line with a shadow */
         @Override
         public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX,
             int mouseY, boolean hovered, float delta) {
             context.drawTextWithShadow(client.textRenderer, line, x, y + 1, 0xFFFFFF);
         }
-        /** plain text of the line */
 
+        /** plain text of the line */
         @Override
         public Text getNarration() {
             return narration;
         }
-        /** select the line on left click */
 
+        /** select the line on left click */
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (button != 0)
