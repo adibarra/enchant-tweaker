@@ -526,8 +526,8 @@ public class ADConfig {
      * overwrites config entries in-memory and persists them to disk in a single
      * batched write
      *
-     * @return true when every update was persisted, invalid input rejects the
-     *         whole batch
+     * @return true when every update was persisted, invalid input rejects the whole
+     *         batch
      */
     public synchronized boolean setAllAndPersist(Map<String, String> data) {
         if (data == null)
