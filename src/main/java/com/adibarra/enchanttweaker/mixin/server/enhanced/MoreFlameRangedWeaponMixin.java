@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.FlameLevelAccess;
 
 /** captures flame from the weapon for player-fired projectiles */
@@ -23,6 +24,8 @@ public abstract class MoreFlameRangedWeaponMixin {
         at = @At("RETURN"))
     private void enchanttweaker$moreFlame$captureWeaponLevel(World world, LivingEntity shooter, ItemStack weaponStack,
         ItemStack projectileStack, boolean critical, CallbackInfoReturnable<ProjectileEntity> cir) {
+        if (!ETConfig.enabled("more_flame"))
+            return;
         if (cir.getReturnValue() instanceof FlameLevelAccess access) {
             access.enchanttweaker$setFlameLevel(EnchantmentHelper.getLevel(Enchantments.FLAME, weaponStack));
         }
