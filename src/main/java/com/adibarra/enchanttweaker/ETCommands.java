@@ -22,6 +22,7 @@ import com.adibarra.enchanttweaker.commands.CommandFeedback;
 import com.adibarra.enchanttweaker.commands.ConfigCommand;
 import com.adibarra.enchanttweaker.commands.DiagnoseCommand;
 import com.adibarra.enchanttweaker.commands.ListCommand;
+import com.adibarra.enchanttweaker.commands.WorldCommand;
 
 public class ETCommands {
     public static final String BASE_CMD = "et";
@@ -44,6 +45,11 @@ public class ETCommands {
                 .suggests(ConfigCommand.ENTRY_SUGGESTIONS).executes(ConfigCommand::entry))),
         new Subcommand("diagnose", "Reports live runtime diagnostics.", node -> node.executes(DiagnoseCommand::run)),
         new Subcommand("reload", "Reloads the config file.", node -> node.executes(ETCommands::reload)),
+        new Subcommand("world", "Shows or changes whether this world has its own settings.",
+            node -> node.executes(WorldCommand::status)
+                .then(CommandManager.literal("create").executes(WorldCommand::create))
+                .then(CommandManager.literal("remove").executes(WorldCommand::removeUsage)
+                    .then(CommandManager.literal("confirm").executes(WorldCommand::remove)))),
         new Subcommand("help", "Shows this help message.", node -> node.executes(ETCommands::help)));
 
     /** registers `/et` and its `/enchanttweaker` alias for operators */

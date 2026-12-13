@@ -1,5 +1,6 @@
 package com.adibarra.enchanttweaker;
 
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -23,7 +24,10 @@ import com.adibarra.enchanttweaker.network.ConfigSyncLimits;
 import com.adibarra.enchanttweaker.network.ConfigSyncPayload;
 import com.adibarra.utils.ADConfig;
 
-/** owns the saved config and the published effective snapshot */
+/**
+ * the public config facade and the published effective snapshot, with the files
+ * themselves kept in ETWorldConfig
+ */
 public final class ETConfig {
     /** where gameplay settings come from for the current session */
     public enum ConnectionState {
@@ -31,23 +35,24 @@ public final class ETConfig {
     }
 
     private record Snapshot(Map<String, String> saved, Map<String, String> values, Map<String, String> server,
-        ConnectionState connection, long revision, long gameplayRevision) {
+        ConnectionState connection, boolean world, boolean worldFailed, long revision, long gameplayRevision) {
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EnchantTweaker.MOD_NAME);
     private static boolean startupEnabled;
     private static Map<String, String> compatibility = Map.of();
-    private static ADConfig storage;
     private static Map<String, String> remoteValues = Map.of();
-    private static volatile Snapshot snapshot = new Snapshot(Map.of(), Map.of(), Map.of(), ConnectionState.LOCAL, 0, 0);
+    private static volatile Snapshot snapshot = new Snapshot(Map.of(), Map.of(), Map.of(), ConnectionState.LOCAL, false,
+        false, 0, 0);
 
     private ETConfig() {
     }
 
     /** loads the config file and records which features other mods block */
     public static synchronized void initialize() {
-        storage = load();
-        startupEnabled = storage.isLoaded() && storage.getOrDefault("mod_enabled", false);
+        ETWorldConfig.initialize();
+        ADConfig global = ETWorldConfig.global();
+        startupEnabled = global.isLoaded() && global.getOrDefault("mod_enabled", false);
         Map<String, String> blockers = new LinkedHashMap<>();
         FabricLoader loader = FabricLoader.getInstance();
         if (loader.isModLoaded("axesareweapons"))
@@ -56,39 +61,73 @@ public final class ETConfig {
             blockers.put("not_too_expensive", "Fabrication controls the anvil limit");
         compatibility = Map.copyOf(blockers);
         publish(ConnectionState.LOCAL);
-        if (!storage.isLoaded())
+        if (!global.isLoaded())
             LOGGER.error("{}Configuration could not be loaded. Gameplay changes are disabled until restart.",
                 EnchantTweaker.PREFIX);
     }
 
-    private static ADConfig load() {
-        return new ADConfig(EnchantTweaker.MOD_NAME, "enchant-tweaker.properties",
-            "assets/enchanttweaker/enchant-tweaker.properties", ETConfigSchema::isDynamicKey, ETConfig::fitsSyncLimits);
+    /**
+     * switches to the world's own settings file when the starting server has one
+     *
+     * @param server
+     *            the starting server
+     */
+    public static synchronized void enterWorld(MinecraftServer server) {
+        ETWorldConfig.enter(server);
+        publish(snapshot.connection());
+    }
+
+    /** goes back to the global settings after the server stopped */
+    public static synchronized void leaveWorld() {
+        ETWorldConfig.leave();
+        publish(snapshot.connection());
     }
 
     /**
-     * keeps saved and received settings within the sync payload limits, so any
-     * published snapshot can be sent to clients
+     * gets the world settings file of the running server, or null when none runs
      */
-    private static boolean fitsSyncLimits(Map<String, String> values) {
-        Map<String, String> server = new LinkedHashMap<>();
-        for (Option option : ETConfigSchema.options().values()) {
-            if (option.scope() == ETConfigSchema.Scope.SERVER) {
-                server.put(option.key(),
-                    option.type() == ValueType.BOOLEAN
-                        ? "false"
-                        : ETConfigSchema.effectiveValue(option.key(),
-                            values.getOrDefault(option.key(), option.defaultValue())));
-            }
-        }
-        for (Map.Entry<String, String> entry : values.entrySet()) {
-            if (ETConfigSchema.isDynamicKey(entry.getKey()))
-                server.put(entry.getKey(), ETConfigSchema.effectiveValue(entry.getKey(), entry.getValue()));
-        }
-        String error = ConfigSyncLimits.validationError(server);
-        if (error != null)
-            LOGGER.warn("{}Configuration rejected. {}.", EnchantTweaker.PREFIX, error);
-        return error == null;
+    public static synchronized @Nullable Path worldFile() {
+        return ETWorldConfig.worldFile();
+    }
+
+    /** returns whether gameplay settings come from the world's own file */
+    public static boolean worldSettings() {
+        return snapshot.world();
+    }
+
+    /** returns whether the world's own file exists but could not be loaded */
+    public static boolean worldFailed() {
+        return snapshot.worldFailed();
+    }
+
+    /**
+     * copies the global settings into a new world file and switches to it
+     *
+     * @param server
+     *            the running server
+     * @return false when the file already exists or could not be written
+     */
+    public static boolean createWorldSettings(MinecraftServer server) {
+        return onServerThread(server, () -> changeWorld(server, ETWorldConfig::create));
+    }
+
+    /**
+     * deletes the world file and switches back to the global settings
+     *
+     * @param server
+     *            the running server
+     * @return false when the file could not be deleted
+     */
+    public static boolean removeWorldSettings(MinecraftServer server) {
+        return onServerThread(server, () -> changeWorld(server, ETWorldConfig::remove));
+    }
+
+    /** runs a world file change and republishes when it succeeded */
+    private static synchronized boolean changeWorld(MinecraftServer server, BooleanSupplier change) {
+        boolean changed = change.getAsBoolean();
+        if (changed)
+            republish(server);
+        return changed;
     }
 
     /** returns whether mod_enabled was true when the game started */
@@ -96,9 +135,28 @@ public final class ETConfig {
         return startupEnabled;
     }
 
-    /** gets the backing config file */
+    /** gets the file gameplay settings are saved in, the world file when present */
     public static synchronized ADConfig storage() {
-        return storage;
+        return ETWorldConfig.active();
+    }
+
+    /** gets the global config file, which always holds the client-only settings */
+    public static synchronized ADConfig globalStorage() {
+        return ETWorldConfig.global();
+    }
+
+    /**
+     * checks whether saving a value only takes effect after a restart. this never
+     * applies to a world file, where mod_enabled is a live switch
+     *
+     * @param key
+     *            the config key
+     * @param value
+     *            the value to save
+     * @return true when the change waits for a restart
+     */
+    public static boolean needsRestart(String key, String value) {
+        return !snapshot.world() && ETConfigSchema.needsRestart(key, value, startupEnabled);
     }
 
     /** gets the values saved on disk, with defaults for missing keys */
@@ -218,7 +276,7 @@ public final class ETConfig {
     }
 
     private static synchronized boolean applyNow(Map<String, String> updates, @Nullable MinecraftServer server) {
-        if (!storage.isLoaded())
+        if (!ETWorldConfig.global().isLoaded())
             return false;
         Map<String, String> normalized = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : updates.entrySet()) {
@@ -230,14 +288,14 @@ public final class ETConfig {
             if (value == null || normalized.putIfAbsent(option.key(), value) != null)
                 return false;
         }
-        if (!storage.setAllAndPersist(normalized))
-            return false;
+        boolean saved = ETWorldConfig.save(normalized);
         republish(server);
-        return true;
+        return saved;
     }
 
     /**
-     * reloads the config file, keeping the previous settings if it fails
+     * reloads the active config file, keeping the previous settings if it fails. a
+     * world file that appeared or disappeared since the last load is picked up
      *
      * @param server
      *            the running server, or null when none is running
@@ -248,14 +306,9 @@ public final class ETConfig {
     }
 
     private static synchronized boolean reloadNow(@Nullable MinecraftServer server) {
-        ADConfig replacement = load();
-        if (!replacement.isLoaded()) {
-            LOGGER.warn("{}Config reload failed. The previous configuration remains active.", EnchantTweaker.PREFIX);
-            return false;
-        }
-        storage = replacement;
+        boolean loaded = ETWorldConfig.reload();
         republish(server);
-        return true;
+        return loaded;
     }
 
     /** screen handlers and the player list belong to the server thread */
@@ -304,7 +357,7 @@ public final class ETConfig {
             }
         }
         replacement.putIfAbsent("mod_enabled", "false");
-        if (!fitsSyncLimits(replacement)) {
+        if (!ConfigSyncLimits.fits(replacement)) {
             markUnsupported();
             return;
         }
@@ -315,9 +368,7 @@ public final class ETConfig {
     /** drops server settings and reloads the local file after disconnecting */
     public static synchronized void restoreLocalConfig() {
         remoteValues = Map.of();
-        ADConfig replacement = load();
-        if (replacement.isLoaded())
-            storage = replacement;
+        ETWorldConfig.reloadGlobal();
         publish(ConnectionState.LOCAL);
     }
 
@@ -333,7 +384,8 @@ public final class ETConfig {
         Option option = ETConfigSchema.option(key);
         if (option == null)
             return "";
-        if (ETConfigSchema.needsRestart(option.key(), current.saved().get(option.key()), startupEnabled))
+        if (!current.world()
+            && ETConfigSchema.needsRestart(option.key(), current.saved().get(option.key()), startupEnabled))
             return "Saved for the next restart";
         String blocker = compatibility.get(key);
         if (blocker != null)
@@ -345,6 +397,11 @@ public final class ETConfig {
         }
         if (!startupEnabled)
             return "The mod was disabled at startup";
+        if (current.worldFailed() && !ETConfigSchema.isClientLocal(key))
+            return "This world's settings could not be loaded. The previous settings remain active";
+        if (current.world() && !ETConfigSchema.isClientLocal(key) && !key.equals("mod_enabled")
+            && !Boolean.parseBoolean(current.values().get("mod_enabled")))
+            return "The mod is turned off for this world";
         if (option.overriddenBy() != null && Boolean.parseBoolean(current.values().get(option.overriddenBy()))) {
             if (option.overriddenBy().equals("disable_enchantments_enabled"))
                 return "Disabled enchantment IDs take precedence when they match";
@@ -368,11 +425,9 @@ public final class ETConfig {
 
     private static void publish(ConnectionState connection) {
         boolean local = connection == ConnectionState.LOCAL;
-        Map<String, String> saved = new LinkedHashMap<>(ETConfigSchema.defaults());
-        if (storage.isLoaded()) {
-            for (Map.Entry<String, String> entry : storage.getEntries())
-                saved.put(entry.getKey(), entry.getValue());
-        }
+        boolean onWorld = ETWorldConfig.hasWorld();
+        boolean worldFailed = ETWorldConfig.failed();
+        Map<String, String> saved = ETWorldConfig.saved();
         Map<String, String> effective = new LinkedHashMap<>();
         saved.forEach((key, value) -> {
             if (ETConfigSchema.isKnown(key) && (local || ETConfigSchema.isClientLocal(key)))
@@ -382,13 +437,16 @@ public final class ETConfig {
             ETConfigSchema.defaults().forEach(effective::putIfAbsent);
             effective.putAll(remoteValues);
         }
-        boolean active = local ? startupEnabled : Boolean.parseBoolean(remoteValues.get("mod_enabled"));
-        effective.put("mod_enabled", Boolean.toString(active));
+        boolean enabled = local
+            ? startupEnabled && (!onWorld
+                || Boolean.parseBoolean(ETConfigSchema.effectiveValue("mod_enabled", saved.get("mod_enabled"))))
+            : Boolean.parseBoolean(remoteValues.get("mod_enabled"));
+        effective.put("mod_enabled", Boolean.toString(enabled));
         for (Map.Entry<String, String> entry : effective.entrySet()) {
             String key = entry.getKey();
             if (key.equals("mod_enabled") || ETConfigSchema.typeOf(key) != ValueType.BOOLEAN)
                 continue;
-            boolean master = ETConfigSchema.isClientLocal(key) ? startupEnabled : active;
+            boolean master = ETConfigSchema.isClientLocal(key) ? startupEnabled : enabled;
             if (!master || compatibility.containsKey(key))
                 entry.setValue("false");
         }
@@ -404,9 +462,11 @@ public final class ETConfig {
         });
         Snapshot previous = snapshot;
         boolean changed = !previous.saved().equals(saved) || !previous.values().equals(effective)
-            || previous.connection() != connection;
+            || previous.connection() != connection || previous.world() != onWorld
+            || previous.worldFailed() != worldFailed;
         snapshot = new Snapshot(Collections.unmodifiableMap(saved), Collections.unmodifiableMap(effective),
-            Collections.unmodifiableMap(server), connection, previous.revision() + (changed ? 1 : 0),
+            Collections.unmodifiableMap(server), connection, onWorld, worldFailed,
+            previous.revision() + (changed ? 1 : 0),
             previous.gameplayRevision() + (previous.server().equals(server) ? 0 : 1));
     }
 

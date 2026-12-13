@@ -24,6 +24,7 @@
       "com.adibarra.enchanttweaker.test.PluginConfigGameTest",
       "com.adibarra.enchanttweaker.test.PayloadGameTest",
       "com.adibarra.enchanttweaker.test.ShinyNameGameTest",
+      "com.adibarra.enchanttweaker.test.WorldSettingsGameTest",
       "com.adibarra.utils.ADConfigGameTest"
     ]
   }
