@@ -39,7 +39,7 @@ final class ADFiles {
             throw new IOException("Configuration target is not a regular file " + target);
         Path temporary = Files.createTempFile(target.getParent(), target.getFileName() + ".", ".tmp");
         try {
-            Files.writeString(temporary, String.join("\n", lines), StandardCharsets.UTF_8);
+            Files.writeString(temporary, String.join("\n", lines) + "\n", StandardCharsets.UTF_8);
             if (existing)
                 copyPosixIdentity(target, temporary);
             Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

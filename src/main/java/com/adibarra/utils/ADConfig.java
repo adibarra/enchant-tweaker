@@ -266,6 +266,7 @@ public class ADConfig {
         }
 
         List<String> documentation = new ArrayList<>();
+        int insertAt = newLines.size();
         for (String rawLine : defaultLines) {
             int equals = assignment(rawLine);
             if (equals < 0) {
@@ -274,8 +275,11 @@ public class ADConfig {
             }
             String key = normalizeKey(rawLine.substring(0, equals));
             if (key != null && written.add(key)) {
-                newLines.addAll(documentation);
-                newLines.add(withValue(rawLine, equals, migrated.get(key)));
+                newLines.addAll(insertAt, documentation);
+                insertAt += documentation.size();
+                newLines.add(insertAt++, withValue(rawLine, equals, migrated.get(key)));
+            } else if (key != null) {
+                insertAt = keyLine(newLines, key) + 1;
             }
             documentation.clear();
         }
@@ -292,6 +296,16 @@ public class ADConfig {
         }
         config.putAll(migrated);
         return true;
+    }
+
+    /** finds the line holding a key, or the last line when no line holds it */
+    private int keyLine(List<String> lines, String key) {
+        for (int i = 0; i < lines.size(); i++) {
+            int equals = assignment(lines.get(i));
+            if (equals >= 0 && key.equals(persistentKey(lines.get(i).substring(0, equals))))
+                return i;
+        }
+        return lines.size() - 1;
     }
 
     /** finds the '=' of a key=value line, or -1 for blank and comment lines */
