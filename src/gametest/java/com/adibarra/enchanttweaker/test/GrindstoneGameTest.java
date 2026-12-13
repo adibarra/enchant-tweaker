@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.test;
 
 import java.util.List;
+import java.util.Map;
 
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -15,6 +15,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.screen.GrindstoneScreenHandler;
 import net.minecraft.screen.ScreenHandlerContext;
+import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
@@ -23,9 +24,37 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.GameMode;
 
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
-public class GrindstoneGameTest implements FabricGameTest {
+public class GrindstoneGameTest implements ETGameTest {
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void disabledExtractionPreservesVanillaGrindingAndExperience(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("grindstone_disenchant", "false"));
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
+        BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
+        GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory(),
+            ScreenHandlerContext.create(helper.getWorld(), pos));
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        placeAndUpdate(handler, sword, ItemStack.EMPTY);
+        Box search = new Box(pos).expand(8);
+        int orbCount = helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size();
+
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        helper.assertTrue(
+            handler.getCursorStack().isOf(Items.DIAMOND_SWORD)
+                && EnchantmentHelper.getEnchantments(handler.getCursorStack()).isEmpty(),
+            "Disabled book extraction must still deliver the vanilla disenchanted item");
+        helper.assertTrue(handler.getSlot(0).getStack().isEmpty() && handler.getSlot(1).getStack().isEmpty()
+            && player.getInventory().isEmpty(), "Vanilla grinding must consume its input without duplicating it");
+        helper.assertTrue(
+            helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size() > orbCount,
+            "Disabled book extraction must not suppress vanilla grinding experience");
+        helper.complete();
+    }
 
     // test-local helpers use the read-only ettesthelper
 
@@ -46,6 +75,14 @@ public class GrindstoneGameTest implements FabricGameTest {
     /** reads the real result from output slot two */
     private static ItemStack resultStack(GrindstoneScreenHandler handler) {
         return handler.getSlot(2).getStack();
+    }
+
+    private static void pickupResult(TestContext helper, GrindstoneScreenHandler handler, ServerPlayerEntity player) {
+        ItemStack expected = resultStack(handler).copy();
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        helper.assertTrue(!expected.isEmpty() && ItemStack.areEqual(expected, handler.getCursorStack()),
+            "Taking the grindstone result must actually deliver the complete preview to the cursor");
+        helper.assertTrue(resultStack(handler).isEmpty(), "Taking the result must not leave another output behind");
     }
 
     /** counts distinct enchantments including curses */
@@ -306,7 +343,7 @@ public class GrindstoneGameTest implements FabricGameTest {
             ItemStack result = resultStack(handler);
             helper.assertFalse(result.isEmpty(), "Grindstone should produce output book before takeout");
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             helper.assertTrue(handler.getSlot(0).getStack().isEmpty(), "Input slot 0 should be emptied after takeout");
             helper.assertTrue(handler.getSlot(1).getStack().isEmpty(), "Input slot 1 should be emptied after takeout");
@@ -342,7 +379,7 @@ public class GrindstoneGameTest implements FabricGameTest {
             ItemStack result = resultStack(handler);
             helper.assertFalse(result.isEmpty(), "Grindstone should produce output book before takeout");
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             helper.assertTrue(handler.getSlot(0).getStack().isEmpty(), "Input slot 0 should be emptied after takeout");
             helper.assertTrue(handler.getSlot(1).getStack().isEmpty(), "Input slot 1 should be emptied after takeout");
@@ -387,7 +424,7 @@ public class GrindstoneGameTest implements FabricGameTest {
                 "Output book must be exactly one of the source enchants at full level (Sharp=" + outSharp + ", Unbreak="
                     + outUnbreak + ")");
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             // taking output consumes both input stacks
             helper.assertTrue(handler.getSlot(0).getStack().isEmpty(), "Input slot 0 should be emptied after takeout");
@@ -438,7 +475,7 @@ public class GrindstoneGameTest implements FabricGameTest {
             ItemStack result = resultStack(handler);
             helper.assertFalse(result.isEmpty(), "Single-enchant book split should produce output");
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             helper.assertTrue(handler.getSlot(0).getStack().isEmpty(), "Input slot 0 should be emptied after takeout");
             helper.assertTrue(handler.getSlot(1).getStack().isEmpty(), "Input slot 1 should be emptied after takeout");
@@ -485,7 +522,7 @@ public class GrindstoneGameTest implements FabricGameTest {
             helper.assertTrue(EnchantmentHelper.getEnchantments(result).getLevel(Enchantments.VANISHING_CURSE) == 0,
                 "Output book must not carry the curse");
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             ItemStack returned = findInInventory(player, Items.DIAMOND_SWORD);
             helper.assertFalse(returned.isEmpty(), "keep_item=true should return the disenchanted sword");
@@ -533,7 +570,7 @@ public class GrindstoneGameTest implements FabricGameTest {
                 "Output book must be exactly one source enchant at full level (Sharp=" + outSharp + ", Unbreak="
                     + outUnbreak + ")");
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             ItemStack kept = findInInventory(player, Items.ENCHANTED_BOOK);
             helper.assertFalse(kept.isEmpty(), "Leftover enchanted book should be returned to the player");
@@ -589,7 +626,7 @@ public class GrindstoneGameTest implements FabricGameTest {
             world.getEntitiesByClass(ItemEntity.class, search, e -> e.getStack().isOf(Items.DIAMOND_SWORD))
                 .forEach(ItemEntity::discard);
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             List<ItemEntity> dropped = world.getEntitiesByClass(ItemEntity.class, search,
                 e -> e.getStack().isOf(Items.DIAMOND_SWORD));
@@ -606,31 +643,189 @@ public class GrindstoneGameTest implements FabricGameTest {
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void grindstoneDisenchantTakeGatedWhenFeatureOff(TestContext helper) {
-        ETTestHelper.setFeature("grindstone_disenchant", true);
-        ETTestHelper.setConfigValue("grindstone_disenchant_keep_item", "true");
-        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
-        GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
-
+    public void grindstoneStalePickupPreservesItemsAndExperience(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_keep_item", "true"));
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
+        player.experienceLevel = 7;
+        BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
+        GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory(),
+            ScreenHandlerContext.create(helper.getWorld(), pos));
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         sword.addEnchantment(Enchantments.SHARPNESS, 3);
-        ItemStack book = new ItemStack(Items.BOOK);
+        ItemStack original = sword.copy();
+        placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
+        helper.assertFalse(resultStack(handler).isEmpty(), "Disenchanting should prepare an enchanted book");
+        Box search = new Box(pos).expand(8);
+        int orbCount = helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size();
 
-        try {
-            placeAndUpdate(handler, book, sword);
-            ItemStack result = resultStack(handler);
-            helper.assertFalse(result.isEmpty(), "Grindstone should produce output book before takeout");
+        ETTestHelper.setFeature("grindstone_disenchant", false);
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        helper.assertTrue(handler.getCursorStack().isEmpty() && resultStack(handler).isEmpty(),
+            "A stale pickup must clear the preview without granting the previously prepared book");
+        helper.assertTrue(
+            handler.getSlot(0).getStack().isOf(Items.BOOK) && handler.getSlot(0).getStack().getCount() == 1
+                && ItemStack.areEqual(original, handler.getSlot(1).getStack()),
+            "Disabling an open operation must preserve the book and the enchanted input");
+        helper.assertTrue(player.getInventory().isEmpty() && player.experienceLevel == 7,
+            "The rejected operation must not change inventory or player experience");
+        helper.assertTrue(
+            helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size() == orbCount,
+            "The rejected operation must not run vanilla grindstone experience rewards");
 
-            // feature-off takeout uses vanilla behavior
-            ETTestHelper.setFeature("grindstone_disenchant", false);
-            handler.getSlot(2).onTakeItem(player, result); // must not throw
+        ETTestHelper.setFeature("grindstone_disenchant", true);
+        ((GrindstoneDisenchantAccess) handler).enchanttweaker$refreshResult();
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        helper.assertTrue(
+            handler.getCursorStack().isOf(Items.ENCHANTED_BOOK)
+                && EnchantmentHelper.getEnchantments(handler.getCursorStack()).getLevel(Enchantments.SHARPNESS) == 3,
+            "Re-enabling and refreshing should make the original inputs usable without reinsertion");
+        ItemStack returned = findInInventory(player, Items.DIAMOND_SWORD);
+        helper.assertTrue(
+            player.getInventory().count(Items.DIAMOND_SWORD) == 1
+                && EnchantmentHelper.getEnchantments(returned).isEmpty() && handler.getSlot(0).getStack().isEmpty()
+                && handler.getSlot(1).getStack().isEmpty(),
+            "The accepted operation must return one stripped item and consume each input exactly once");
+        helper.assertTrue(
+            helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size() == orbCount,
+            "The accepted book extraction must not duplicate enchantments as experience");
+        helper.complete();
+    }
 
-            helper.assertTrue(findInInventory(player, Items.DIAMOND_SWORD).isEmpty(),
-                "Feature-off take should NOT return the stripped sword (mixin keep-logic gated off)");
-        } finally {
-            ETTestHelper.setFeature("grindstone_disenchant", false);
-            ETTestHelper.setConfigValue("grindstone_disenchant_keep_item", "true");
-        }
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void grindstoneCosmeticPublicationDuringPickupCommitsInputs(TestContext helper) {
+        cosmeticPublicationDuringTransfer(helper, SlotActionType.PICKUP);
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void grindstoneCosmeticPublicationDuringQuickMoveCommitsInputs(TestContext helper) {
+        cosmeticPublicationDuringTransfer(helper, SlotActionType.QUICK_MOVE);
+    }
+
+    private static void cosmeticPublicationDuringTransfer(TestContext helper, SlotActionType action) {
+        ETTestHelper.setConfig(Map.of("mod_enabled", "true", "shiny_name", "false", "grindstone_disenchant", "true",
+            "grindstone_disenchant_keep_item", "true"));
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
+        player.experienceLevel = 7;
+        BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
+        GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory(),
+            ScreenHandlerContext.create(helper.getWorld(), pos)) {
+            @Override
+            public void setCursorStack(ItemStack stack) {
+                super.setCursorStack(stack);
+                if (!stack.isEmpty())
+                    ETTestHelper.setFeature("shiny_name", true);
+            }
+
+            @Override
+            protected boolean insertItem(ItemStack stack, int start, int end, boolean fromLast) {
+                boolean transferred = super.insertItem(stack, start, end, fromLast);
+                if (transferred)
+                    ETTestHelper.setFeature("shiny_name", true);
+                return transferred;
+            }
+        };
+        ItemStack expectedSword = new ItemStack(Items.DIAMOND_SWORD);
+        expectedSword.setDamage(100);
+        expectedSword.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        expectedSword.remove(DataComponentTypes.REPAIR_COST);
+        ItemStack sword = expectedSword.copy();
+        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.set(DataComponentTypes.REPAIR_COST, 7);
+        placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
+        ItemStack expectedBook = resultStack(handler).copy();
+        helper.assertTrue(
+            expectedBook.isOf(Items.ENCHANTED_BOOK)
+                && EnchantmentHelper.getEnchantments(expectedBook).getLevel(Enchantments.SHARPNESS) == 3,
+            "The extraction must prepare the input's Sharpness enchantment");
+        Box search = new Box(pos).expand(8);
+        int orbCount = helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size();
+        long revision = ETConfig.revision();
+        long gameplayRevision = ETConfig.gameplayRevision();
+
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, action, player);
+
+        helper.assertTrue(
+            "true".equals(ETConfig.savedValues().get("shiny_name")) && ETConfig.revision() > revision
+                && ETConfig.gameplayRevision() == gameplayRevision,
+            "The transfer must publish a cosmetic change without changing gameplay rules");
+        boolean quickMove = action == SlotActionType.QUICK_MOVE;
+        ItemStack delivered = quickMove ? findInInventory(player, Items.ENCHANTED_BOOK) : handler.getCursorStack();
+        helper.assertTrue(ItemStack.areEqual(expectedBook, delivered),
+            "The admitted extraction must deliver its complete book to the actual transfer destination");
+        helper.assertTrue(
+            player.getInventory().count(Items.ENCHANTED_BOOK) == (quickMove ? 1 : 0)
+                && (!quickMove || handler.getCursorStack().isEmpty()),
+            "The extraction must deliver one book, not one to each destination");
+        helper.assertTrue(
+            player.getInventory().count(Items.DIAMOND_SWORD) == 1
+                && ItemStack.areEqual(expectedSword, findInInventory(player, Items.DIAMOND_SWORD))
+                && player.getInventory().count(Items.BOOK) == 0,
+            "The committed extraction must return exactly the stripped source, retaining its damage and curse");
+        helper.assertTrue(
+            handler.getSlot(0).getStack().isEmpty() && handler.getSlot(1).getStack().isEmpty()
+                && resultStack(handler).isEmpty(),
+            "A cosmetic publication after admission must not leave reusable inputs or another output");
+        helper.assertTrue(player.experienceLevel == 7
+            && helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size() == orbCount,
+            "Book extraction must neither charge experience nor duplicate extracted enchantments as XP orbs");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void grindstoneStaleDisableRejectsQuickMove(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true"));
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
+        GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        ItemStack original = sword.copy();
+        placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
+
+        ETTestHelper.setFeature("grindstone_disenchant", false);
+        helper.assertTrue(handler.quickMove(player, GrindstoneScreenHandler.OUTPUT_ID).isEmpty(),
+            "Disabling extraction must reject the still-stale output before a quick transfer");
+        helper.assertTrue(resultStack(handler).isEmpty(),
+            "Rejecting the stale quick move must refresh and clear the disabled extraction preview");
+        helper.assertTrue(player.getInventory().isEmpty() && handler.getCursorStack().isEmpty(),
+            "Preview invalidation must not grant an item through either output destination");
+        helper.assertTrue(
+            handler.getSlot(0).getStack().isOf(Items.BOOK) && handler.getSlot(0).getStack().getCount() == 1
+                && ItemStack.areEqual(original, handler.getSlot(1).getStack()),
+            "Rejecting a stale quick move must leave both inputs untouched");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void grindstoneKeepItemChangeRejectsStaleQuickMove(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_keep_item", "false"));
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
+        GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        ItemStack original = sword.copy();
+        placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
+
+        ETTestHelper.setConfigValue("grindstone_disenchant_keep_item", "true");
+        helper.assertTrue(handler.quickMove(player, GrindstoneScreenHandler.OUTPUT_ID).isEmpty(),
+            "Changing item retention must reject the stale quick move before transferring any output");
+        helper.assertTrue(
+            player.getInventory().isEmpty() && ItemStack.areEqual(original, handler.getSlot(1).getStack())
+                && handler.getSlot(0).getStack().getCount() == 1,
+            "A stale operation must not consume either input or grant a free output");
+
+        helper.assertTrue(handler.quickMove(player, GrindstoneScreenHandler.OUTPUT_ID).isOf(Items.ENCHANTED_BOOK),
+            "A new quick move should use the refreshed retention policy");
+        helper.assertTrue(
+            player.getInventory().count(Items.ENCHANTED_BOOK) == 1
+                && player.getInventory().count(Items.DIAMOND_SWORD) == 1
+                && EnchantmentHelper.getEnchantments(findInInventory(player, Items.DIAMOND_SWORD)).isEmpty(),
+            "The accepted operation must deliver exactly one book and preserve its now-retained source item");
+        helper.assertTrue(handler.getSlot(0).getStack().isEmpty() && handler.getSlot(1).getStack().isEmpty(),
+            "The accepted operation must consume each input once");
         helper.complete();
     }
 
@@ -662,7 +857,7 @@ public class GrindstoneGameTest implements FabricGameTest {
             helper.assertTrue(enchantCount(result) == 2,
                 "Extract-all should place BOTH enchants on one book (got " + enchantCount(result) + ")");
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             ItemStack returned = findInInventory(player, Items.DIAMOND_SWORD);
             helper.assertFalse(returned.isEmpty(), "keep_item=true should return the stripped sword");
@@ -743,26 +938,28 @@ public class GrindstoneGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void grindstoneDisenchantConsumesOneBook(TestContext helper) {
-        ETTestHelper.setFeature("grindstone_disenchant", true);
-        ETTestHelper.setConfigValue("grindstone_disenchant_keep_item", "false");
-        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
+        ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_keep_item", "false"));
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         sword.addEnchantment(Enchantments.SHARPNESS, 3);
-        try {
-            placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
-            ItemStack result = resultStack(handler);
-            helper.assertFalse(result.isEmpty(), "Disenchant should produce an output book");
-            handler.getSlot(0).getStack().increment(2);
-            handler.getSlot(2).onTakeItem(player, result);
-            helper.assertTrue(handler.getSlot(0).getStack().getCount() == 2,
-                "Taking one result should consume exactly one book");
-            helper.assertTrue(handler.getSlot(1).getStack().isEmpty(),
-                "Taking the result should consume the enchanted item");
-        } finally {
-            ETTestHelper.setConfigValue("grindstone_disenchant_keep_item", "true");
-            ETTestHelper.setFeature("grindstone_disenchant", false);
-        }
+        placeAndUpdate(handler, ItemStack.EMPTY, sword);
+        handler.setCursorStack(new ItemStack(Items.BOOK, 3));
+        handler.onSlotClick(GrindstoneScreenHandler.INPUT_1_ID, 0, SlotActionType.PICKUP, player);
+        helper.assertTrue(
+            handler.getSlot(GrindstoneScreenHandler.INPUT_1_ID).getStack().getCount() == 1
+                && handler.getCursorStack().getCount() == 2,
+            "Placing a book stack through the input slot must admit only one book");
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID + 1, 0, SlotActionType.PICKUP, player);
+        pickupResult(helper, handler, player);
+        helper.assertTrue(
+            player.getInventory().count(Items.BOOK) == 2
+                && handler.getSlot(GrindstoneScreenHandler.INPUT_1_ID).getStack().isEmpty(),
+            "Taking one extraction must consume only the admitted book, leaving both unused books intact");
+        helper.assertTrue(
+            handler.getSlot(GrindstoneScreenHandler.INPUT_2_ID).getStack().isEmpty()
+                && player.getInventory().count(Items.DIAMOND_SWORD) == 0,
+            "The non-retaining extraction must consume its source sword exactly once");
         helper.complete();
     }
 
@@ -793,7 +990,7 @@ public class GrindstoneGameTest implements FabricGameTest {
             world.getEntitiesByClass(ExperienceOrbEntity.class, search, e -> true)
                 .forEach(ExperienceOrbEntity::discard);
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             List<ExperienceOrbEntity> orbs = world.getEntitiesByClass(ExperienceOrbEntity.class, search, e -> true);
             helper.assertTrue(orbs.isEmpty(),
@@ -834,7 +1031,7 @@ public class GrindstoneGameTest implements FabricGameTest {
             int outUnbreak = out.getLevel(Enchantments.UNBREAKING);
             int outEff = out.getLevel(Enchantments.EFFICIENCY);
 
-            handler.getSlot(2).onTakeItem(player, result);
+            pickupResult(helper, handler, player);
 
             ItemStack kept = findInInventory(player, Items.ENCHANTED_BOOK);
             helper.assertFalse(kept.isEmpty(), "Leftover enchanted book should be returned");

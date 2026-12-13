@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -49,14 +48,92 @@ import net.minecraft.village.TradeOfferList;
 import net.minecraft.village.TradedItem;
 import net.minecraft.world.GameMode;
 
-public class TweakGameTest implements FabricGameTest {
+public class TweakGameTest implements ETGameTest {
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void disabledEnchantmentsBlockExistingTradesWithoutBlockingOrdinaryTrades(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "false", "disable_enchantments", "",
+            "villager_trade_limits", "false"));
+        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ItemStack book = EnchantedBookItem.forEnchantment(new EnchantmentLevelEntry(Enchantments.MENDING, 1));
+        MerchantInventory existingInventory = buildMerchantInventory(player, book);
+        TradeOffer existingBookOffer = existingInventory.getTradeOffer();
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchantments.MENDING, 1);
+        TradeOffer existingItemOffer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sword, 12, 1, 0.2f);
+        TradeOffer ordinaryOffer = new TradeOffer(new TradedItem(Items.EMERALD, 1), new ItemStack(Items.WHEAT, 6), 12,
+            1, 0.2f);
+        helper.assertTrue(existingBookOffer != null && existingInventory.getStack(2).isOf(Items.ENCHANTED_BOOK),
+            "The already-created merchant offer must initially be purchasable");
+
+        ETTestHelper.setFeature("disable_enchantments_enabled", true);
+        ETTestHelper.setConfigValue("disable_enchantments", "othermod:mending");
+        helper.assertFalse(existingBookOffer.isDisabled(),
+            "A namespaced deny-list entry must not collide with minecraft:mending");
+
+        ETTestHelper.setConfigValue("disable_enchantments", " minecraft:mending , invalid entry ");
+        helper.assertTrue(existingBookOffer.isDisabled() && existingItemOffer.isDisabled(),
+            "Enabling a ban must disable already-created book and enchanted-item offers independently of trade limits");
+        helper.assertFalse(Enchantments.MENDING.isAvailableForEnchantedBookOffer(),
+            "The same deny-list must also prevent generation of new banned book offers");
+        helper.assertTrue(new TradeOffer(new TradedItem(Items.EMERALD, 10), book.copy(), 12, 1, 0.2f).isDisabled(),
+            "A newly-created offer must not bypass the shared deny-list");
+        existingInventory.markDirty();
+        helper.assertTrue(existingInventory.getStack(2).isEmpty() && existingInventory.getStack(0).getCount() == 64,
+            "Refreshing an existing merchant must remove the banned preview without consuming payment");
+
+        ordinaryOffer.use();
+        ordinaryOffer.resetUses();
+        helper.assertFalse(ordinaryOffer.isDisabled(), "Ordinary non-enchantment offers must remain purchasable");
+        helper.assertTrue(ordinaryOffer.getUses() == 0,
+            "Ordinary non-enchantment offers must retain vanilla restocking");
+
+        ETTestHelper.setFeature("disable_enchantments_enabled", false);
+        existingInventory.markDirty();
+        helper.assertFalse(existingBookOffer.isDisabled(), "Disabling the feature must restore existing offers");
+        helper.assertTrue(existingInventory.getStack(2).isOf(Items.ENCHANTED_BOOK),
+            "The restored offer must be purchasable without replacing its payment or recreating the merchant");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void betterMendingPreservesInventoryTierPriority(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("better_mending", "true", "more_mending", "false"));
+        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ItemStack offhand = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack armor = new ItemStack(Items.DIAMOND_BOOTS);
+        ItemStack hotbar = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemStack inventory = new ItemStack(Items.DIAMOND_AXE);
+        List<ItemStack> tiers = List.of(offhand, armor, hotbar, inventory);
+        for (ItemStack item : tiers) {
+            item.addEnchantment(Enchantments.MENDING, 1);
+            item.setDamage(2);
+        }
+        player.getInventory().offHand.set(0, offhand);
+        player.getInventory().armor.set(0, armor);
+        player.getInventory().main.set(1, hotbar);
+        player.getInventory().main.set(20, inventory);
+        BlockPos pos = helper.getAbsolutePos(new BlockPos(0, 2, 0));
+        ExperienceOrbEntity orb = new ExperienceOrbEntity(helper.getWorld(), pos.getX(), pos.getY(), pos.getZ(), 1);
+        for (int tier = 0; tier < tiers.size(); tier++) {
+            int leftover = ETTestHelper.repairPlayerGears(orb, player, 1);
+            helper.assertTrue(leftover == 0, "Repairing two durability must consume exactly one experience point");
+            for (int item = 0; item < tiers.size(); item++) {
+                helper.assertTrue(tiers.get(item).getDamage() == (item <= tier ? 0 : 2),
+                    "Only the first damaged matching inventory tier may receive each repair");
+            }
+        }
+        helper.complete();
+    }
 
     // experience scaling
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void xpScalingEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("xp_scaling", "xp_scaling_base",
             "xp_scaling_step");
         try {
@@ -82,7 +159,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void xpScalingDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("xp_scaling");
         try {
             ETTestHelper.setFeature("xp_scaling", false);
@@ -101,7 +177,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void xpScalingCustomValues(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("xp_scaling", "xp_scaling_base",
             "xp_scaling_step");
         try {
@@ -130,7 +205,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void xpScalingOverflowClamped(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("xp_scaling", "xp_scaling_base",
             "xp_scaling_step");
         try {
@@ -191,7 +265,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsRandomSelection(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -216,7 +289,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsFullIdentifier(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -239,7 +311,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsExplicitLootList(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -275,7 +346,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsBookOffer(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -300,7 +370,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsMaxLevel(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -324,7 +393,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsEmpty(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -350,7 +418,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void godArmorEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("god_armor");
         try {
             ETTestHelper.setFeature("god_armor", true);
@@ -366,7 +433,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void godArmorDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("god_armor");
         try {
             ETTestHelper.setFeature("god_armor", false);
@@ -386,7 +452,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void godArmorAllTypes(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("god_armor");
         try {
             ETTestHelper.setFeature("god_armor", true);
@@ -414,7 +479,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void godWeaponsEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("god_weapons");
         try {
             ETTestHelper.setFeature("god_weapons", true);
@@ -432,7 +496,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void godWeaponsDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("god_weapons");
         try {
             ETTestHelper.setFeature("god_weapons", false);
@@ -454,7 +517,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void infiniteMendingEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("infinite_mending");
         try {
             ETTestHelper.setFeature("infinite_mending", true);
@@ -470,7 +532,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void infiniteMendingDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("infinite_mending");
         try {
             ETTestHelper.setFeature("infinite_mending", false);
@@ -492,7 +553,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void noMendingUnbreakingEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("no_mending_unbreaking");
         try {
             ETTestHelper.setFeature("no_mending_unbreaking", true);
@@ -512,7 +572,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void noMendingUnbreakingDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("no_mending_unbreaking");
         try {
             ETTestHelper.setFeature("no_mending_unbreaking", false);
@@ -530,7 +589,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void multishotPiercingEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("multishot_piercing");
         try {
             ETTestHelper.setFeature("multishot_piercing", true);
@@ -579,7 +637,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void multishotPiercingDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("multishot_piercing");
         try {
             ETTestHelper.setFeature("multishot_piercing", false);
@@ -601,7 +658,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void tridentWeaponsEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("trident_weapons");
         try {
             ETTestHelper.setFeature("trident_weapons", true);
@@ -622,7 +678,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void tridentWeaponsDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("trident_weapons");
         try {
             ETTestHelper.setFeature("trident_weapons", false);
@@ -649,7 +704,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void axeWeaponsEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("axe_weapons");
         try {
             ETTestHelper.setFeature("axe_weapons", true);
@@ -670,7 +724,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void axeWeaponsDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("axe_weapons");
         try {
             ETTestHelper.setFeature("axe_weapons", false);
@@ -697,7 +750,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void bowLootingEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("bow_looting");
         try {
             ETTestHelper.setFeature("bow_looting", true);
@@ -717,7 +769,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void bowLootingDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("bow_looting");
         try {
             ETTestHelper.setFeature("bow_looting", false);
@@ -743,7 +794,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void axesNotToolsEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("axes_not_tools");
         try {
             ETTestHelper.setFeature("axes_not_tools", true);
@@ -764,7 +814,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void axesNotToolsDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("axes_not_tools");
         try {
             ETTestHelper.setFeature("axes_not_tools", false);
@@ -792,7 +841,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void noThornsBacklashEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("no_thorns_backlash");
         try {
             ETTestHelper.setFeature("no_thorns_backlash", true);
@@ -825,7 +873,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void noThornsBacklashDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("no_thorns_backlash");
         try {
             ETTestHelper.setFeature("no_thorns_backlash", false);
@@ -856,7 +903,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void loyalVoidTridentsEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("loyal_void_tridents");
         TridentEntity trident = null;
         try {
@@ -890,7 +936,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void loyalVoidTridentsDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("loyal_void_tridents");
         TridentEntity trident = null;
         try {
@@ -928,7 +973,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void noSoulSpeedBacklashEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("no_soul_speed_backlash");
         try {
             ETTestHelper.setFeature("no_soul_speed_backlash", true);
@@ -1005,7 +1049,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void betterMendingEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("better_mending");
         try {
             ETTestHelper.setFeature("better_mending", true);
@@ -1033,7 +1076,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void betterMendingDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("better_mending");
         try {
             ETTestHelper.setFeature("better_mending", false);
@@ -1065,7 +1107,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void betterMendingMainHandPriority(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("better_mending");
         try {
             ETTestHelper.setFeature("better_mending", true);
@@ -1083,7 +1124,7 @@ public class TweakGameTest implements FabricGameTest {
             player.getInventory().setStack(20, inventorySword);
 
             BlockPos pos = helper.getAbsolutePos(new BlockPos(0, 2, 0));
-            // small amount of XP so it only repairs one item
+            // small amount of xp so it only repairs one item
             ExperienceOrbEntity orb = new ExperienceOrbEntity(world, pos.getX(), pos.getY(), pos.getZ(), 5);
             ETTestHelper.repairPlayerGears(orb, player, 5);
 
@@ -1103,7 +1144,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void bowInfinityFixEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("bow_infinity_fix");
         try {
             ETTestHelper.setFeature("bow_infinity_fix", true);
@@ -1130,7 +1170,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void bowInfinityFixDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("bow_infinity_fix");
         try {
             ETTestHelper.setFeature("bow_infinity_fix", false);
@@ -1156,13 +1195,12 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void bowInfinityFixNoInfinity(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("bow_infinity_fix");
         try {
             ETTestHelper.setFeature("bow_infinity_fix", true);
             ServerWorld world = helper.getWorld();
             PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
-            // bow without Infinity: mixin should not activate
+            // bow without infinity, mixin should not activate
             ItemStack bow = new ItemStack(Items.BOW);
             player.getInventory().setStack(0, bow);
             try {
@@ -1212,7 +1250,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void bowInfinityFixFiresArrow(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("bow_infinity_fix", "more_infinity");
         try {
             ETTestHelper.setFeature("bow_infinity_fix", true);
@@ -1292,11 +1329,10 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void godWeaponsAllCombinations(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("god_weapons");
         try {
             ETTestHelper.setFeature("god_weapons", true);
-            // test all 3 pairs: Smite<->Bane, Sharpness<->Bane, Sharpness<->Smite
+            // test all 3 pairs, smite<->bane, sharpness<->bane, sharpness<->smite
             helper.assertTrue(ETTestHelper.canAccept(Enchantments.SMITE, Enchantments.BANE_OF_ARTHROPODS),
                 "Smite should accept Bane of Arthropods");
             helper.assertTrue(ETTestHelper.canAccept(Enchantments.BANE_OF_ARTHROPODS, Enchantments.SMITE),
@@ -1315,7 +1351,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void godWeaponsSelfReject(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("god_weapons");
         try {
             ETTestHelper.setFeature("god_weapons", true);
@@ -1337,7 +1372,7 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void loyalVoidTridentsNoLoyalty(TestContext helper) {
-        // trident without Loyalty should not be rescued from void
+        // trident without loyalty should not be rescued from void
 
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("loyal_void_tridents");
         TridentEntity trident = null;
@@ -1345,7 +1380,7 @@ public class TweakGameTest implements FabricGameTest {
             ETTestHelper.setFeature("loyal_void_tridents", true);
             ServerWorld world = helper.getWorld();
             ItemStack tridentStack = new ItemStack(Items.TRIDENT);
-            // no Loyalty enchantment
+            // no loyalty enchantment
             ZombieEntity owner = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
             trident = new TridentEntity(world, owner, tridentStack);
             BlockPos abs = helper.getAbsolutePos(new BlockPos(0, 0, 0));
@@ -1372,7 +1407,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void loyalVoidTridentsOwnerlessFallsIntoVoid(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("loyal_void_tridents");
         TridentEntity trident = null;
         try {
@@ -1439,7 +1473,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void axesNotToolsMultipleHits(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("axes_not_tools");
         try {
             ETTestHelper.setFeature("axes_not_tools", true);
@@ -1465,7 +1498,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void protectionBypassMagicEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("protection_bypass_enabled",
             "protection_bypass_types");
         try {
@@ -1490,7 +1522,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void protectionBypassWitherEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("protection_bypass_enabled",
             "protection_bypass_types");
         try {
@@ -1515,7 +1546,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void protectionBypassDisabledStillReduces(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("protection_bypass_enabled",
             "protection_bypass_types");
         try {
@@ -1600,7 +1630,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void protectionBypassDragonBreath(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("protection_bypass_enabled",
             "protection_bypass_types");
         try {
@@ -1653,7 +1682,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void protectionBypassPrecedesMoreProtection(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("more_protection", "more_protection_base",
             "protection_bypass_enabled", "protection_bypass_types");
         try {
@@ -2020,7 +2048,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void tridentWeaponsNonTridentGuardAndFallthrough(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("trident_weapons");
         try {
             ETTestHelper.setFeature("trident_weapons", true);
@@ -2043,7 +2070,7 @@ public class TweakGameTest implements FabricGameTest {
         }
     }
 
-    // weapon tweaks: cross-tweak Looting acceptability
+    // weapon tweaks and cross-tweak looting acceptability
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -2083,12 +2110,11 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void axeWeaponsGuardNegatives(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("axe_weapons");
         try {
             ETTestHelper.setFeature("axe_weapons", true);
             try {
-                // non-axe: Looting stays rejected on a pickaxe
+                // looting stays rejected on a pickaxe
                 helper.assertFalse(
                     ETTestHelper.isAcceptableItem(Enchantments.LOOTING, new ItemStack(Items.DIAMOND_PICKAXE)),
                     "Looting must NOT be acceptable on a pickaxe via axe_weapons");
@@ -2109,7 +2135,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void axeWeaponsEnchantTablePresence(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("axe_weapons");
         try {
             ETTestHelper.setFeature("axe_weapons", true);
@@ -2152,7 +2177,7 @@ public class TweakGameTest implements FabricGameTest {
         }
     }
 
-    // godWeapons: fall-through, Impaling, removeConflicts
+    // godWeapons fall-through, impaling, removeConflicts
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -2276,7 +2301,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void infiniteMendingAnvilMergeDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("infinite_mending");
         try {
             ETTestHelper.setFeature("infinite_mending", false);
@@ -2349,7 +2373,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void noMendingUnbreakingAnvilAllowsWhenDisabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("no_mending_unbreaking");
         try {
             ETTestHelper.setFeature("no_mending_unbreaking", false);
@@ -2426,7 +2449,7 @@ public class TweakGameTest implements FabricGameTest {
                 ETTestHelper.setConfigValue("disable_enchantments", "");
                 ETTestHelper.setFeature("disable_enchantments_enabled", false);
             }
-            // feature-off mirror: Sharpness returns
+            // feature-off mirror, sharpness returns
             List<EnchantmentLevelEntry> mirror = EnchantmentHelper
                 .getPossibleEntries(helper.getWorld().getEnabledFeatures(), 30, sword, true);
             helper.assertTrue(containsEnchant(mirror, Enchantments.SHARPNESS),
@@ -2441,7 +2464,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsMultiEntry(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -2512,7 +2534,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsWhitespaceTrimming(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -2625,7 +2646,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void xpScalingZeroBoundary(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("xp_scaling", "xp_scaling_base",
             "xp_scaling_step");
         try {
@@ -2653,7 +2673,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void xpScalingLevelZero(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("xp_scaling", "xp_scaling_base",
             "xp_scaling_step");
         try {
@@ -2797,7 +2816,7 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void loyalVoidTridentsDisabledLostToVoid(TestContext helper) {
-        // feature OFF: a loyalty trident dropped below the void-kill plane
+        // feature off, a loyalty trident dropped below the void-kill plane
         // is discarded by vanilla on the next tick
 
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("loyal_void_tridents");
@@ -2981,7 +3000,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void tradeLimitsGlobalFallbackParticipatesInMinimum(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("enchant_trade_max_uses", "trade_looting",
             "trade_sharpness", "villager_trade_limits");
         try {
@@ -3046,7 +3064,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void tradeLimitsGlobalZeroDisablesAll(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("enchant_trade_max_uses",
             "villager_trade_limits");
         try {
@@ -3102,7 +3119,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void tradeLimitsUnderLimitEnabled(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("enchant_trade_max_uses",
             "villager_trade_limits");
         try {
@@ -3266,12 +3282,11 @@ public class TweakGameTest implements FabricGameTest {
         }
     }
 
-    // betterMending: recursive leftover-XP must not over-repair
+    // betterMending recursive leftover xp must not over-repair
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void betterMendingLeftoverXpNoOverRepair(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("better_mending", "more_mending");
         try {
             ETTestHelper.setFeature("better_mending", true);
@@ -3316,7 +3331,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void bowLootingEnchantTablePresence(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("bow_looting");
         try {
             ETTestHelper.setFeature("bow_looting", true);
@@ -3408,7 +3422,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsAnvilBlocked(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("disable_enchantments",
             "disable_enchantments_enabled");
         try {
@@ -3445,7 +3458,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void bowInfinityFixNoInfinityDoesNotFireArrow(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("bow_infinity_fix", "more_infinity");
         try {
             ETTestHelper.setFeature("bow_infinity_fix", true);
@@ -3454,7 +3466,7 @@ public class TweakGameTest implements FabricGameTest {
             PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
             BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
             player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-            ItemStack bow = new ItemStack(Items.BOW); // deliberately no Infinity
+            ItemStack bow = new ItemStack(Items.BOW); // deliberately no infinity
             player.getInventory().setStack(0, bow);
             Box search = player.getBoundingBox().expand(64.0);
             int arrowsBefore = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
@@ -3482,7 +3494,6 @@ public class TweakGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void tradeLimitsMasterSwitchGatesBothFacets(TestContext helper) {
-
         Map<String, String> wave3OriginalConfig = ETTestHelper.snapshotConfig("enchant_trade_max_uses",
             "enchant_trade_no_restock", "enchant_trade_restock", "villager_trade_limits");
         try {

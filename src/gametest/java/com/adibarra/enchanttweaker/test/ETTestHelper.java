@@ -22,7 +22,7 @@ import net.minecraft.test.TestContext;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 class ETTestHelper {
 
@@ -39,14 +39,19 @@ class ETTestHelper {
     }
 
     static void setConfigValue(String key, String value) {
-        ETMixinPlugin.getConfig().setAll(java.util.Map.of(key, value));
-        ETMixinPlugin.clearCaches();
+        setConfig(Map.of(key, value));
+    }
+
+    /** writes config values in memory only and republishes them to gameplay */
+    static void setConfig(Map<String, String> values) {
+        ETConfig.storage().setAll(values);
+        ETConfig.refresh();
     }
 
     static Map<String, String> snapshotConfig(String... keys) {
         Map<String, String> values = new LinkedHashMap<>();
         for (String key : keys) {
-            String value = ETMixinPlugin.getConfig().getOrDefault(key, null);
+            String value = ETConfig.storage().getOrDefault(key, null);
             if (value == null)
                 throw new IllegalArgumentException("missing config key: " + key);
             values.put(key, value);
@@ -55,8 +60,7 @@ class ETTestHelper {
     }
 
     static void restoreConfig(Map<String, String> values) {
-        ETMixinPlugin.getConfig().setAll(values);
-        ETMixinPlugin.clearCaches();
+        setConfig(values);
     }
 
     private static final Map<TestContext, List<ServerPlayerEntity>> CREATED_SERVER_PLAYERS = new IdentityHashMap<>();
@@ -110,8 +114,6 @@ class ETTestHelper {
             } else {
                 ServerWorld world = player.getServerWorld();
                 if (!player.isRemoved() && !world.getPlayers(entity -> entity == player).isEmpty()) {
-                    // a player can have been removed from PlayerManager by a disconnect
-                    // before this final task runs.
                     world.removePlayer(player, Entity.RemovalReason.DISCARDED);
                 }
             }
@@ -209,17 +211,6 @@ class ETTestHelper {
         }
     }
 
-    /** calls the protected AnvilScreenHandler.onTakeOutput via reflection */
-    static void invokeOnTakeOutput(AnvilScreenHandler handler, PlayerEntity player, ItemStack stack) {
-        try {
-            Method m = AnvilScreenHandler.class.getDeclaredMethod("onTakeOutput", PlayerEntity.class, ItemStack.class);
-            m.setAccessible(true);
-            m.invoke(handler, player, stack);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("onTakeOutput reflection failed", e);
-        }
-    }
-
     /** sets the two input slots of a GrindstoneScreenHandler via reflection */
     static void setGrindstoneInputs(net.minecraft.screen.GrindstoneScreenHandler handler, ItemStack first,
         ItemStack second) {
@@ -299,7 +290,7 @@ class ETTestHelper {
     }
 
     /**
-     * forces World.rainGradient so World.isRaining() immediately reflects the
+     * forces world.rainGradient so world.isRaining() immediately reflects the
      * desired state `World.setWeather()` sets the rain flag but the gradient
      * updates lazily one tick at a time
      */
