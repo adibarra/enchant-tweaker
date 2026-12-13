@@ -22,13 +22,14 @@ public class EnchantTweaker implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (ServerPlayNetworking.canSend(handler.getPlayer(), ConfigSyncPayload.ID)) {
-                ServerPlayNetworking.send(handler.getPlayer(), new ConfigSyncPayload(ETMixinPlugin.getConfigMap()));
+                ServerPlayNetworking.send(handler.getPlayer(), new ConfigSyncPayload(ETConfig.serverValues()));
             }
         });
 
-        if (ETMixinPlugin.getConfig().getOrDefault("mod_enabled", false)) {
-            ETCommands.registerCommands();
-            ETCommands.registerEventListeners();
+        ETCommands.registerCommands();
+        ETCommands.registerEventListeners();
+
+        if (ETConfig.startupEnabled()) {
             AnvilRepairHandler.register();
 
             LOGGER.info(PREFIX + "Ready to go! Applied {} Mixins.", ETMixinPlugin.getNumMixins());

@@ -77,19 +77,19 @@ public class ETCommands {
 
     public static void registerEventListeners() {
         ServerLifecycleEvents.START_DATA_PACK_RELOAD.register((server, manager) -> {
-            ETMixinPlugin.reloadConfig();
+            boolean loaded = ETConfig.reload(server);
 
             List<Text> msg = new ArrayList<>();
             msg.add(Text.literal(EnchantTweaker.PREFIX).formatted(Formatting.GREEN));
-            msg.add(Text.literal("Config Reloaded!").formatted(Formatting.AQUA));
+            msg.add(Text.literal(loaded ? "Config Reloaded!" : "Config reload failed. Previous settings retained.")
+                .formatted(loaded ? Formatting.AQUA : Formatting.RED));
 
             ADUtils.broadcastOps(server, ADText.joinTextMutable(msg));
-            broadcastConfigSync(server);
         });
     }
 
     public static void broadcastConfigSync(MinecraftServer server) {
-        ConfigSyncPayload payload = new ConfigSyncPayload(ETMixinPlugin.getConfigMap());
+        ConfigSyncPayload payload = new ConfigSyncPayload(ETConfig.serverValues());
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
             if (ServerPlayNetworking.canSend(player, ConfigSyncPayload.ID)) {
                 ServerPlayNetworking.send(player, payload);
