@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.MendingLevelAccess;
 
 /**
@@ -45,7 +45,7 @@ public abstract class MoreMendingMixin implements MendingLevelAccess {
             target = "Lnet/minecraft/enchantment/EnchantmentHelper;chooseEquipmentWith(Lnet/minecraft/enchantment/Enchantment;Lnet/minecraft/entity/LivingEntity;Ljava/util/function/Predicate;)Ljava/util/Map$Entry;"))
     private void enchanttweaker$moreMending$captureMendingLevel(PlayerEntity player, int amount,
         CallbackInfoReturnable<Integer> cir, @Local Map.Entry<EquipmentSlot, ItemStack> entry) {
-        if (!ETMixinPlugin.getMixinConfig("MoreMendingMixin"))
+        if (!ETConfig.enabled("more_mending"))
             return;
         if (entry != null) {
             mendingLevel = EnchantmentHelper.getLevel(Enchantments.MENDING, entry.getValue());
@@ -59,11 +59,11 @@ public abstract class MoreMendingMixin implements MendingLevelAccess {
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$moreMending$modifyRepairCost(int repairAmount, CallbackInfoReturnable<Integer> cir) {
-        if (!ETMixinPlugin.getMixinConfig("MoreMendingMixin"))
+        if (!ETConfig.enabled("more_mending"))
             return;
-        double step = ETMixinPlugin.getConfig().getOrDefault("more_mending_step", 0.05);
+        double step = ETConfig.getOrDefault("more_mending_step", 0.05);
         // clamps the floor before calculating the repair cost
-        double floor = Math.clamp(ETMixinPlugin.getConfig().getOrDefault("more_mending_floor", 0.1), 0.0, 0.6);
+        double floor = Math.clamp(ETConfig.getOrDefault("more_mending_floor", 0.1), 0.0, 0.6);
         double scaledCost = repairAmount * Math.clamp(0.6 - step * mendingLevel, floor, 0.6);
         double nearestInteger = Math.rint(scaledCost);
         if (Math.abs(scaledCost - nearestInteger) <= Math.ulp(scaledCost) * 4)

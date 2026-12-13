@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description scale fire protection duration multiplicatively
@@ -25,12 +25,11 @@ public abstract class MoreFireProtectionMixin {
         cancellable = true)
     private static void enchanttweaker$moreFireProtection$multiplicative(LivingEntity entity, int duration,
         CallbackInfoReturnable<Integer> cir) {
-        if (!ETMixinPlugin.getMixinConfig("MoreFireProtectionMixin"))
+        if (!ETConfig.enabled("more_fire_protection"))
             return;
         int level = EnchantmentHelper.getEquipmentLevel(Enchantments.FIRE_PROTECTION, entity);
         if (level > 0) {
-            double base = Math.clamp(ETMixinPlugin.getConfig().getOrDefault("more_fire_protection_base", 0.85), 0.0,
-                1.0);
+            double base = Math.clamp(ETConfig.getOrDefault("more_fire_protection_base", 0.85), 0.0, 1.0);
             cir.setReturnValue((int) (duration * Math.pow(base, level)));
         }
     }
