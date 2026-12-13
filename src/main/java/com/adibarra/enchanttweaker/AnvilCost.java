@@ -9,9 +9,9 @@ public final class AnvilCost {
     }
 
     public static int tooExpensiveThreshold(int vanillaThreshold) {
-        if (!ETMixinPlugin.getMixinConfig("NotTooExpensiveMixin"))
+        if (!ETConfig.enabled("not_too_expensive"))
             return vanillaThreshold;
-        int configured = ETMixinPlugin.getConfig().getOrDefault("nte_max_cost", vanillaThreshold);
+        int configured = ETConfig.getOrDefault("nte_max_cost", vanillaThreshold);
         return Math.clamp(configured, 0, Integer.MAX_VALUE);
     }
 }
