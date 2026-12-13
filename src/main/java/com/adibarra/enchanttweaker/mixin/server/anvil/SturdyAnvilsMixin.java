@@ -5,7 +5,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description customize the chance of an anvil breaking when used
@@ -21,9 +21,9 @@ public abstract class SturdyAnvilsMixin {
             floatValue = 0.12f,
             ordinal = 0))
     private static float enchanttweaker$sturdyAnvils$modifyDamageChance(float orig) {
-        if (!ETMixinPlugin.getMixinConfig("SturdyAnvilsMixin"))
+        if (!ETConfig.enabled("sturdy_anvils"))
             return orig;
-        float anvilDamageChance = ETMixinPlugin.getConfig().getOrDefault("anvil_damage_chance", orig);
+        float anvilDamageChance = ETConfig.getOrDefault("anvil_damage_chance", orig);
         return Math.clamp(anvilDamageChance, 0f, 1f);
     }
 }

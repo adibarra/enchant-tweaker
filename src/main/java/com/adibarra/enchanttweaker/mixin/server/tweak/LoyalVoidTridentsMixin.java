@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description lets tridents with loyalty enchant return when thrown into the
@@ -39,7 +39,7 @@ public abstract class LoyalVoidTridentsMixin extends ProjectileEntity {
         method = "tick()V",
         at = @At("HEAD"))
     private void enchanttweaker$loyalVoidTridents$returnFromVoid(CallbackInfo ci) {
-        if (!ETMixinPlugin.getMixinConfig("LoyalVoidTridentsMixin"))
+        if (!ETConfig.enabled("loyal_void_tridents"))
             return;
         if (dataTracker.get(LOYALTY) == 0)
             return;

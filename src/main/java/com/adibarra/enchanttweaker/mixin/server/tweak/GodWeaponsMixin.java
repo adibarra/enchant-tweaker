@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description allow weapons to be enchanted with multiple damage enchantments
@@ -23,7 +23,7 @@ public abstract class GodWeaponsMixin {
         cancellable = true)
     private void enchanttweaker$godWeapons$allowAllDamageEnchants(Enchantment other,
         CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getMixinConfig("GodWeaponsMixin"))
+        if (!ETConfig.enabled("god_weapons"))
             return;
         if (other instanceof DamageEnchantment) {
             cir.setReturnValue((Object) this != other);

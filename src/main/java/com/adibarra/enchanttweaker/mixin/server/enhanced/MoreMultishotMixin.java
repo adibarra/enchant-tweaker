@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description scales multishot arrows fired according to enchantment level
@@ -33,9 +33,9 @@ public abstract class MoreMultishotMixin {
             ordinal = 0))
     private static int enchanttweaker$moreMultishot$modifyNumProjectiles(int orig, ItemStack weaponStack,
         ItemStack projectileStack, LivingEntity shooter) {
-        if (!ETMixinPlugin.getMixinConfig("MoreMultishotMixin"))
+        if (!ETConfig.enabled("more_multishot"))
             return orig;
-        int perLevel = ETMixinPlugin.getConfig().getOrDefault("more_multishot_per_level", 2);
+        int perLevel = ETConfig.getOrDefault("more_multishot_per_level", 2);
         int multishotLevel = EnchantmentHelper.getLevel(Enchantments.MULTISHOT, weaponStack);
         return enchanttweaker$moreMultishot$projectileCount(multishotLevel, perLevel);
     }

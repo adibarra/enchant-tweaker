@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description allow axes to be enchanted with fire aspect, knockback, and
@@ -26,7 +26,7 @@ public abstract class AxeWeaponsMixin {
         cancellable = true)
     private void enchanttweaker$axeWeapons$allowFireAspectKnockbackLooting(ItemStack stack,
         CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getMixinConfig("AxeWeaponsMixin"))
+        if (!ETConfig.enabled("axe_weapons"))
             return;
         boolean isAxe = stack.getItem() instanceof AxeItem;
         if (!isAxe)

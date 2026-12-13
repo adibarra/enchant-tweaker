@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description enchanting/repairing cost does not increase with prior work
@@ -23,7 +23,7 @@ public abstract class PriorWorkFreeMixin {
             ordinal = 0),
         require = 1)
     private long enchanttweaker$priorWorkFree$removeRepairCostPenalty(long cost) {
-        if (!ETMixinPlugin.getMixinConfig("PriorWorkFreeMixin"))
+        if (!ETConfig.enabled("prior_work_free"))
             return cost;
         AnvilScreenHandler self = (AnvilScreenHandler) (Object) this;
         return -(long) self.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack()

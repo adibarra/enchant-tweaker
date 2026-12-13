@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description allow armor to be enchanted with multiple protection
@@ -30,7 +30,7 @@ public abstract class GodArmorMixin {
         cancellable = true)
     private void enchanttweaker$godArmor$allowAllProtectionEnchants(Enchantment other,
         CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getMixinConfig("GodArmorMixin"))
+        if (!ETConfig.enabled("god_armor"))
             return;
         if (other instanceof ProtectionEnchantment protectionEnchantment) {
             cir.setReturnValue(this.protectionType != protectionEnchantment.protectionType);

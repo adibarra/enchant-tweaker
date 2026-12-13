@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description remove extra self-damage from axes when used as a weapon
@@ -23,7 +23,7 @@ public abstract class AxesNotToolsMixin {
             intValue = 2,
             ordinal = 0))
     private int enchanttweaker$axesNotTools$modifySelfDamage(int orig, ItemStack stack) {
-        if (!ETMixinPlugin.getMixinConfig("AxesNotToolsMixin"))
+        if (!ETConfig.enabled("axes_not_tools"))
             return orig;
         boolean isAxe = stack.getItem() instanceof AxeItem;
         return isAxe ? 1 : orig;

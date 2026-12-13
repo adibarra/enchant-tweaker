@@ -7,7 +7,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.damage.DamageSource;
 import org.spongepowered.asm.mixin.Mixin;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description disable thorns enchant armor self-damage backlash
@@ -23,7 +23,7 @@ public abstract class NoThornsBacklashMixin {
             target = "Lnet/minecraft/entity/Entity;damage(Lnet/minecraft/entity/damage/DamageSource;F)Z"))
     private boolean enchanttweaker$noThornsBacklash$skipAttackerDamage(Entity attacker, DamageSource source,
         float amount, Operation<Boolean> original) {
-        if (!ETMixinPlugin.getMixinConfig("NoThornsBacklashMixin"))
+        if (!ETConfig.enabled("no_thorns_backlash"))
             return original.call(attacker, source, amount);
         return false;
     }

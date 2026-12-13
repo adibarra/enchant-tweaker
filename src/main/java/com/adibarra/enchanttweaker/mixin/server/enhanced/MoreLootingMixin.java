@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description scales experience drops from kills using looting
@@ -28,14 +28,14 @@ public abstract class MoreLootingMixin {
             target = "Lnet/minecraft/entity/ExperienceOrbEntity;spawn(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/util/math/Vec3d;I)V"),
         index = 2)
     private int enchanttweaker$moreLooting$modifyXp(int xp) {
-        if (!ETMixinPlugin.getMixinConfig("MoreLootingMixin"))
+        if (!ETConfig.enabled("more_looting"))
             return xp;
         if (attackingPlayer == null)
             return xp;
         int lootingLevel = EnchantmentHelper.getLooting(attackingPlayer);
         if (lootingLevel <= 0)
             return xp;
-        double multiplier = Math.max(0.0, ETMixinPlugin.getConfig().getOrDefault("more_looting_multiplier", 0.5));
+        double multiplier = Math.max(0.0, ETConfig.getOrDefault("more_looting_multiplier", 0.5));
         return (int) (xp * (1.0 + lootingLevel * multiplier));
     }
 }
