@@ -11,6 +11,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.screen.GrindstoneScreenHandler;
+import net.minecraft.screen.slot.Slot;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,7 +19,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
 import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
 /**
@@ -27,28 +27,36 @@ import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
  */
 @Mixin(
     targets = "net.minecraft.screen.GrindstoneScreenHandler$4")
-public abstract class GrindstoneOutputSlotMixin {
+public abstract class GrindstoneOutputSlotMixin extends Slot {
 
     @Shadow
     @Final
     GrindstoneScreenHandler field_16780; // parent handler reference
+
+    protected GrindstoneOutputSlotMixin(Inventory inventory, int index, int x, int y) {
+        super(inventory, index, x, y);
+    }
+
+    @Override
+    public boolean canTakeItems(PlayerEntity player) {
+        return ((GrindstoneDisenchantAccess) field_16780).enchanttweaker$canTakeResult() && super.canTakeItems(player);
+    }
 
     @Inject(
         method = "onTakeItem(Lnet/minecraft/entity/player/PlayerEntity;Lnet/minecraft/item/ItemStack;)V",
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$grindstoneDisenchant$onTakeItem(PlayerEntity player, ItemStack stack, CallbackInfo ci) {
-        if (!ETMixinPlugin.getMixinConfig("GrindstoneDisenchantMixin"))
-            return;
-
-        int bookSlot = ((GrindstoneDisenchantAccess) field_16780).enchanttweaker$getBookSlot();
+        GrindstoneDisenchantAccess access = (GrindstoneDisenchantAccess) field_16780;
+        // canTakeItems already gated the transfer, so always commit here
+        int bookSlot = access.enchanttweaker$getBookSlot();
         if (bookSlot < 0)
             return; // not a disenchant operation, let vanilla handle
 
-        Inventory input = ((GrindstoneDisenchantAccess) field_16780).enchanttweaker$getInput();
+        Inventory input = access.enchanttweaker$getInput();
         int enchantedSlot = bookSlot == 0 ? 1 : 0;
         ItemStack enchantedItem = input.getStack(enchantedSlot);
-        boolean keepItem = ETMixinPlugin.getConfig().getOrDefault("grindstone_disenchant_keep_item", true);
+        boolean keepItem = access.enchanttweaker$keepItem();
 
         if (keepItem && !enchantedItem.isEmpty()) {
             // create a clean enchanted item
