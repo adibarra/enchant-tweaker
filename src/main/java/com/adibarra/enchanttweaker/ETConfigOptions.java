@@ -246,6 +246,10 @@ final class ETConfigOptions {
         add(options, new Option("shiny_name", ValueType.BOOLEAN, "false", category, "Highlight Maximum Levels",
             "Show enchantments at their maximum level in yellow. This only affects your own client, and servers can't change it.",
             null, null, null, Scope.CLIENT, false, "mod_enabled", null));
+        add(options, new Option("max_level_tooltips", ValueType.BOOLEAN, "true", category,
+            "Show Maximum Levels in Tooltips",
+            "Show each enchantment's maximum level on items, like Sharpness III / V, and mark enchantments that can no longer be obtained. This only affects your own client, and servers can't change it.",
+            null, null, null, Scope.CLIENT, false, "mod_enabled", null));
         flag(options, "xp_scaling", false, category, "Linear XP Scaling",
             "Use one steady formula for the XP needed per level in place of the three vanilla tiers. XP needed = XP Base + XP Step * current level, from 1 to 2147483647.",
             "mod_enabled", null);

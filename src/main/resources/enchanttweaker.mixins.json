@@ -50,6 +50,7 @@
   "client": [
     "client.anvil.NotTooExpensiveMixin",
     "client.lang.RomanNumeralMixin",
+    "client.tweak.MaxLevelTooltipMixin",
     "client.tweak.ShinyNameMixin"
   ],
   "injectors": {
