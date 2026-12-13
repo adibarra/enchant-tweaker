@@ -19,7 +19,7 @@ import com.adibarra.utils.ADShiny;
 
 /**
  * @description show max-level enchantments with a charged yellow name
- * @note cosmetic enablement is local; maximum levels follow the effective
+ * @note cosmetic enablement is local, maximum levels follow the effective
  *       server settings
  * @environment client
  */
