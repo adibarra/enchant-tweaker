@@ -44,6 +44,9 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     modCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
     modLocalRuntime "maven.modrinth:modmenu:${project.modmenu_version}"
+    modCompileOnly "maven.modrinth:rei:${project.rei_version}"
+    modCompileOnly "maven.modrinth:emi:${project.emi_version}"
+    modCompileOnly "maven.modrinth:jei:${project.jei_version}"
     testImplementation platform("org.junit:junit-bom:5.11.4")
     testImplementation "org.junit.jupiter:junit-jupiter"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
@@ -263,5 +266,8 @@ modrinth {
     dependencies {
         required.project "fabric-api"
         optional.project "modmenu"
+        optional.project "rei"
+        optional.project "emi"
+        optional.project "jei"
     }
 }
