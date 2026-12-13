@@ -1,19 +1,25 @@
 package com.adibarra.enchanttweaker.test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.enchantment.Enchantments;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.ETConfigSchema;
+import com.adibarra.enchanttweaker.network.ConfigSyncLimits;
 import com.adibarra.enchanttweaker.network.ConfigSyncPayload;
 
-public class PayloadGameTest implements FabricGameTest {
+public class PayloadGameTest implements ETGameTest {
 
     /** creates a registry-aware buffer for CODEC operations */
     private static RegistryByteBuf newBuf(TestContext helper) {
@@ -22,6 +28,93 @@ public class PayloadGameTest implements FabricGameTest {
 
     private static void release(RegistryByteBuf buf) {
         buf.release();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void acceptedConfigurationsRemainEncodableAcrossProtocolLimits(TestContext helper) {
+        Path path = Path.of(ETConfig.storage().getConfigPath());
+        StringBuilder defaults = new StringBuilder("config_version=").append(ETConfigSchema.defaultOf("config_version"))
+            .append('\n');
+        ETConfigSchema.defaults().forEach((key, value) -> defaults.append(key).append('=').append(value).append('\n'));
+        String fixture = defaults.toString();
+        try {
+            byte[] original = Files.readAllBytes(path);
+            try {
+                Files.writeString(path, fixture);
+                helper.assertTrue(ETConfig.reload(null), "isolated defaults must load");
+                Map<String, String> additions = new HashMap<>();
+                int available = ConfigSyncLimits.MAX_ENTRIES - ETConfig.serverValues().size();
+                for (int i = 0; i < available; i++)
+                    additions.put("trade_et_limits:entry_" + i, "1");
+                helper.assertTrue(ETConfig.apply(additions, null), "the complete entry boundary must be accepted");
+                assertCurrentConfigurationRoundTrips(helper);
+                assertRejectedConfigurationUpdate(helper, Map.of("trade_et_limits:overflow", "1"));
+
+                Map<String, String> accepted = ETConfig.serverValues();
+                Files.writeString(path, Files.readString(path) + "\ntrade_et_limits:overflow=1\n");
+                byte[] oversizedFile = Files.readAllBytes(path);
+                helper.assertFalse(ETConfig.reload(null), "an oversized edited file must not replace active settings");
+                helper.assertTrue(Arrays.equals(oversizedFile, Files.readAllBytes(path)),
+                    "rejected loading must not rewrite the external file");
+                helper.assertTrue(accepted.equals(ETConfig.serverValues()),
+                    "failed loading must retain the encodable authoritative snapshot");
+                assertRejectedConfigurationUpdate(helper, Map.of("cheap_names", "true"));
+
+                Files.writeString(path, fixture);
+                helper.assertTrue(ETConfig.reload(null), "the length scenario must start from clean defaults");
+                String prefix = "trade_et_limits:";
+                String longKey = prefix + "k".repeat(ConfigSyncLimits.MAX_STRING_LENGTH - prefix.length());
+                String longList = "minecraft:" + "a".repeat(ConfigSyncLimits.MAX_STRING_LENGTH - 10);
+                helper.assertTrue(ETConfig.apply(Map.of(longKey, "1", "disable_enchantments", longList), null),
+                    "keys and list values at the character boundary must be accepted");
+                assertCurrentConfigurationRoundTrips(helper);
+                assertRejectedConfigurationUpdate(helper, Map.of(longKey + "k", "1"));
+                assertRejectedConfigurationUpdate(helper, Map.of("disable_enchantments", longList + "a"));
+
+                Files.writeString(path, fixture);
+                helper.assertTrue(ETConfig.reload(null), "the encoded-size scenario must start from clean defaults");
+                additions.clear();
+                for (int i = 0; i < 30; i++)
+                    additions.put("trade_et_limits:bytes_" + i + "_" + "b".repeat(32670), "1");
+                helper.assertTrue(ETConfig.apply(additions, null),
+                    "a large configuration below the total encoded-byte limit must be accepted");
+                assertCurrentConfigurationRoundTrips(helper);
+                assertRejectedConfigurationUpdate(helper,
+                    Map.of("trade_et_limits:bytes_overflow_" + "b".repeat(32660), "1"));
+            } finally {
+                Files.write(path, original);
+                helper.assertTrue(ETConfig.reload(null), "the original persisted configuration must be restored");
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        helper.complete();
+    }
+
+    private static void assertRejectedConfigurationUpdate(TestContext helper, Map<String, String> updates)
+        throws IOException {
+        Path path = Path.of(ETConfig.storage().getConfigPath());
+        byte[] original = Files.readAllBytes(path);
+        Map<String, String> authoritative = ETConfig.serverValues();
+        helper.assertFalse(ETConfig.apply(updates, null),
+            "a configuration exceeding a transport limit must be rejected");
+        helper.assertTrue(Arrays.equals(original, Files.readAllBytes(path)),
+            "rejected updates must not alter persisted bytes");
+        helper.assertTrue(authoritative.equals(ETConfig.serverValues()),
+            "rejected updates must not alter the authoritative snapshot");
+    }
+
+    private static void assertCurrentConfigurationRoundTrips(TestContext helper) {
+        Map<String, String> authoritative = ETConfig.serverValues();
+        RegistryByteBuf buf = newBuf(helper);
+        try {
+            ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(authoritative));
+            helper.assertTrue(ConfigSyncPayload.CODEC.decode(buf).configData().equals(authoritative),
+                "every accepted authoritative setting must survive real payload encoding and decoding");
+        } finally {
+            release(buf);
+        }
     }
 
     // round-trip encode/decode
@@ -146,7 +239,7 @@ public class PayloadGameTest implements FabricGameTest {
         }
         helper.assertTrue(accessorRejected, "payload config data must be immutable");
         Map<String, String> oversized = new HashMap<>();
-        for (int i = 0; i <= ConfigSyncPayload.MAX_CONFIG_ENTRIES; i++)
+        for (int i = 0; i <= ConfigSyncLimits.MAX_ENTRIES; i++)
             oversized.put("key_" + i, "value_" + i);
         ConfigSyncPayload oversizedPayload = new ConfigSyncPayload(oversized);
         oversized.clear();
@@ -176,7 +269,7 @@ public class PayloadGameTest implements FabricGameTest {
             ETTestHelper.setConfigValue("roman_numerals", "true");
             ETTestHelper.setConfigValue("shiny_name", "true");
             ETTestHelper.setConfigValue("cheap_names", "true");
-            Map<String, String> map = ETMixinPlugin.getConfigMap();
+            Map<String, String> map = ETConfig.serverValues();
 
             helper.assertFalse(map.containsKey("roman_numerals"),
                 "getConfigMap must strip client-local key roman_numerals");
@@ -193,44 +286,48 @@ public class PayloadGameTest implements FabricGameTest {
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void syncConfigFromAppliesAndClearsFeatureCache(TestContext helper) {
-        Map<String, String> originalConfig = ETTestHelper.snapshotConfig("mod_enabled", "cheap_names");
+    public void remoteSnapshotsReplacePreviousServerValues(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("cheap_names", "true", "god_armor", "true"));
         try {
-            ETTestHelper.setConfigValue("mod_enabled", "true");
-            ETTestHelper.setConfigValue("cheap_names", "false");
-            // prime the cache with cheap_names gated OFF
-            helper.assertFalse(ETMixinPlugin.getMixinConfig("CheapNamesMixin"),
-                "cheap_names mixin should be gated off before the sync");
-
-            ETMixinPlugin.syncConfigFrom(Map.of("cheap_names", "true"));
-
-            helper.assertTrue(ETMixinPlugin.getMixinConfig("CheapNamesMixin"),
-                "syncConfigFrom must apply cheap_names=true AND clear the feature cache");
+            ETConfig.beginConnection(false);
+            helper.assertFalse(ETConfig.enabled("cheap_names"),
+                "local gameplay preferences must not affect an unsynchronized server");
+            ETConfig.syncConfigFrom(Map.of("mod_enabled", "true", "cheap_names", "true"));
+            helper.assertTrue(ETConfig.enabled("cheap_names"), "a server snapshot should activate its feature");
+            helper.assertFalse(ETConfig.enabled("god_armor"), "omitted settings must use vanilla defaults");
+            ETConfig.syncConfigFrom(Map.of("mod_enabled", "true", "god_armor", "true"));
+            helper.assertFalse(ETConfig.enabled("cheap_names"), "a new snapshot must not retain old server keys");
+            helper.assertTrue(ETConfig.enabled("god_armor"), "the replacement feature should be active");
+            ETConfig.syncConfigFrom(Map.of("mod_enabled", "invalid", "god_armor", "true"));
+            helper.assertTrue(ETConfig.connectionState() == ETConfig.ConnectionState.UNSUPPORTED,
+                "a malformed authoritative snapshot must use the explicit fallback state");
+            helper.assertFalse(ETConfig.enabled("god_armor") || ETConfig.enabled("cheap_names"),
+                "invalid snapshots must not retain or partially publish server features");
+            helper.assertTrue("true".equals(ETConfig.savedValues().get("cheap_names")),
+                "server state must not change the local preference");
         } finally {
-            ETMixinPlugin.restoreLocalConfig();
-            ETTestHelper.restoreConfig(originalConfig);
+            ETConfig.restoreLocalConfig();
         }
         helper.complete();
     }
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void syncConfigFromPreservesClientLocalKeys(TestContext helper) {
-        Map<String, String> originalConfig = ETTestHelper.snapshotConfig("roman_numerals", "shiny_name", "cheap_names");
+    public void syncPreservesClientLocalPreferences(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("roman_numerals", "false", "shiny_name", "false", "cheap_names", "false"));
         try {
-            ETTestHelper.setConfigValue("roman_numerals", "false");
-            ETTestHelper.setConfigValue("shiny_name", "false");
-            ETTestHelper.setConfigValue("cheap_names", "false");
-            ETMixinPlugin.syncConfigFrom(Map.of("roman_numerals", "true", "shiny_name", "true", "cheap_names", "true"));
-            helper.assertFalse(ETMixinPlugin.getConfig().getOrDefault("roman_numerals", true),
-                "server sync must not overwrite roman_numerals");
-            helper.assertFalse(ETMixinPlugin.getConfig().getOrDefault("shiny_name", true),
-                "server sync must not overwrite shiny_name");
-            helper.assertTrue(ETMixinPlugin.getConfig().getOrDefault("cheap_names", false),
-                "server sync should apply cheap_names");
+            ETConfig.beginConnection(false);
+            ETConfig.syncConfigFrom(
+                Map.of("mod_enabled", "true", "ROMAN_NUMERALS", "true", "shiny_name", "true", "cheap_names", "true"));
+            helper.assertFalse(ETConfig.enabled("roman_numerals"), "local Roman numeral preference must win");
+            helper.assertFalse(ETConfig.enabled("shiny_name"), "local shiny-name preference must win");
+            helper.assertTrue(ETConfig.enabled("cheap_names"), "server gameplay preference should apply");
+            helper.assertFalse(ETConfig.storage().getOrDefault("cheap_names", true),
+                "remote gameplay must never overwrite the local persistence object");
+            helper.assertFalse(ETConfig.apply(Map.of("cheap_names", "false"), null),
+                "local saving must reject server-owned changes during a remote session");
         } finally {
-            ETMixinPlugin.restoreLocalConfig();
-            ETTestHelper.restoreConfig(originalConfig);
+            ETConfig.restoreLocalConfig();
         }
         helper.complete();
     }
@@ -242,7 +339,7 @@ public class PayloadGameTest implements FabricGameTest {
         try {
             ETTestHelper.setConfigValue("roman_numerals", "true");
             ETTestHelper.setConfigValue("shiny_name", "true");
-            Map<String, String> real = ETMixinPlugin.getConfigMap();
+            Map<String, String> real = ETConfig.serverValues();
 
             // real maps retain empty disable_enchantments values
             // client-local keys are excluded from transmitted configurations
@@ -250,8 +347,6 @@ public class PayloadGameTest implements FabricGameTest {
                 "real config map should contain disable_enchantments");
             helper.assertTrue(real.get("disable_enchantments").isEmpty(),
                 "disable_enchantments default is the empty string (got '" + real.get("disable_enchantments") + "')");
-            helper.assertTrue(real.size() > 100,
-                "real config map should carry the full config surface (got " + real.size() + " entries)");
 
             RegistryByteBuf buf = newBuf(helper);
             try {
@@ -295,48 +390,45 @@ public class PayloadGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // syncConfigFrom clears the capmod cache
-    // synced sharpness caps replace cached caps
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void syncConfigFromClearsCapmodCache(TestContext helper) {
-        Map<String, String> originalConfig = ETTestHelper.snapshotConfig("capmod_enabled", "sharpness");
+    public void remoteCapsUpdateMinecraftConsumers(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "sharpness", "9"));
         try {
-            ETTestHelper.setCapmod(true);
-            ETTestHelper.setEnchantCap("sharpness", 5);
-            helper.assertTrue(ETMixinPlugin.getCapmodLevel("sharpness", 10) == 5, "primed capmod level should be 5");
-
-            ETMixinPlugin.syncConfigFrom(Map.of("sharpness", "3"));
-
-            helper.assertTrue(ETMixinPlugin.getCapmodLevel("sharpness", 10) == 3,
-                "syncConfigFrom must clear CAPMOD_CACHE so the synced cap 3 is read (got "
-                    + ETMixinPlugin.getCapmodLevel("sharpness", 10) + ")");
+            ETConfig.beginConnection(false);
+            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5,
+                "an unknown server must use the vanilla enchantment maximum");
+            ETConfig.syncConfigFrom(Map.of("mod_enabled", "true", "capmod_enabled", "true", "sharpness", "3"));
+            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 3, "Minecraft must observe the server's cap");
+            ETConfig.beginConnection(false);
+            ETConfig.markUnsupported();
+            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5,
+                "connecting to another unsupported server must discard the previous server's cap");
         } finally {
-            ETMixinPlugin.restoreLocalConfig();
-            ETTestHelper.restoreConfig(originalConfig);
+            ETConfig.restoreLocalConfig();
         }
         helper.complete();
     }
 
-    // restoreLocalConfig discards synced values and reloads disk
-    // cheap_names reverts to the disk default
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void restoreLocalConfigReloadsDisk(TestContext helper) {
+    public void cosmeticSaveDoesNotPersistRemoteGameplay(TestContext helper) throws IOException {
+        Path path = Path.of(ETConfig.storage().getConfigPath());
+        String original = Files.readString(path);
+        ETTestHelper.setConfig(Map.of("cheap_names", "false", "roman_numerals", "true"));
         try {
-            ETMixinPlugin.syncConfigFrom(Map.of("cheap_names", "true"));
-            helper.assertTrue(ETMixinPlugin.getConfig().getOrDefault("cheap_names", false),
-                "synced cheap_names should be true in memory before the restore");
-
-            ETMixinPlugin.restoreLocalConfig();
-
-            helper.assertFalse(ETMixinPlugin.getConfig().getOrDefault("cheap_names", false),
-                "restoreLocalConfig must reload the on-disk default (cheap_names=false)");
+            ETConfig.beginConnection(false);
+            ETConfig.syncConfigFrom(Map.of("mod_enabled", "true", "cheap_names", "true"));
+            helper.assertTrue(ETConfig.apply(Map.of("roman_numerals", "false"), null),
+                "a local cosmetic should remain writable while connected");
+            helper.assertTrue(ETConfig.enabled("cheap_names"), "cosmetic saving must preserve server rules");
+            helper.assertFalse(ETConfig.storage().getOrDefault("cheap_names", true),
+                "saving cosmetics must not persist remote rules");
+            ETConfig.restoreLocalConfig();
+            helper.assertFalse(ETConfig.enabled("roman_numerals"), "the cosmetic edit should survive disconnect");
         } finally {
-            // restore the pristine disk configuration
-            ETMixinPlugin.restoreLocalConfig();
+            Files.writeString(path, original);
+            ETConfig.restoreLocalConfig();
         }
         helper.complete();
     }
@@ -442,7 +534,7 @@ public class PayloadGameTest implements FabricGameTest {
         RegistryByteBuf buf = newBuf(helper);
         try {
             buf.writeVarInt(ConfigSyncPayload.PROTOCOL_VERSION);
-            buf.writeVarInt(ConfigSyncPayload.MAX_CONFIG_ENTRIES + 1);
+            buf.writeVarInt(ConfigSyncLimits.MAX_ENTRIES + 1);
 
             boolean rejected = false;
             try {
@@ -512,7 +604,7 @@ public class PayloadGameTest implements FabricGameTest {
         templateName = EMPTY_STRUCTURE)
     public void payloadMaximumMap(TestContext helper) {
         Map<String, String> big = new HashMap<>();
-        for (int i = 0; i < ConfigSyncPayload.MAX_CONFIG_ENTRIES; i++) {
+        for (int i = 0; i < ConfigSyncLimits.MAX_ENTRIES; i++) {
             big.put("key_" + i, "value_" + i);
         }
 
@@ -521,7 +613,7 @@ public class PayloadGameTest implements FabricGameTest {
             ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(big));
             ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
 
-            helper.assertTrue(decoded.configData().size() == ConfigSyncPayload.MAX_CONFIG_ENTRIES,
+            helper.assertTrue(decoded.configData().size() == ConfigSyncLimits.MAX_ENTRIES,
                 "maximum map should decode every entry (got " + decoded.configData().size() + ")");
             helper.assertTrue(decoded.configData().equals(big), "maximum map should round-trip exactly");
             helper.assertTrue(buf.readableBytes() == 0, "buffer must be fully consumed after the maximum round-trip");
@@ -535,7 +627,7 @@ public class PayloadGameTest implements FabricGameTest {
         templateName = EMPTY_STRUCTURE)
     public void encoderRejectsExcessiveEntryCount(TestContext helper) {
         Map<String, String> oversized = new HashMap<>();
-        for (int i = 0; i <= ConfigSyncPayload.MAX_CONFIG_ENTRIES; i++)
+        for (int i = 0; i <= ConfigSyncLimits.MAX_ENTRIES; i++)
             oversized.put("key_" + i, "value_" + i);
 
         RegistryByteBuf buf = newBuf(helper);

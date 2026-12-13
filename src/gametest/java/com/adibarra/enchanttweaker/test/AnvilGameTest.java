@@ -1,10 +1,8 @@
 package com.adibarra.enchanttweaker.test;
 
-import java.lang.reflect.Method;
 import java.util.Map;
 
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.AnvilBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -19,6 +17,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.ScreenHandlerContext;
+import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
@@ -32,9 +31,163 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.GameMode;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.ETConfigSchema;
 
-public class AnvilGameTest implements FabricGameTest {
+public class AnvilGameTest implements ETGameTest {
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void anvilStalePickupPreservesInputsAndExperience(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("cheap_names", "true", "prior_work_free", "false", "prior_work_cheaper", "false",
+            "not_too_expensive", "false"));
+        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        player.experienceLevel = 1;
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.set(DataComponentTypes.REPAIR_COST, 10);
+        ItemStack original = sword.copy();
+        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        ETTestHelper.setAnvilInputs(handler, sword, ItemStack.EMPTY);
+        handler.setNewItemName("Updated Sword");
+        helper.assertTrue(handler.getLevelCost() == 1, "The initial rename should be affordable");
+
+        ETTestHelper.setFeature("cheap_names", false);
+        handler.onSlotClick(AnvilScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        helper.assertTrue(handler.getCursorStack().isEmpty(), "A stale pickup must not grant the old output");
+        helper.assertTrue(ItemStack.areEqual(original, handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack()),
+            "Rejecting the stale operation must preserve the entire input stack");
+        helper.assertTrue(player.experienceLevel == 1, "Rejecting the stale operation must not charge experience");
+        helper.assertTrue(handler.getLevelCost() == 11, "The refreshed preview must use the current rename cost");
+
+        player.experienceLevel = 20;
+        handler.onSlotClick(AnvilScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        helper.assertTrue(
+            handler.getCursorStack().isOf(Items.DIAMOND_SWORD)
+                && "Updated Sword".equals(handler.getCursorStack().getName().getString()),
+            "A fresh affordable pickup should deliver exactly the requested renamed sword");
+        helper.assertTrue(handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack().isEmpty(),
+            "The accepted rename should consume its input once");
+        helper.assertTrue(player.experienceLevel == 9, "The accepted rename should charge the new eleven-level cost");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void anvilStaleTooExpensiveQuickMovePreservesInputsAndExperience(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("not_too_expensive", "true", "nte_max_cost", Integer.toString(Integer.MAX_VALUE),
+            "prior_work_free", "false", "prior_work_cheaper", "false", "cheap_names", "false"));
+        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        player.experienceLevel = 100;
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.setDamage(100);
+        sword.set(DataComponentTypes.REPAIR_COST, 50);
+        ItemStack original = sword.copy();
+        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND, 3));
+        handler.updateResult();
+        int cost = handler.getLevelCost();
+        helper.assertFalse(handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+            "The enabled feature should prepare the high-cost repair");
+
+        ETTestHelper.setFeature("not_too_expensive", false);
+        helper.assertTrue(handler.quickMove(player, AnvilScreenHandler.OUTPUT_ID).isEmpty(),
+            "Disabling the feature must reject the still-stale output before a quick transfer");
+        helper.assertTrue(handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+            "The rejected stale quick move must refresh and clear the now-too-expensive result");
+        helper.assertTrue(
+            ItemStack.areEqual(original, handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack())
+                && handler.getSlot(AnvilScreenHandler.INPUT_2_ID).getStack().getCount() == 3,
+            "Preview invalidation must leave both repair inputs untouched");
+        helper.assertTrue(player.experienceLevel == 100 && player.getInventory().isEmpty(),
+            "The rejected quick move must neither grant items nor charge experience");
+
+        ETTestHelper.setFeature("not_too_expensive", true);
+        handler.updateResult();
+        ItemStack taken = handler.quickMove(player, AnvilScreenHandler.OUTPUT_ID);
+        helper.assertTrue(taken.isOf(Items.DIAMOND_SWORD) && taken.getDamage() == 0,
+            "Re-enabling and refreshing should restore the repair without reinserting inputs");
+        helper.assertTrue(
+            player.getInventory().count(Items.DIAMOND_SWORD) == 1
+                && handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack().isEmpty()
+                && handler.getSlot(AnvilScreenHandler.INPUT_2_ID).getStack().getCount() == 2,
+            "The accepted quick move must deliver one sword and consume exactly one repair material");
+        helper.assertTrue(player.experienceLevel == 100 - cost,
+            "The accepted quick move must charge exactly the refreshed operation's experience cost");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void anvilCosmeticPublicationDuringPickupCommitsInputsAndExperience(TestContext helper) {
+        cosmeticPublicationDuringTransfer(helper, SlotActionType.PICKUP);
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void anvilCosmeticPublicationDuringQuickMoveCommitsInputsAndExperience(TestContext helper) {
+        cosmeticPublicationDuringTransfer(helper, SlotActionType.QUICK_MOVE);
+    }
+
+    private static void cosmeticPublicationDuringTransfer(TestContext helper, SlotActionType action) {
+        ETTestHelper.setConfig(Map.of("mod_enabled", "true", "shiny_name", "false", "prior_work_free", "false",
+            "prior_work_cheaper", "false", "not_too_expensive", "false"));
+        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        player.experienceLevel = 20;
+        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory()) {
+            @Override
+            public void setCursorStack(ItemStack stack) {
+                super.setCursorStack(stack);
+                if (!stack.isEmpty())
+                    ETTestHelper.setFeature("shiny_name", true);
+            }
+
+            @Override
+            protected boolean insertItem(ItemStack stack, int start, int end, boolean fromLast) {
+                boolean transferred = super.insertItem(stack, start, end, fromLast);
+                if (transferred)
+                    ETTestHelper.setFeature("shiny_name", true);
+                return transferred;
+            }
+        };
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.setDamage(100);
+        sword.set(DataComponentTypes.REPAIR_COST, 10);
+        ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND, 3));
+        handler.updateResult();
+        ItemStack expected = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().copy();
+        helper.assertTrue(
+            expected.isOf(Items.DIAMOND_SWORD) && expected.getDamage() == 0 && handler.getLevelCost() == 11,
+            "The prepared repair must cost eleven levels and one diamond");
+        long revision = ETConfig.revision();
+        long gameplayRevision = ETConfig.gameplayRevision();
+
+        handler.onSlotClick(AnvilScreenHandler.OUTPUT_ID, 0, action, player);
+
+        helper.assertTrue(
+            "true".equals(ETConfig.savedValues().get("shiny_name")) && ETConfig.revision() > revision
+                && ETConfig.gameplayRevision() == gameplayRevision,
+            "The transfer must publish a cosmetic change without changing gameplay rules");
+        boolean quickMove = action == SlotActionType.QUICK_MOVE;
+        ItemStack delivered = quickMove
+            ? player.getInventory().main.stream().filter(stack -> stack.isOf(Items.DIAMOND_SWORD)).findFirst()
+                .orElse(ItemStack.EMPTY)
+            : handler.getCursorStack();
+        helper.assertTrue(ItemStack.areEqual(expected, delivered),
+            "The admitted operation must deliver the complete repaired sword to its actual destination");
+        helper.assertTrue(
+            player.getInventory().count(Items.DIAMOND_SWORD) == (quickMove ? 1 : 0)
+                && (!quickMove || handler.getCursorStack().isEmpty()),
+            "The transfer must deliver exactly one sword, not one to each destination");
+        helper.assertTrue(
+            handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack().isEmpty()
+                && handler.getSlot(AnvilScreenHandler.INPUT_2_ID).getStack().isOf(Items.DIAMOND)
+                && handler.getSlot(AnvilScreenHandler.INPUT_2_ID).getStack().getCount() == 2
+                && handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+            "A cosmetic publication after admission must not retain the source sword or consumed diamond");
+        helper.assertTrue(player.experienceLevel == 9,
+            "A transferred repair must still charge its eleven-level preview cost exactly once");
+        helper.complete();
+    }
 
     // cheap names applies to single-input renames
     // repair cost ten normally raises rename cost
@@ -174,10 +327,7 @@ public class AnvilGameTest implements FabricGameTest {
                 sword.setDamage(100);
                 ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
                 handler.updateResult();
-                ItemStack result = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
-                helper.assertFalse(result.isEmpty(),
-                    "A sturdy-anvil repair setup must produce an output before onTakeOutput");
-                ETTestHelper.invokeOnTakeOutput(handler, player, result);
+                quickMoveRepair(helper, handler, player);
             }
             helper.expectBlock(Blocks.ANVIL, anvilPos);
         } finally {
@@ -206,9 +356,6 @@ public class AnvilGameTest implements FabricGameTest {
             sword.setDamage(100);
             ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
             handler.updateResult();
-            ItemStack result = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
-            helper.assertFalse(result.isEmpty(),
-                "A vanilla-anvil repair setup must produce an output before onTakeOutput");
 
             long damageSeed = 0L;
             while (damageSeed < 1_000_000L
@@ -222,7 +369,7 @@ public class AnvilGameTest implements FabricGameTest {
                 "the selected deterministic seed must exercise the vanilla damage branch (sample=" + sampledChance
                     + ")");
             player.getRandom().setSeed(damageSeed);
-            ETTestHelper.invokeOnTakeOutput(handler, player, result);
+            quickMoveRepair(helper, handler, player);
             helper.assertTrue(world.getBlockState(absPos).isOf(Blocks.CHIPPED_ANVIL),
                 "vanilla anvil use with a deterministic damage roll should produce a chipped anvil");
         } finally {
@@ -330,7 +477,6 @@ public class AnvilGameTest implements FabricGameTest {
     public void priorWorkCheaperZeroMultiplier(TestContext helper) {
         ETTestHelper.setFeature("prior_work_cheaper", true);
         ETTestHelper.setConfigValue("pw_cost_multiplier", "0.0");
-        ETMixinPlugin.clearCaches();
         try {
             int result = ETTestHelper.getNextAnvilCost(4);
             // zero multiplier yields one
@@ -338,7 +484,6 @@ public class AnvilGameTest implements FabricGameTest {
         } finally {
             ETTestHelper.setFeature("prior_work_cheaper", false);
             ETTestHelper.setConfigValue("pw_cost_multiplier", "1.33");
-            ETMixinPlugin.clearCaches();
         }
         helper.complete();
     }
@@ -348,7 +493,6 @@ public class AnvilGameTest implements FabricGameTest {
     public void priorWorkCheaperHighMultiplier(TestContext helper) {
         ETTestHelper.setFeature("prior_work_cheaper", true);
         ETTestHelper.setConfigValue("pw_cost_multiplier", "3.0");
-        ETMixinPlugin.clearCaches();
         try {
             int result = ETTestHelper.getNextAnvilCost(4);
             // multiplier three yields thirteen
@@ -356,7 +500,6 @@ public class AnvilGameTest implements FabricGameTest {
         } finally {
             ETTestHelper.setFeature("prior_work_cheaper", false);
             ETTestHelper.setConfigValue("pw_cost_multiplier", "1.33");
-            ETMixinPlugin.clearCaches();
         }
         helper.complete();
     }
@@ -366,7 +509,6 @@ public class AnvilGameTest implements FabricGameTest {
     public void priorWorkCheaperNegativeMultiplier(TestContext helper) {
         ETTestHelper.setFeature("prior_work_cheaper", true);
         ETTestHelper.setConfigValue("pw_cost_multiplier", "-1.0");
-        ETMixinPlugin.clearCaches();
         try {
             int result = ETTestHelper.getNextAnvilCost(4);
             // negative multipliers clamp to zero
@@ -376,7 +518,6 @@ public class AnvilGameTest implements FabricGameTest {
         } finally {
             ETTestHelper.setFeature("prior_work_cheaper", false);
             ETTestHelper.setConfigValue("pw_cost_multiplier", "1.33");
-            ETMixinPlugin.clearCaches();
         }
         helper.complete();
     }
@@ -388,7 +529,6 @@ public class AnvilGameTest implements FabricGameTest {
     public void notTooExpensiveCustomMaxCost(TestContext helper) {
         ETTestHelper.setFeature("not_too_expensive", true);
         ETTestHelper.setConfigValue("nte_max_cost", "50");
-        ETMixinPlugin.clearCaches();
         PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
         // repair cost sixty exceeds the configured cap
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
@@ -403,7 +543,6 @@ public class AnvilGameTest implements FabricGameTest {
         } finally {
             ETTestHelper.setFeature("not_too_expensive", false);
             ETTestHelper.setConfigValue("nte_max_cost", String.valueOf(Integer.MAX_VALUE));
-            ETMixinPlugin.clearCaches();
         }
         helper.complete();
     }
@@ -429,10 +568,7 @@ public class AnvilGameTest implements FabricGameTest {
             sword.setDamage(100);
             ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
             handler.updateResult();
-            ItemStack result = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
-            helper.assertFalse(result.isEmpty(),
-                "A full-damage anvil repair setup must produce an output before onTakeOutput");
-            ETTestHelper.invokeOnTakeOutput(handler, player, result);
+            quickMoveRepair(helper, handler, player);
             // full damage chance degrades the pristine anvil
             helper.assertFalse(world.getBlockState(absPos).isOf(Blocks.ANVIL),
                 "Anvil with damage_chance=1.0 should degrade on first use");
@@ -1049,18 +1185,12 @@ public class AnvilGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void priorWorkCheaperNonNumericMultiplier(TestContext helper) {
-        // non-numeric multipliers use vanilla coefficient two
         ETTestHelper.setFeature("prior_work_cheaper", true);
+        ETTestHelper.setConfigValue("pw_cost_multiplier", ETConfigSchema.defaultOf("pw_cost_multiplier"));
+        int configuredDefault = ETTestHelper.getNextAnvilCost(4);
         ETTestHelper.setConfigValue("pw_cost_multiplier", "abc");
-        try {
-            int result = ETTestHelper.getNextAnvilCost(4);
-            // unparseable values use coefficient two and return nine
-            helper.assertTrue(result == 9,
-                "Non-numeric multiplier should fall back to 2.0 -> getNextCost(4)=9 (got " + result + ")");
-        } finally {
-            ETTestHelper.setFeature("prior_work_cheaper", false);
-            ETTestHelper.setConfigValue("pw_cost_multiplier", "1.33");
-        }
+        helper.assertTrue(ETTestHelper.getNextAnvilCost(4) == configuredDefault,
+            "malformed input must use the same behavior as the documented default");
         helper.complete();
     }
 
@@ -1249,9 +1379,11 @@ public class AnvilGameTest implements FabricGameTest {
             Text name = out.get(DataComponentTypes.CUSTOM_NAME);
             helper.assertTrue(name != null && name.getString().equals("Foo"),
                 "Output should be renamed to Foo (got " + (name == null ? "null" : name.getString()) + ")");
-            helper.assertTrue(invokeCanTakeOutput(handler, player),
-                "A 5-level player should be able to take a 1-level rename");
-            ETTestHelper.invokeOnTakeOutput(handler, player, out);
+            handler.onSlotClick(AnvilScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+            helper.assertTrue(
+                handler.getCursorStack().isOf(Items.DIAMOND_SWORD)
+                    && "Foo".equals(handler.getCursorStack().getName().getString()) && player.getInventory().isEmpty(),
+                "A 5-level player must receive exactly one renamed sword on the cursor");
             helper.assertTrue(player.experienceLevel == 4,
                 "Taking a 1-level rename should leave the player at level 4 (got " + player.experienceLevel + ")");
             helper.assertTrue(handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack().isEmpty(),
@@ -1279,8 +1411,15 @@ public class AnvilGameTest implements FabricGameTest {
             handler.updateResult();
             helper.assertTrue(handler.getLevelCost() == 11,
                 "Vanilla rename with REPAIR_COST=10 should cost 11 (got " + handler.getLevelCost() + ")");
-            helper.assertFalse(invokeCanTakeOutput(handler, player),
-                "A 5-level player must not be able to take an 11-level vanilla rename");
+            handler.onSlotClick(AnvilScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+            helper.assertTrue(handler.getCursorStack().isEmpty() && player.getInventory().isEmpty(),
+                "An unaffordable ordinary pickup must not deliver the renamed sword");
+            helper.assertTrue(handler.quickMove(player, AnvilScreenHandler.OUTPUT_ID).isEmpty(),
+                "An unaffordable direct quick move must not bypass experience admission");
+            helper.assertTrue(
+                ItemStack.areEqual(sword, handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack())
+                    && player.experienceLevel == 5,
+                "Rejected transfers must preserve the input sword and all five experience levels");
         } finally {
             ETTestHelper.setFeature("cheap_names", false);
         }
@@ -1357,10 +1496,7 @@ public class AnvilGameTest implements FabricGameTest {
             sword.setDamage(100);
             ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
             handler.updateResult();
-            ItemStack result = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
-            helper.assertFalse(result.isEmpty(),
-                "A damaged-anvil repair setup must produce an output before onTakeOutput");
-            ETTestHelper.invokeOnTakeOutput(handler, player, result);
+            quickMoveRepair(helper, handler, player);
             helper.assertTrue(world.getBlockState(absPos).isAir(),
                 "A DAMAGED_ANVIL with damage_chance=1.0 should be destroyed (air) on use");
         } finally {
@@ -1817,10 +1953,7 @@ public class AnvilGameTest implements FabricGameTest {
                 sword.setDamage(100);
                 ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
                 handler.updateResult();
-                ItemStack result = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
-                helper.assertFalse(result.isEmpty(),
-                    "A negative-chance repair setup must produce an output before onTakeOutput");
-                ETTestHelper.invokeOnTakeOutput(handler, player, result);
+                quickMoveRepair(helper, handler, player);
             }
             helper.expectBlock(Blocks.ANVIL, anvilPos);
         } finally {
@@ -1848,10 +1981,7 @@ public class AnvilGameTest implements FabricGameTest {
             sword.setDamage(100);
             ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
             handler.updateResult();
-            ItemStack result = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
-            helper.assertFalse(result.isEmpty(),
-                "An above-one-chance repair setup must produce an output before onTakeOutput");
-            ETTestHelper.invokeOnTakeOutput(handler, player, result);
+            quickMoveRepair(helper, handler, player);
             helper.assertFalse(world.getBlockState(absPos).isOf(Blocks.ANVIL),
                 "anvil_damage_chance=5.0 should clamp to 1.0 and degrade the anvil on first use");
         } finally {
@@ -1882,10 +2012,7 @@ public class AnvilGameTest implements FabricGameTest {
             sword.setDamage(100);
             ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
             handler.updateResult();
-            ItemStack result = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
-            helper.assertFalse(result.isEmpty(),
-                "A creative-anvil repair setup must produce an output before onTakeOutput");
-            ETTestHelper.invokeOnTakeOutput(handler, player, result);
+            quickMoveRepair(helper, handler, player);
             helper.assertTrue(world.getBlockState(absPos).isOf(Blocks.ANVIL),
                 "A creative player must never damage the anvil, even at damage_chance=1.0");
         } finally {
@@ -1986,16 +2113,22 @@ public class AnvilGameTest implements FabricGameTest {
         return EnchantmentHelper.getEnchantments(stack).getLevel(enchantment);
     }
 
-    /**
-     * uses reflection to call protected can-take-output
-     */
-    private static boolean invokeCanTakeOutput(AnvilScreenHandler handler, PlayerEntity player) {
-        try {
-            Method m = AnvilScreenHandler.class.getDeclaredMethod("canTakeOutput", PlayerEntity.class, boolean.class);
-            m.setAccessible(true);
-            return (boolean) m.invoke(handler, player, true);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("canTakeOutput reflection failed", e);
-        }
+    private static void quickMoveRepair(TestContext helper, AnvilScreenHandler handler, PlayerEntity player) {
+        ItemStack expected = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().copy();
+        int previousCount = player.getInventory().count(Items.DIAMOND_SWORD);
+        int cost = handler.getLevelCost();
+        int levels = player.experienceLevel;
+        ItemStack transferred = handler.quickMove(player, AnvilScreenHandler.OUTPUT_ID);
+        helper.assertTrue(
+            !expected.isEmpty() && ItemStack.areEqual(expected, transferred)
+                && player.getInventory().count(Items.DIAMOND_SWORD) == previousCount + expected.getCount(),
+            "Taking an anvil repair must actually transfer its result into the player inventory");
+        helper.assertTrue(
+            handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack().isEmpty()
+                && handler.getSlot(AnvilScreenHandler.INPUT_2_ID).getStack().isEmpty()
+                && handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+            "Taking the repair must consume both inputs and clear the result");
+        helper.assertTrue(player.experienceLevel == (player.isInCreativeMode() ? levels : levels - cost),
+            "Taking the repair must charge its preview cost, except in creative mode");
     }
 }

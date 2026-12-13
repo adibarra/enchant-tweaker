@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -43,7 +42,7 @@ import com.adibarra.enchanttweaker.FlameLevelAccess;
 import com.adibarra.enchanttweaker.MendingLevelAccess;
 import com.adibarra.utils.ADUtils;
 
-public class EnhancedGameTest implements FabricGameTest {
+public class EnhancedGameTest implements ETGameTest {
 
     // more multishot level two loads five projectiles
     // vanilla loads three projectiles
@@ -223,7 +222,7 @@ public class EnhancedGameTest implements FabricGameTest {
                 EntityHitResult.class);
             onEntityHit.setAccessible(true);
             onEntityHit.invoke(arrow, new EntityHitResult(target));
-            // flame II with mixin disabled: vanilla setOnFireFor(5) = 100 ticks
+            // flame ii with mixin disabled burns like vanilla, setOnFireFor(5) = 100 ticks
             helper.assertTrue(target.getFireTicks() == 100,
                 "Flame II with more_flame disabled should burn target 100 ticks (got " + target.getFireTicks() + ")");
         } catch (ReflectiveOperationException e) {
@@ -411,7 +410,7 @@ public class EnhancedGameTest implements FabricGameTest {
             Method m = RangedWeaponItem.class.getDeclaredMethod("getProjectile", ItemStack.class, ItemStack.class,
                 LivingEntity.class, boolean.class);
             m.setAccessible(true);
-            // vanilla Infinity I: always intangible, mixin must not interfere
+            // vanilla infinity i is always intangible, mixin must not interfere
             ItemStack proj = (ItemStack) m.invoke(null, bow, arrow, shooter, false);
             helper.assertTrue(proj.contains(DataComponentTypes.INTANGIBLE_PROJECTILE),
                 "Vanilla Infinity I should give intangible projectile when more_infinity disabled");
@@ -1282,7 +1281,7 @@ public class EnhancedGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // more Looting (XP Boost)
+    // more looting (xp boost)
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -1808,13 +1807,13 @@ public class EnhancedGameTest implements FabricGameTest {
             net.minecraft.entity.damage.DamageSource source = helper.getWorld().getDamageSources().generic();
 
             ZombieEntity e32 = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
-            equipArmorSet(e32, Enchantments.PROTECTION, 8); // 4 * 8 = `EPF` 32
+            equipArmorSet(e32, Enchantments.PROTECTION, 8); // 4 * 8 = epf 32
             float r32 = ETTestHelper.modifyAppliedDamage(e32, source, 20.0f);
             float exp32 = (float) (20.0 * Math.pow(0.96, 32));
             helper.assertTrue(Math.abs(r32 - exp32) < 0.05f, "EPF 32 should give ~" + exp32 + " (got " + r32 + ")");
 
             ZombieEntity e40 = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 0));
-            equipArmorSet(e40, Enchantments.PROTECTION, 10); // 4 * 10 = `EPF` 40
+            equipArmorSet(e40, Enchantments.PROTECTION, 10); // 4 * 10 = epf 40
             float r40 = ETTestHelper.modifyAppliedDamage(e40, source, 20.0f);
             float exp40 = (float) (20.0 * Math.pow(0.96, 40));
             helper.assertTrue(Math.abs(r40 - exp40) < 0.05f, "EPF 40 should give ~" + exp40 + " (got " + r40 + ")");
@@ -2551,7 +2550,7 @@ public class EnhancedGameTest implements FabricGameTest {
             for (String base : new String[]{"5.0", "1.0"}) {
                 ETTestHelper.setConfigValue("more_protection_base", base);
                 ZombieEntity entity = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
-                equipArmorSet(entity, Enchantments.PROTECTION, 4); // `EPF` 16
+                equipArmorSet(entity, Enchantments.PROTECTION, 4); // epf 16
                 net.minecraft.entity.damage.DamageSource source = helper.getWorld().getDamageSources().generic();
                 float result = ETTestHelper.modifyAppliedDamage(entity, source, 20.0f);
                 helper.assertTrue(Math.abs(result - 20.0f) < 0.01f,
@@ -2571,7 +2570,7 @@ public class EnhancedGameTest implements FabricGameTest {
         ETTestHelper.setFeature("more_protection", true);
         ETTestHelper.setConfigValue("more_protection_base", "abc");
         ZombieEntity entity = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
-        equipArmorSet(entity, Enchantments.PROTECTION, 4); // `EPF` 16
+        equipArmorSet(entity, Enchantments.PROTECTION, 4); // epf 16
         net.minecraft.entity.damage.DamageSource source = helper.getWorld().getDamageSources().generic();
         float result = ETTestHelper.modifyAppliedDamage(entity, source, 20.0f);
         float expected = (float) (20.0 * Math.pow(0.96, 16));
@@ -2594,7 +2593,7 @@ public class EnhancedGameTest implements FabricGameTest {
         ETTestHelper.setConfigValue("more_looting_multiplier", "0.5");
         ServerWorld world = helper.getWorld();
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
-        player.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD)); // no Looting
+        player.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD)); // no looting
         ZombieEntity zombie = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         try {
             int base = 10;

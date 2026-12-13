@@ -9,53 +9,119 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import io.netty.buffer.Unpooled;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.enchantment.EnchantmentLevelEntry;
 import net.minecraft.enchantment.Enchantments;
+import net.minecraft.item.EnchantedBookItem;
+import net.minecraft.item.Items;
+import net.minecraft.network.ClientConnection;
+import net.minecraft.network.NetworkSide;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.s2c.play.SetTradeOffersS2CPacket;
+import net.minecraft.server.network.ConnectedClientData;
+import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.village.SimpleMerchant;
+import net.minecraft.village.TradeOffer;
+import net.minecraft.village.TradeOfferList;
+import net.minecraft.village.TradedItem;
+import net.minecraft.world.GameMode;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.EnchantTweaker;
 import com.adibarra.utils.ADConfig;
 
-public class PluginConfigGameTest implements FabricGameTest {
+public class PluginConfigGameTest implements ETGameTest {
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void modDisabledGatesFeatureMixins(TestContext helper) {
-        Map<String, String> originalConfig = ETTestHelper.snapshotConfig("cheap_names", "more_protection",
-            "capmod_enabled", "sharpness", "mod_enabled");
+    public void masterSwitchWaitsForRestart(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("mod_enabled", "true", "capmod_enabled", "true", "sharpness", "10"));
+        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 10, "the configured cap should be active");
+        ETTestHelper.setConfigValue("mod_enabled", "false");
+        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 10,
+            "a saved master switch change must not partially disable already-installed gameplay");
+        helper.assertTrue("false".equals(ETConfig.savedValues().get("mod_enabled")),
+            "the saved preference should retain the requested next-startup value");
+        helper.assertTrue("true".equals(ETConfig.serverValues().get("mod_enabled")),
+            "clients must receive the current runtime state, not the next-startup preference");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void liveMerchantRefreshReplacesDisabledClientRecipes(TestContext helper) {
+        Path path = Path.of(ETConfig.storage().getConfigPath());
         try {
-            ETTestHelper.setConfigValue("mod_enabled", "true");
-            ETTestHelper.setFeature("cheap_names", true);
-            ETTestHelper.setFeature("more_protection", true);
-            ETTestHelper.setCapmod(true);
-            ETTestHelper.setEnchantCap("sharpness", 10);
+            byte[] original = Files.readAllBytes(path);
+            var server = helper.getWorld().getServer();
+            var player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
+            var originalNetwork = player.networkHandler;
+            var originalHandler = player.currentScreenHandler;
+            AtomicReference<SetTradeOffersS2CPacket> clientRecipes = new AtomicReference<>();
+            try {
+                ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "true", "disable_enchantments", "mending",
+                    "villager_trade_limits", "false"));
+                player.networkHandler = new ServerPlayNetworkHandler(server,
+                    new ClientConnection(NetworkSide.SERVERBOUND), player,
+                    ConnectedClientData.createDefault(player.getGameProfile(), false)) {
+                    @Override
+                    public void sendPacket(Packet<?> packet) {
+                        if (packet instanceof SetTradeOffersS2CPacket offers) {
+                            RegistryByteBuf buf = new RegistryByteBuf(Unpooled.buffer(),
+                                helper.getWorld().getRegistryManager());
+                            try {
+                                SetTradeOffersS2CPacket.CODEC.encode(buf, offers);
+                                clientRecipes.set(SetTradeOffersS2CPacket.CODEC.decode(buf));
+                            } finally {
+                                buf.release();
+                            }
+                        }
+                    }
+                };
+                SimpleMerchant merchant = new SimpleMerchant(player) {
+                    @Override
+                    public boolean isLeveledMerchant() {
+                        return true;
+                    }
 
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 10,
-                "baseline: capmod should raise Sharpness getMaxLevel to 10 while mod_enabled=true (got "
-                    + Enchantments.SHARPNESS.getMaxLevel() + ")");
+                    @Override
+                    public boolean canRefreshTrades() {
+                        return true;
+                    }
+                };
+                TradeOfferList offers = new TradeOfferList();
+                offers.add(new TradeOffer(new TradedItem(Items.EMERALD, 1),
+                    EnchantedBookItem.forEnchantment(new EnchantmentLevelEntry(Enchantments.MENDING, 1)), 4, 1, 0.0f));
+                merchant.setOffersFromServer(offers);
+                merchant.setExperienceFromServer(37);
+                merchant.sendOffers(player, net.minecraft.text.Text.literal("Boundary Merchant"), 4);
+                SetTradeOffersS2CPacket initiallyDisabled = clientRecipes.get();
+                helper.assertTrue(initiallyDisabled != null && initiallyDisabled.getOffers().getFirst().isDisabled(),
+                    "opening the merchant must deliver its disabled offer to the client");
 
-            // set this last to clear caches under mod_enabled=false
-            ETTestHelper.setConfigValue("mod_enabled", "false");
-            helper.assertFalse(ETMixinPlugin.getMixinConfig("CheapNamesMixin"),
-                "cheap_names mixin should be gated off when mod_enabled=false");
-            helper.assertFalse(ETMixinPlugin.getMixinConfig("MoreProtectionMixin"),
-                "more_protection mixin should be gated off when mod_enabled=false");
-            helper.assertFalse(ETMixinPlugin.getMixinConfig("CapmodMixin"),
-                "capmod mixin should be gated off when mod_enabled=false");
-
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5,
-                "mod_enabled=false must gate the capmod mixin: Sharpness getMaxLevel should fall back "
-                    + "to vanilla 5 (got " + Enchantments.SHARPNESS.getMaxLevel() + ")");
-
-            // this confirms getMixinConfig handles the mod_enabled gate
-            helper.assertTrue(ETMixinPlugin.getCapmodLevel("sharpness", 5) == 10,
-                "getCapmodLevel should ignore mod_enabled and return the configured cap 10 (got "
-                    + ETMixinPlugin.getCapmodLevel("sharpness", 5) + ")");
-        } finally {
-            ETTestHelper.restoreConfig(originalConfig);
+                helper.assertTrue(ETConfig.apply(Map.of("disable_enchantments_enabled", "false"), server),
+                    "lifting the restriction must succeed");
+                helper.assertTrue(initiallyDisabled.getOffers().getFirst().isDisabled(),
+                    "a previously decoded disabled offer remains sold out until its recipe is replaced");
+                SetTradeOffersS2CPacket refreshed = clientRecipes.get();
+                helper.assertFalse(refreshed.getOffers().getFirst().isDisabled(),
+                    "the open client merchant must become usable without closing and reopening it");
+                helper.assertTrue(
+                    refreshed.getLevelProgress() == 4 && refreshed.getExperience() == 37 && refreshed.isLeveled()
+                        && refreshed.isRefreshable(),
+                    "refreshing recipes must preserve the merchant's rank, experience, and display capabilities");
+            } finally {
+                player.currentScreenHandler = originalHandler;
+                player.networkHandler = originalNetwork;
+                Files.write(path, original);
+                helper.assertTrue(ETConfig.reload(null), "the persisted configuration must be restored");
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
         helper.complete();
     }
@@ -63,26 +129,26 @@ public class PluginConfigGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void setAllAndPersistWritesToDisk(TestContext helper) {
-        String path = ETMixinPlugin.getConfig().getConfigPath();
+        String path = ETConfig.storage().getConfigPath();
         helper.assertTrue(path != null, "config path should be resolvable");
-        helper.assertTrue(ETMixinPlugin.getConfig().getKeys().contains("cheap_names"),
+        helper.assertTrue(ETConfig.storage().getKeys().contains("cheap_names"),
             "precondition: loaded config should contain cheap_names");
-        String originalCheapNames = ETMixinPlugin.getConfig().getOrDefault("cheap_names", "false");
+        String originalCheapNames = ETConfig.storage().getOrDefault("cheap_names", "false");
         try {
-            ETMixinPlugin.getConfig().setAllAndPersist(Map.of("cheap_names", "true"));
-            ETMixinPlugin.clearCaches();
+            ETConfig.storage().setAllAndPersist(Map.of("cheap_names", "true"));
+            ETConfig.refresh();
 
             String fileText = Files.readString(Path.of(path));
             helper.assertTrue(fileText.contains("cheap_names=true"),
                 "the run-dir config file should contain the persisted value cheap_names=true");
             // in-memory state must agree with what was written
-            helper.assertTrue(ETMixinPlugin.getConfig().getOrDefault("cheap_names", false),
+            helper.assertTrue(ETConfig.storage().getOrDefault("cheap_names", false),
                 "in-memory cheap_names should be true after setAllAndPersist");
         } catch (java.io.IOException e) {
             throw new RuntimeException("failed to read config file", e);
         } finally {
-            ETMixinPlugin.getConfig().setAllAndPersist(Map.of("cheap_names", originalCheapNames));
-            ETMixinPlugin.clearCaches();
+            ETConfig.storage().setAllAndPersist(Map.of("cheap_names", originalCheapNames));
+            ETConfig.refresh();
         }
         helper.complete();
     }
@@ -90,10 +156,10 @@ public class PluginConfigGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void setAllAndPersistAppendsUnwrittenKey(TestContext helper) {
-        String path = ETMixinPlugin.getConfig().getConfigPath();
+        String path = ETConfig.storage().getConfigPath();
         helper.assertTrue(path != null, "config path should be resolvable");
         Path configPath = Path.of(path);
-        String originalSturdyValue = ETMixinPlugin.getConfig().getOrDefault("sturdy_anvils", "false");
+        String originalSturdyValue = ETConfig.storage().getOrDefault("sturdy_anvils", "false");
 
         String original;
         try {
@@ -116,15 +182,15 @@ public class PluginConfigGameTest implements FabricGameTest {
                 "the sturdy_anvils line should be gone before setAllAndPersist");
 
             // setAllAndPersist appends when no matching line exists
-            ETMixinPlugin.getConfig().setAllAndPersist(Map.of("sturdy_anvils", "false"));
-            ETMixinPlugin.clearCaches();
+            ETConfig.storage().setAllAndPersist(Map.of("sturdy_anvils", "false"));
+            ETConfig.refresh();
 
             String rewritten = Files.readString(configPath);
             // the append branch writes sturdy_anvils=false
             helper.assertTrue(rewritten.lines().anyMatch(l -> l.trim().equals("sturdy_anvils=false")),
                 "setAllAndPersist should append a fresh sturdy_anvils=false line when none exists");
             // in-memory state must agree with what was written
-            helper.assertFalse(ETMixinPlugin.getConfig().getOrDefault("sturdy_anvils", true),
+            helper.assertFalse(ETConfig.storage().getOrDefault("sturdy_anvils", true),
                 "in-memory sturdy_anvils should be false after setAllAndPersist");
         } catch (java.io.IOException e) {
             throw new RuntimeException("config file round-trip failed", e);
@@ -135,56 +201,28 @@ public class PluginConfigGameTest implements FabricGameTest {
             } catch (java.io.IOException e) {
                 throw new RuntimeException("failed to restore config file", e);
             }
-            ETMixinPlugin.getConfig().setAll(Map.of("sturdy_anvils", originalSturdyValue));
-            ETMixinPlugin.clearCaches();
+            ETConfig.storage().setAll(Map.of("sturdy_anvils", originalSturdyValue));
+            ETConfig.refresh();
         }
         helper.complete();
     }
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void reloadClearsCaches(TestContext helper) {
-        Map<String, String> originalConfig = ETTestHelper
-            .snapshotConfig(ETMixinPlugin.getConfig().getKeys().toArray(new String[0]));
-        String configPath = ETMixinPlugin.getConfig().getConfigPath();
-        helper.assertTrue(configPath != null, "config path should be resolvable");
-        Path diskPath = Path.of(configPath);
-        String originalDisk;
+    public void reloadPublishesPersistedGameplayValues(TestContext helper) throws IOException {
+        Path path = Path.of(ETConfig.storage().getConfigPath());
+        String disk = Files.readString(path);
+        ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "sharpness", "5"));
         try {
-            originalDisk = Files.readString(diskPath);
-        } catch (IOException e) {
-            throw new RuntimeException("failed to snapshot config file", e);
-        }
-
-        try {
-            ETTestHelper.setEnchantCap("sharpness", 5); // setAll + clearCaches
-            helper.assertTrue(ETMixinPlugin.getCapmodLevel("sharpness", 10) == 5,
-                "primed capmod level should be 5 (got " + ETMixinPlugin.getCapmodLevel("sharpness", 10) + ")");
-
-            // establish the on-disk value before changing only the in-memory config
-            ETMixinPlugin.getConfig().setAllAndPersist(Map.of("sharpness", "-1"));
-            helper.assertTrue(Files.readString(diskPath).lines().anyMatch(line -> line.trim().equals("sharpness=-1")),
-                "reload precondition: disk should contain sharpness=-1");
-            ETMixinPlugin.getConfig().setAll(Map.of("sharpness", "7"));
-            helper.assertTrue(ETMixinPlugin.getCapmodLevel("sharpness", 10) == 5,
-                "CAPMOD_CACHE is sticky: level should still read the cached 5 until a cache-clearing reload (got "
-                    + ETMixinPlugin.getCapmodLevel("sharpness", 10) + ")");
-
-            // reloadConfig clears the cache and reloads disk
-            ETMixinPlugin.reloadConfig();
-            helper.assertTrue(ETMixinPlugin.getCapmodLevel("sharpness", 10) == 10,
-                "reloadConfig must clear CAPMOD_CACHE and reload disk (sharpness=-1) -> vanilla passthrough 10 (got "
-                    + ETMixinPlugin.getCapmodLevel("sharpness", 10) + ")");
-        } catch (IOException e) {
-            throw new RuntimeException("reload cache test I/O failed", e);
+            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5, "initial cap should apply");
+            helper.assertTrue(ETConfig.storage().setAllAndPersist(Map.of("capmod_enabled", "true", "sharpness", "9")),
+                "fixture changes should reach disk");
+            helper.assertTrue(ETConfig.reload(helper.getWorld().getServer()), "reload should succeed");
+            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 9,
+                "Minecraft consumers must observe the newly loaded cap");
         } finally {
-            try {
-                Files.writeString(diskPath, originalDisk);
-            } catch (IOException e) {
-                throw new RuntimeException("failed to restore config file", e);
-            }
-            ETMixinPlugin.reloadConfig();
-            ETTestHelper.restoreConfig(originalConfig);
+            Files.writeString(path, disk);
+            ETConfig.reload(null);
         }
         helper.complete();
     }
@@ -250,22 +288,22 @@ public class PluginConfigGameTest implements FabricGameTest {
             helper.assertTrue(cfg.getKeys().contains("mixedkey"), "in-memory key should be the lowercased 'mixedkey'");
             helper.assertFalse(cfg.getKeys().contains("MixedKey"), "the raw mixed-case key must not be stored");
 
-            // unicode value written verbatim (UTF-8) and round-tripped
+            // unicode value written verbatim (utf-8) and round-tripped
             cfg.setAllAndPersist(Map.of("uni_key", "café🗡️"));
             helper.assertTrue(Files.readString(tmp).contains("uni_key=café🗡️"),
                 "unicode value should be written verbatim");
             helper.assertTrue("café🗡️".equals(cfg.getOrDefault("uni_key", "x")),
                 "in-memory unicode value should round-trip");
 
-            // null values are dropped while valid siblings persist
             Map<String, String> withNull = new HashMap<>();
             withNull.put("null_val_key", null);
             withNull.put("kept_key", "kept");
-            cfg.setAllAndPersist(withNull);
-            helper.assertFalse(cfg.getKeys().contains("null_val_key"),
-                "a null-valued entry must be dropped, not stored");
-            helper.assertTrue("kept".equals(cfg.getOrDefault("kept_key", "x")),
-                "a non-null sibling of a dropped null entry should still persist");
+            String beforeRejectedBatch = Files.readString(tmp);
+            helper.assertFalse(cfg.setAllAndPersist(withNull), "invalid batches must report failure");
+            helper.assertFalse(cfg.getKeys().contains("null_val_key") || cfg.getKeys().contains("kept_key"),
+                "rejected batches must not publish any sibling entry");
+            helper.assertTrue(Files.readString(tmp).equals(beforeRejectedBatch),
+                "rejected batches must leave the file unchanged");
         } catch (IOException e) {
             throw new RuntimeException("setAllAndPersistEdgeCases I/O failed", e);
         } finally {

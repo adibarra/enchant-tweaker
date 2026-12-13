@@ -2,7 +2,6 @@ package com.adibarra.enchanttweaker.test;
 
 import java.util.Map;
 
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
@@ -14,11 +13,26 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.Identifier;
 import net.minecraft.world.GameMode;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
-public class CapmodGameTest implements FabricGameTest {
+public class CapmodGameTest implements ETGameTest {
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void capmodVanillaKeyDoesNotAffectOtherNamespaces(TestContext helper) {
+        ETTestHelper
+            .setConfig(Map.of("capmod_enabled", "true", "sharpness", "9", "disable_enchantments_enabled", "false"));
+        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 9,
+            "The bare Sharpness cap should still configure minecraft:sharpness");
+        helper.assertTrue(ETConfig.getCapmodLevel(new Identifier("othermod", "sharpness"), 2) == 2,
+            "A different namespace with the same path must preserve its own vanilla level");
+        helper.assertTrue(ETConfig.getCapmodLevel(new Identifier("othermod", "sharpness"), 6) == 6,
+            "An unsupported namespaced cap must not cache a previous fallback");
+        helper.complete();
+    }
 
     // capmod master switch
 
@@ -44,7 +58,7 @@ public class CapmodGameTest implements FabricGameTest {
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("capmod_enabled");
         ETTestHelper.setCapmod(true);
         try {
-            // all caps are -1 in the GameTest config verify vanilla
+            // all caps are -1 in the gametest config, verify vanilla
             helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5,
                 "Sharpness -1 should passthrough to vanilla 5");
             helper.assertTrue(Enchantments.UNBREAKING.getMaxLevel() == 3,
@@ -66,9 +80,9 @@ public class CapmodGameTest implements FabricGameTest {
         try {
             ETTestHelper.setCapmod(true);
             ETTestHelper.setEnchantCap("sharpness", -1);
-            helper.assertTrue(ETMixinPlugin.getCapmodLevel("sharpness", 5) == 5,
+            helper.assertTrue(ETConfig.getCapmodLevel(new Identifier("minecraft", "sharpness"), 5) == 5,
                 "a missing cap should preserve vanilla level 5");
-            helper.assertTrue(ETMixinPlugin.getCapmodLevel("sharpness", 10) == 10,
+            helper.assertTrue(ETConfig.getCapmodLevel(new Identifier("minecraft", "sharpness"), 10) == 10,
                 "a missing cap should preserve a later vanilla level 10");
         } finally {
             ETTestHelper.restoreConfig(originalConfig);
@@ -452,27 +466,6 @@ public class CapmodGameTest implements FabricGameTest {
             helper.assertTrue(vanilla > 0 && vanilla <= 5,
                 "With capmod off, Sharpness enchant-table entries must stay within vanilla 1..5 (got max " + vanilla
                     + ")");
-        } finally {
-            ETTestHelper.restoreConfig(originalConfig);
-        }
-        helper.complete();
-    }
-
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
-    public void capmodModDisabledPassthrough(TestContext helper) {
-        Map<String, String> originalConfig = ETTestHelper.snapshotConfig("capmod_enabled", "sharpness", "mod_enabled");
-        ETTestHelper.setCapmod(true);
-        ETTestHelper.setEnchantCap("sharpness", 10);
-        try {
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 10,
-                "Baseline: capmod cap 10 should apply while mod_enabled (got " + Enchantments.SHARPNESS.getMaxLevel()
-                    + ")");
-
-            ETTestHelper.setConfigValue("mod_enabled", "false");
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5,
-                "With mod_enabled=false the capmod inject must passthrough to vanilla 5 (got "
-                    + Enchantments.SHARPNESS.getMaxLevel() + ")");
         } finally {
             ETTestHelper.restoreConfig(originalConfig);
         }
