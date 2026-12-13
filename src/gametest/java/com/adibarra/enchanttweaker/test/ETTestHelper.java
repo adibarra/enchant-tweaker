@@ -83,10 +83,6 @@ class ETTestHelper {
         return values;
     }
 
-    static void restoreConfig(Map<String, String> values) {
-        setConfig(values);
-    }
-
     private static final Map<TestContext, List<ServerPlayerEntity>> CREATED_SERVER_PLAYERS = new IdentityHashMap<>();
 
     @SuppressWarnings("removal")
