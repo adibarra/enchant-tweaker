@@ -39,8 +39,7 @@ public final class AnvilRepairHandler {
             return ActionResult.PASS;
         if (!player.isSneaking() || player.isSpectator())
             return ActionResult.PASS;
-        // read the repair setting directly
-        if (!ETMixinPlugin.getConfig().getOrDefault("anvil_repair", false))
+        if (!ETConfig.enabled("anvil_repair"))
             return ActionResult.PASS;
 
         BlockPos pos = hit.getBlockPos();
@@ -52,7 +51,7 @@ public final class AnvilRepairHandler {
 
         ItemStack held = player.getMainHandStack();
         // a nonpositive cost disables repair
-        int ingotCost = Math.max(0, ETMixinPlugin.getConfig().getOrDefault("anvil_repair_ingot_cost", 9));
+        int ingotCost = Math.max(0, ETConfig.getOrDefault("anvil_repair_ingot_cost", 9));
         if (ingotCost <= 0)
             return ActionResult.PASS;
 
