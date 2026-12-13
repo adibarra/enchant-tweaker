@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.utils.ADUtils;
 
 /**
@@ -41,6 +41,7 @@ public abstract class MoreBindingMixin {
 
     static {
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            // finish a committed keep even if the setting changed before respawn
             Map<Integer, ItemStack> armorMap = BOUND_ARMOR.remove(oldPlayer.getUuid());
             if (armorMap == null)
                 return;
@@ -72,7 +73,7 @@ public abstract class MoreBindingMixin {
             value = "INVOKE",
             target = "Lnet/minecraft/item/ItemStack;isEmpty()Z"))
     private boolean enchanttweaker$moreBinding$modifyDropAll(boolean orig, @Local ItemStack stack) {
-        if (!ETMixinPlugin.getMixinConfig("MoreBindingMixin"))
+        if (!ETConfig.enabled("more_binding"))
             return orig;
         if (orig)
             return true;
@@ -80,7 +81,7 @@ public abstract class MoreBindingMixin {
             return false;
 
         int bindingLevel = EnchantmentHelper.getLevel(Enchantments.BINDING_CURSE, stack);
-        double step = ETMixinPlugin.getConfig().getOrDefault("more_binding_step", 0.1);
+        double step = ETConfig.getOrDefault("more_binding_step", 0.1);
         // only server players participate in AFTER_RESPAWN, which consumes the stash
         if (ADUtils.bindingKeepsItem(bindingLevel, step, ThreadLocalRandom.current().nextFloat())) {
             if (player instanceof ServerPlayerEntity)
