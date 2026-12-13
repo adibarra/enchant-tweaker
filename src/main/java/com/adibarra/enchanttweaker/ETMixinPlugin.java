@@ -37,6 +37,7 @@ public final class ETMixinPlugin implements IMixinConfigPlugin {
         return true;
     }
 
+    /** gets how many mixins were applied, for startup logs and diagnostics */
     public static int getNumMixins() {
         return numMixins;
     }

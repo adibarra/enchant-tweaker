@@ -1,82 +1,80 @@
 package com.adibarra.utils;
 
-import java.io.*;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.PosixFileAttributeView;
-import java.nio.file.attribute.PosixFileAttributes;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@SuppressWarnings("unused")
+/**
+ * a key=value config file in the fabric config directory. loading adds missing
+ * bundled options and drops unknown ones, unless the file is from a newer
+ * version, while keeping the user's comments, spelling and spacing. saving
+ * rewrites only the changed lines
+ */
 public class ADConfig {
+    public static final String VERSION_KEY = "config_version";
 
-    // config is read and written from multiple game threads
+    /** a single config schema migration */
+    public record Migration(int toVersion, Consumer<Map<String, String>> transform) {
+    }
+
     private final Map<String, String> config = new ConcurrentHashMap<>();
+    private final Logger logger;
+    private final String logPrefix;
+    private final Path configFile;
     private final List<Migration> migrations;
     private final Predicate<String> extraKey;
     private final Predicate<Map<String, String>> validator;
-    private Set<String> bundledKeys = Set.of();
-    private final Logger LOGGER;
-    private final String PREFIX;
-    private File configFile;
-    private boolean loaded;
+    private final Set<String> bundledKeys;
+    private final boolean loaded;
 
     /**
-     * config schema version from bundled defaults and migrations
-     */
-    public static final String VERSION_KEY = "config_version";
-
-    private static final Logger STATIC_LOGGER = LoggerFactory.getLogger(ADConfig.class);
-
-    /** a single config schema migration */
-    public record Migration(int toVersion, java.util.function.Consumer<Map<String, String>> transform) {
-    }
-
-    // applied when storedVersion < toVersion <= currentVersion
-    /**
-     * add migrations in ascending toVersion order apply when storedVersion &lt;
-     * toVersion &lt;= currentVersion
-     */
-    private static final List<Migration> MIGRATIONS = List.of();
-
-    /**
-     * get an ADConfig instance
+     * loads a config file, creating it from the bundled defaults when missing
      *
      * @param name
-     *            the name of the mod
+     *            the mod name used in log messages
      * @param configPath
-     *            the path to the config file
+     *            the config file name inside the fabric config directory
+     * @param internalDefaultConfigPath
+     *            the bundled defaults resource, relative to the jar root
      */
     public ADConfig(String name, String configPath, String internalDefaultConfigPath) {
-        this(name, configPath, internalDefaultConfigPath, MIGRATIONS, null, null);
+        this(name, configPath, internalDefaultConfigPath, List.of(), null, null);
     }
 
     /**
-     * loads bundled options plus keys accepted by extraKey. the predicate receives
-     * trimmed keys before case normalization so identifier validation is lossless
+     * like the base constructor, also keeping non-bundled keys that extraKey
+     * accepts
+     *
+     * @param extraKey
+     *            tests each trimmed key before lowercasing, so only exact spellings
+     *            are accepted
      */
     public ADConfig(String name, String configPath, String internalDefaultConfigPath, Predicate<String> extraKey) {
-        this(name, configPath, internalDefaultConfigPath, MIGRATIONS, Objects.requireNonNull(extraKey), null);
+        this(name, configPath, internalDefaultConfigPath, List.of(), Objects.requireNonNull(extraKey), null);
     }
 
     /**
-     * validates the complete prospective stored map before loading or persisting
-     * it. the validator receives a read-only view, and rejection or an exception
-     * leaves the existing file and map unchanged
+     * like the extraKey constructor, also requiring the complete stored map to pass
+     * a validator before it is loaded or saved. rejection or an exception leaves
+     * the file and the map unchanged
+     *
+     * @param validator
+     *            receives a read-only view of the prospective stored map
      */
     public ADConfig(String name, String configPath, String internalDefaultConfigPath, Predicate<String> extraKey,
         Predicate<Map<String, String>> validator) {
-        this(name, configPath, internalDefaultConfigPath, MIGRATIONS, Objects.requireNonNull(extraKey),
+        this(name, configPath, internalDefaultConfigPath, List.of(), Objects.requireNonNull(extraKey),
             Objects.requireNonNull(validator));
     }
 
@@ -86,87 +84,85 @@ public class ADConfig {
 
     private ADConfig(String name, String configPath, String internalDefaultConfigPath, List<Migration> migrations,
         Predicate<String> extraKey, Predicate<Map<String, String>> validator) {
-        LOGGER = LoggerFactory.getLogger(name);
-        PREFIX = "[" + name + "] [ADConfig] ";
+        this.logger = LoggerFactory.getLogger(name);
+        this.logPrefix = "[" + name + "] [ADConfig] ";
+        this.configFile = FabricLoader.getInstance().getConfigDir()
+            .resolve(configPath.substring(configPath.lastIndexOf('/') + 1));
         this.migrations = List.copyOf(migrations);
         this.extraKey = extraKey;
         this.validator = validator;
-        request(configPath, internalDefaultConfigPath);
+        List<String> defaultLines = readResource(internalDefaultConfigPath);
+        Map<String, String> defaults = defaultLines == null
+            ? Map.of()
+            : parse(defaultLines, internalDefaultConfigPath, false);
+        this.bundledKeys = Set.copyOf(defaults.keySet());
+        this.loaded = load(defaultLines, defaults, internalDefaultConfigPath);
     }
 
     /**
-     * loads or generates a config file
-     *
-     * @param configPath
-     *            the path to the config file
-     * @param internalDefaultConfigPath
-     *            the path to the default config file (relative to jar base)
+     * fills the map from disk and reports whether loading and any rewrite
+     * succeeded. a failed load may still expose the unmigrated stored values
      */
-    private void request(String configPath, String internalDefaultConfigPath) {
-        String filename = configPath.substring(configPath.lastIndexOf('/') + 1);
-        configFile = FabricLoader.getInstance().getConfigDir().resolve(filename).toFile();
-        List<String> defaultLines = loadInternalFile(internalDefaultConfigPath);
-        Map<String, String> defaults = defaultLines == null
-            ? Map.of()
-            : parseConfig(defaultLines, internalDefaultConfigPath, false);
-        bundledKeys = Set.copyOf(defaults.keySet());
-        if (Files.notExists(configFile.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-            if (defaultLines != null && !accepts(defaults))
-                return;
-            loaded = createConfig(configFile, defaultLines);
-            if (loaded)
-                config.putAll(defaults);
-            return;
+    private boolean load(List<String> defaultLines, Map<String, String> defaults, String defaultsPath) {
+        String fileName = configFile.getFileName().toString();
+        if (Files.notExists(configFile, LinkOption.NOFOLLOW_LINKS)) {
+            if (defaultLines == null) {
+                logger.error(logPrefix + "Cannot create '{}' because the bundled defaults could not be read.",
+                    fileName);
+                return false;
+            }
+            if (!accepts(defaults) || !write(defaultLines))
+                return false;
+            logger.info(logPrefix + "Generated new '{}'!", fileName);
+            config.putAll(defaults);
+            return true;
         }
 
-        List<String> configLines = loadFile(configFile);
-        if (configLines == null) {
-            LOGGER.warn(PREFIX + "Config '{}' could not be read; leaving the existing file untouched.",
-                configFile.getName());
-            return;
-        }
-        Map<String, String> originalConfig = parseConfig(configLines, configFile.getName(), extraKey != null);
+        List<String> lines = readFile();
+        if (lines == null)
+            return false;
+        Map<String, String> stored = parse(lines, fileName, extraKey != null);
         if (defaultLines == null) {
-            LOGGER.error(PREFIX + "Defaults '{}' could not be read; config migration was not completed.",
-                internalDefaultConfigPath);
-            if (accepts(originalConfig))
-                config.putAll(originalConfig);
-            return;
+            logger.error(logPrefix + "Defaults '{}' could not be read, so the config was not migrated.", defaultsPath);
+            if (accepts(stored))
+                config.putAll(stored);
+            return false;
         }
 
         int currentVersion = parseVersion(defaults.get(VERSION_KEY));
-        int storedVersion = parseVersion(originalConfig.get(VERSION_KEY));
+        int storedVersion = parseVersion(stored.get(VERSION_KEY));
         if (storedVersion > currentVersion) {
-            LOGGER.warn(PREFIX + "Stored config version {} is newer than supported version {}; preserving it.",
+            logger.warn(logPrefix + "Stored config version {} is newer than supported version {}. Keeping it as is.",
                 storedVersion, currentVersion);
-            if (accepts(originalConfig)) {
-                config.putAll(originalConfig);
-                loaded = true;
-            }
-            return;
+            if (!accepts(stored))
+                return false;
+            config.putAll(stored);
+            return true;
         }
 
         try {
-            Map<String, String> transformed = new LinkedHashMap<>(originalConfig);
+            Map<String, String> transformed = new LinkedHashMap<>(stored);
             if (currentVersion > 0 && storedVersion < currentVersion)
                 applyMigrations(transformed, migrations, storedVersion, currentVersion);
-            Map<String, String> migratedValues = new LinkedHashMap<>();
+            Map<String, String> migrated = new LinkedHashMap<>();
             for (Map.Entry<String, String> entry : defaults.entrySet())
-                migratedValues.put(entry.getKey(), transformed.getOrDefault(entry.getKey(), entry.getValue()));
+                migrated.put(entry.getKey(), transformed.getOrDefault(entry.getKey(), entry.getValue()));
             if (extraKey != null) {
                 for (Map.Entry<String, String> entry : transformed.entrySet()) {
                     if (extraKey.test(entry.getKey()))
-                        migratedValues.put(entry.getKey(), entry.getValue());
+                        migrated.put(entry.getKey(), entry.getValue());
                 }
             }
-            if (!accepts(migratedValues))
-                return;
-            loaded = migrateConfig(defaultLines, configLines, migratedValues, originalConfig);
+            if (!accepts(migrated))
+                return false;
+            if (rewrite(defaultLines, lines, migrated, stored))
+                return true;
         } catch (RuntimeException e) {
-            LOGGER.error(PREFIX + "Config migration failed; keeping the existing config file.", e);
+            logger.error(logPrefix + "Config migration failed. Keeping the existing config file.", e);
         }
-        if (!loaded && accepts(originalConfig))
-            config.putAll(originalConfig);
+        if (accepts(stored))
+            config.putAll(stored);
+        return false;
     }
 
     private boolean accepts(Map<String, String> values) {
@@ -175,27 +171,35 @@ public class ADConfig {
         try {
             if (validator.test(Collections.unmodifiableMap(values)))
                 return true;
-            LOGGER.warn(PREFIX + "Config validation rejected the complete configuration; keeping the existing state.");
+            logger.warn(logPrefix + "Config validation rejected the configuration. Keeping the existing state.");
         } catch (RuntimeException e) {
-            LOGGER.error(PREFIX + "Config validation failed; keeping the existing state.", e);
+            logger.error(logPrefix + "Config validation failed. Keeping the existing state.", e);
         }
         return false;
     }
 
-    /** applies version migrations to a config map */
+    /**
+     * applies the migrations between two versions in ascending order and stamps the
+     * current version. a stored version newer than the current one is kept with no
+     * migration
+     *
+     * @param config
+     *            the stored values to transform in place
+     * @param migrations
+     *            the migrations to choose from, in any order
+     * @param storedVersion
+     *            the version the values were saved with
+     * @param currentVersion
+     *            the version of the bundled defaults
+     */
     public static void applyMigrations(Map<String, String> config, List<Migration> migrations, int storedVersion,
         int currentVersion) {
         if (storedVersion > currentVersion) {
-            STATIC_LOGGER.warn(
-                "[ADConfig] Stored config version {} is newer than the supported version {}; keeping existing values.",
-                storedVersion, currentVersion);
             config.putIfAbsent(VERSION_KEY, String.valueOf(storedVersion));
             return;
         }
-        if (storedVersion < currentVersion) {
-            migrations.stream().filter(m -> storedVersion < m.toVersion() && m.toVersion() <= currentVersion)
-                .sorted(Comparator.comparingInt(Migration::toVersion)).forEach(m -> m.transform().accept(config));
-        }
+        migrations.stream().filter(m -> storedVersion < m.toVersion() && m.toVersion() <= currentVersion)
+            .sorted(Comparator.comparingInt(Migration::toVersion)).forEach(m -> m.transform().accept(config));
         config.put(VERSION_KEY, String.valueOf(currentVersion));
     }
 
@@ -210,7 +214,7 @@ public class ADConfig {
         }
     }
 
-    /** normalizes a config key or returns null for malformed keys */
+    /** lowercases a key, or returns null for keys a file line could not hold */
     private static String normalizeKey(String key) {
         if (key == null)
             return null;
@@ -219,7 +223,7 @@ public class ADConfig {
             || containsLineBreak(normalized) ? null : normalized;
     }
 
-    /** resolves a persisted key without accepting malformed extra-key spelling */
+    /** normalizes a bundled key or an exactly spelled extra key */
     private String persistentKey(String key) {
         String normalized = normalizeKey(key);
         if (normalized == null)
@@ -227,6 +231,7 @@ public class ADConfig {
         return bundledKeys.contains(normalized) || extraKey != null && extraKey.test(key.trim()) ? normalized : null;
     }
 
+    /** without extraKey any well-formed key may be written */
     private String writableKey(String key) {
         return extraKey == null ? normalizeKey(key) : persistentKey(key);
     }
@@ -238,59 +243,61 @@ public class ADConfig {
     }
 
     /**
-     * migrates values transactionally while retaining user comments, key spelling,
-     * spacing and unmodified value text. only missing options use bundled layout
+     * writes migrated values while keeping user comments, key spelling, spacing and
+     * unchanged value text. only missing options take the bundled layout and the
+     * bundled comments above them
      */
-    private boolean migrateConfig(List<String> defaultLines, List<String> originalLines,
-        Map<String, String> migratedValues, Map<String, String> beforeMigration) {
-
+    private boolean rewrite(List<String> defaultLines, List<String> originalLines, Map<String, String> migrated,
+        Map<String, String> stored) {
         List<String> newLines = new ArrayList<>(originalLines.size());
         Set<String> written = new HashSet<>();
         for (String rawLine : originalLines) {
-            String trimmed = rawLine.trim();
-            int equals = rawLine.indexOf('=');
-            if (trimmed.isEmpty() || trimmed.startsWith("#") || equals < 0) {
+            int equals = assignment(rawLine);
+            if (equals < 0) {
                 newLines.add(rawLine);
                 continue;
             }
             String key = persistentKey(rawLine.substring(0, equals));
-            if (key == null || !migratedValues.containsKey(key))
+            if (key == null || !migrated.containsKey(key))
                 continue;
-            String value = migratedValues.get(key);
-            newLines.add(Objects.equals(value, beforeMigration.get(key)) ? rawLine : withValue(rawLine, equals, value));
+            String value = migrated.get(key);
+            newLines.add(Objects.equals(value, stored.get(key)) ? rawLine : withValue(rawLine, equals, value));
             written.add(key);
         }
 
-        // copy the bundled comments above each newly added key
         List<String> documentation = new ArrayList<>();
         for (String rawLine : defaultLines) {
-            String trimmed = rawLine.trim();
-            int equals = rawLine.indexOf('=');
-            if (trimmed.isEmpty() || trimmed.startsWith("#") || equals < 0) {
+            int equals = assignment(rawLine);
+            if (equals < 0) {
                 documentation.add(rawLine);
                 continue;
             }
             String key = normalizeKey(rawLine.substring(0, equals));
             if (key != null && written.add(key)) {
                 newLines.addAll(documentation);
-                newLines.add(withValue(rawLine, equals, migratedValues.get(key)));
+                newLines.add(withValue(rawLine, equals, migrated.get(key)));
             }
             documentation.clear();
         }
-        for (Map.Entry<String, String> entry : migratedValues.entrySet()) {
+        for (Map.Entry<String, String> entry : migrated.entrySet()) {
             if (written.add(entry.getKey()))
                 newLines.add(entry.getKey() + "=" + entry.getValue());
         }
         if (!newLines.equals(originalLines)) {
-            if (!writeFile(configFile, newLines)) {
-                LOGGER.error(PREFIX + "Config migration could not be written; keeping the existing config file.");
+            if (!write(newLines)) {
+                logger.error(logPrefix + "Config migration could not be written. Keeping the existing config file.");
                 return false;
             }
-            LOGGER.info(PREFIX + "Config migration complete!");
+            logger.info(logPrefix + "Config migration complete!");
         }
-        config.clear();
-        config.putAll(migratedValues);
+        config.putAll(migrated);
         return true;
+    }
+
+    /** finds the '=' of a key=value line, or -1 for blank and comment lines */
+    private static int assignment(String line) {
+        String trimmed = line.trim();
+        return trimmed.isEmpty() || trimmed.startsWith("#") ? -1 : line.indexOf('=');
     }
 
     private static String withValue(String line, int equals, String value) {
@@ -300,156 +307,47 @@ public class ADConfig {
         return line.substring(0, start) + value;
     }
 
-    /**
-     * attempts to create a new config file, never leaving an empty placeholder on
-     * failure
-     *
-     * @param file
-     *            the config file to create
-     * @param defaultLines
-     *            the bundled default config lines
-     * @return true if the file was written
-     */
-    private boolean createConfig(File file, List<String> defaultLines) {
-        if (defaultLines == null) {
-            LOGGER.error(PREFIX + "Cannot create '{}': bundled defaults could not be read.", file.getName());
-            return false;
-        }
-        try {
-            Files.createDirectories(file.toPath().toAbsolutePath().getParent());
-        } catch (IOException e) {
-            LOGGER.error(PREFIX + "Failed to create the configuration directory for '{}'!", file.getName(), e);
-            return false;
-        }
-        if (!writeFile(file, defaultLines))
-            return false;
-        LOGGER.info(PREFIX + "Generated new '{}'!", file.getName());
-        return true;
-    }
-
     private static boolean containsLineBreak(String value) {
         return value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0;
     }
 
-    /**
-     * attempts to write a list of lines to a file
-     *
-     * @param file
-     *            the file to write to
-     * @param lines
-     *            the lines to write
-     * @return true if successful, false otherwise
-     */
-    private boolean writeFile(File file, List<String> lines) {
-        if (file == null || lines == null || lines.stream().anyMatch(line -> line == null || containsLineBreak(line)))
+    private boolean write(List<String> lines) {
+        if (lines.stream().anyMatch(ADConfig::containsLineBreak))
             return false;
-        Path temporary = null;
         try {
-            Path path = file.toPath().toAbsolutePath();
-            boolean existing = !Files.notExists(path, LinkOption.NOFOLLOW_LINKS);
-            // resolve symlinks first so a dangling or cyclic link fails instead of being
-            // replaced
-            Path target = existing ? path.toRealPath() : path.getParent().toRealPath().resolve(path.getFileName());
-            if (existing && !Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS))
-                throw new IOException("Configuration target is not a regular file: " + target);
-            String prefix = file.getName() + ".";
-            if (prefix.length() < 3)
-                prefix = "cfg-" + prefix;
-            temporary = Files.createTempFile(target.getParent(), prefix, ".tmp");
-            Files.writeString(temporary, String.join("\n", lines), StandardCharsets.UTF_8);
-            if (existing)
-                preservePosixAttributes(target, temporary);
-            try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                LOGGER.error(PREFIX + "Atomic replacement is unavailable for '{}'; leaving it untouched.",
-                    file.getName(), e);
-                return false;
-            }
+            ADFiles.replace(configFile, lines);
             return true;
         } catch (IOException | UnsupportedOperationException | SecurityException e) {
-            LOGGER.error(PREFIX + "Failed to write '{}'!", file.getName(), e);
+            logger.error(logPrefix + "Failed to write '{}'!", configFile.getFileName(), e);
             return false;
-        } finally {
-            if (temporary != null) {
-                try {
-                    Files.deleteIfExists(temporary);
-                } catch (IOException | SecurityException e) {
-                    LOGGER.warn(PREFIX + "Failed to remove temporary config file '{}'.", temporary, e);
-                }
-            }
         }
     }
 
-    /** prepares and verifies metadata before the atomic replacement can commit */
-    private static void preservePosixAttributes(Path target, Path temporary) throws IOException {
-        PosixFileAttributeView source = Files.getFileAttributeView(target, PosixFileAttributeView.class,
-            LinkOption.NOFOLLOW_LINKS);
-        if (source == null)
-            return;
-        PosixFileAttributes original = source.readAttributes();
-        PosixFileAttributeView replacement = Files.getFileAttributeView(temporary, PosixFileAttributeView.class,
-            LinkOption.NOFOLLOW_LINKS);
-        if (replacement == null)
-            throw new IOException("Cannot preserve POSIX attributes for " + target);
-        PosixFileAttributes created = replacement.readAttributes();
-        if (!original.owner().equals(created.owner()))
-            replacement.setOwner(original.owner());
-        if (!original.group().equals(created.group()))
-            replacement.setGroup(original.group());
-        // chown can clear special bits, so set the mode last
-        // the posix view drops setuid, setgid and sticky, so use unix:mode when
-        // available
-        int mode = target.getFileSystem().supportedFileAttributeViews().contains("unix")
-            ? (Integer) Files.getAttribute(target, "unix:mode", LinkOption.NOFOLLOW_LINKS) & 07777
-            : -1;
-        if (mode < 0)
-            replacement.setPermissions(original.permissions());
-        else
-            Files.setAttribute(temporary, "unix:mode", mode, LinkOption.NOFOLLOW_LINKS);
-        PosixFileAttributes preserved = replacement.readAttributes();
-        if (!original.owner().equals(preserved.owner()) || !original.group().equals(preserved.group())
-            || !original.permissions().equals(preserved.permissions()) || mode >= 0
-                && ((Integer) Files.getAttribute(temporary, "unix:mode", LinkOption.NOFOLLOW_LINKS) & 07777) != mode)
-            throw new IOException("Could not preserve POSIX ownership and permissions for " + target);
-    }
-
-    /**
-     * attempts to load a file from the filesystem
-     *
-     * @param file
-     *            the file to load
-     * @return the file's contents, or null if it cannot be read
-     */
-    private List<String> loadFile(File file) {
+    private List<String> readFile() {
         try {
-            return Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+            return Files.readAllLines(configFile, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            LOGGER.error(PREFIX + "Failed to load '{}'!", file.getName(), e);
+            logger.error(logPrefix + "Failed to load '{}'. Leaving the existing file untouched.",
+                configFile.getFileName(), e);
+            return null;
+        }
+    }
+
+    private List<String> readResource(String path) {
+        try (InputStream stream = ADConfig.class.getClassLoader().getResourceAsStream(path)) {
+            return stream == null ? null : new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+        } catch (IOException e) {
+            logger.error(logPrefix + "Failed to load internal file '{}'!", path, e);
             return null;
         }
     }
 
     /**
-     * attempts to load a file from the jar
-     *
-     * @param path
-     *            path to the file (relative to jar base)
-     * @return the file's contents as a list, or null if the file doesn't exist
+     * parses key=value lines. keys are trimmed and lowercased, and values are
+     * trimmed. with preserveExtraSpelling, unknown keys keep their written spelling
+     * so a malformed spelling never replaces a valid extra key
      */
-    private List<String> loadInternalFile(String path) {
-        try (InputStream is = getClass().getClassLoader().getResourceAsStream(path)) {
-            if (is == null)
-                return null;
-            return new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8)).lines().toList();
-        } catch (IOException | UncheckedIOException e) {
-            LOGGER.error(PREFIX + "Failed to load internal file '{}'!", path, e);
-            return null;
-        }
-    }
-
-    /** attempts to parse config from a list of lines */
-    private Map<String, String> parseConfig(List<String> lines, String filename, boolean preserveExtraSpelling) {
+    private Map<String, String> parse(List<String> lines, String source, boolean preserveExtraSpelling) {
         Map<String, String> values = new LinkedHashMap<>();
         int lineNum = 0;
         for (String line : lines) {
@@ -457,19 +355,16 @@ public class ADConfig {
             String trimmed = line.trim();
             if (trimmed.isEmpty() || trimmed.startsWith("#"))
                 continue;
-
             String[] keyPair = trimmed.split("=", 2);
             if (keyPair.length != 2) {
-                LOGGER.warn(PREFIX + "'{}' line {}: Found a syntax error! Skipping line...", filename, lineNum);
+                logger.warn(logPrefix + "Skipping line {} of '{}' because it has no '='.", lineNum, source);
                 continue;
             }
             String key = normalizeKey(keyPair[0]);
             if (key == null) {
-                LOGGER.warn(PREFIX + "'{}' line {}: Unknown or malformed key; skipping line.", filename, lineNum);
+                logger.warn(logPrefix + "Skipping line {} of '{}' because its key is malformed.", lineNum, source);
                 continue;
             }
-            // keep unknown keys as written for migrations, never fold them into a valid
-            // override
             if (preserveExtraSpelling && persistentKey(keyPair[0]) == null)
                 key = keyPair[0].trim();
             values.put(key, keyPair[1].trim());
@@ -478,7 +373,7 @@ public class ADConfig {
     }
 
     /**
-     * sets a key's config value and updates the config file
+     * saves one value, rewriting its line in the file
      *
      * @param key
      *            the key to set
@@ -494,10 +389,10 @@ public class ADConfig {
     }
 
     /**
-     * overwrites config entries in-memory without writing to disk
+     * overwrites entries in memory only, skipping malformed keys and values
      *
      * @param data
-     *            the entries to set
+     *            the entries to set, or null for none
      */
     public synchronized void setAll(Map<String, String> data) {
         if (data == null)
@@ -509,25 +404,24 @@ public class ADConfig {
         }
     }
 
-    /** gets the absolute path of the loaded config file */
+    /** gets the absolute path of the config file */
     public String getConfigPath() {
-        return configFile == null ? null : configFile.getAbsolutePath();
+        return configFile.toAbsolutePath().toString();
     }
 
-    /**
-     * returns whether both loading and any required migration completed
-     * successfully
-     */
+    /** reports whether loading and any required rewrite completed */
     public boolean isLoaded() {
         return loaded;
     }
 
     /**
-     * overwrites config entries in-memory and persists them to disk in a single
-     * batched write
+     * saves a batch of entries with one file write. lines are rewritten in place
+     * and keys with no line are appended. an invalid entry or a rejected final file
+     * rejects the whole batch
      *
-     * @return true when every update was persisted, invalid input rejects the whole
-     *         batch
+     * @param data
+     *            the entries to save, or null for none
+     * @return true when every entry was saved
      */
     public synchronized boolean setAllAndPersist(Map<String, String> data) {
         if (data == null)
@@ -541,97 +435,70 @@ public class ADConfig {
         }
         if (updates.isEmpty())
             return true;
-        Map<String, String> prospective = validator == null ? null : new LinkedHashMap<>(config);
-        if (prospective != null) {
+        Map<String, String> prospective = null;
+        if (validator != null) {
+            prospective = new LinkedHashMap<>(config);
             prospective.putAll(updates);
             if (!accepts(prospective))
                 return false;
         }
 
-        List<String> loadedLines = loadFile(configFile);
-        if (loadedLines == null)
+        List<String> lines = readFile();
+        if (lines == null)
             return false;
-        List<String> lines = new ArrayList<>(loadedLines);
+        lines = new ArrayList<>(lines);
         Set<String> unwritten = new LinkedHashSet<>(updates.keySet());
         for (int i = 0; i < lines.size(); i++) {
             String rawLine = lines.get(i);
-            String trimmed = rawLine.trim();
-            int eq = rawLine.indexOf('=');
-            if (trimmed.isEmpty() || trimmed.startsWith("#") || eq < 0)
+            int equals = assignment(rawLine);
+            if (equals < 0)
                 continue;
-            String key = writableKey(rawLine.substring(0, eq));
-            if (key == null)
-                continue;
-            if (updates.containsKey(key)) {
-                lines.set(i, withValue(rawLine, eq, updates.get(key)));
+            String key = writableKey(rawLine.substring(0, equals));
+            if (key != null && updates.containsKey(key)) {
+                lines.set(i, withValue(rawLine, equals, updates.get(key)));
                 unwritten.remove(key);
             }
         }
-        // append keys with no matching line, e.g. removed by hand
-        for (String key : unwritten) {
+        for (String key : unwritten)
             lines.add(key + "=" + updates.get(key));
-        }
         if (prospective != null) {
-            // unreloaded disk edits get kept too, so they must also pass validation
-            Map<String, String> persistedValues = parseConfig(lines, configFile.getName(), extraKey != null);
-            if (!prospective.equals(persistedValues) && !accepts(persistedValues))
+            Map<String, String> persisted = parse(lines, configFile.getFileName().toString(), extraKey != null);
+            if (!prospective.equals(persisted) && !accepts(persisted))
                 return false;
         }
-        if (!writeFile(configFile, lines))
+        if (!write(lines))
             return false;
         config.putAll(updates);
         return true;
     }
 
-    /**
-     * gets a list of key value pairs in the config file
-     *
-     * @return a list of key value pairs
-     */
+    /** gets a copy of the loaded key value pairs */
     public List<Map.Entry<String, String>> getEntries() {
         return new ArrayList<>(config.entrySet());
     }
 
-    /**
-     * gets a list of all keys in the config file
-     *
-     * @return a list of all keys
-     */
+    /** gets a copy of the loaded keys */
     public List<String> getKeys() {
         return new ArrayList<>(config.keySet());
     }
 
-    /**
-     * attempt to get a key value from the config file
-     *
-     * @return the key value, or def if the key is missing
-     */
+    /** gets a raw value by trimmed lowercased key, or def when missing */
     public String getOrDefault(String key, String def) {
         String val = lookup(key);
         return val == null ? def : val;
     }
 
-    /**
-     * attempt to get a key value from the config file
-     *
-     * @return the key value, or def if the key is missing
-     */
+    /** gets a case-insensitive boolean, or def when missing or not a boolean */
     public boolean getOrDefault(String key, boolean def) {
         String val = lookup(key);
-        if (val == null)
-            return def;
-        if (val.equalsIgnoreCase("true"))
+        if ("true".equalsIgnoreCase(val))
             return true;
-        if (val.equalsIgnoreCase("false"))
+        if ("false".equalsIgnoreCase(val))
             return false;
         return def;
     }
 
-    /**
-     * attempt to get a key value from the config file
-     *
-     * @return the key value, or def if the key is missing
-     */
+    /** gets an integer, or def when missing or not an integer */
     public int getOrDefault(String key, int def) {
         String val = lookup(key);
         if (val == null)
@@ -643,11 +510,7 @@ public class ADConfig {
         }
     }
 
-    /**
-     * attempt to get a key value from the config file
-     *
-     * @return the key value, or def if the key is missing
-     */
+    /** gets a finite double, or def when missing or not a finite number */
     public double getOrDefault(String key, double def) {
         String val = lookup(key);
         if (val == null)
@@ -660,11 +523,7 @@ public class ADConfig {
         }
     }
 
-    /**
-     * attempt to get a key value from the config file
-     *
-     * @return the key value, or def if the key is missing
-     */
+    /** gets a finite float, or def when missing or not a finite float */
     public float getOrDefault(String key, float def) {
         String val = lookup(key);
         if (val == null)
