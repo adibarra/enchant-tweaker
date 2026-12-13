@@ -14,8 +14,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
 import com.adibarra.enchanttweaker.ETCommands;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
-import com.adibarra.enchanttweaker.ETMixinPlugin;
 import com.adibarra.enchanttweaker.commands.suggestions.ListSuggestion;
 import com.adibarra.utils.ADText;
 
@@ -45,7 +45,7 @@ public class ListCommand implements Command<ServerCommandSource> {
         List<Text> msg = new ArrayList<>();
         msg.add(Text.literal("Config categories:").formatted(Formatting.GRAY));
         for (String slug : ETConfigSchema.categories()) {
-            int count = ETConfigSchema.keysIn(slug).size();
+            int count = categoryKeys(slug).size();
             msg.add(Text.literal("\n  "));
             msg.add(ADText.buildCmdLink(ETCommands.BASE_CMD, "config list " + slug));
             msg.add(Text.literal(" - " + count + " key" + (count == 1 ? "" : "s")).formatted(Formatting.GRAY));
@@ -58,10 +58,10 @@ public class ListCommand implements Command<ServerCommandSource> {
         List<String> keys = new ArrayList<>();
         if (category.equals("all")) {
             for (String slug : ETConfigSchema.categories()) {
-                keys.addAll(ETConfigSchema.keysIn(slug));
+                keys.addAll(categoryKeys(slug));
             }
         } else if (ETConfigSchema.categories().contains(category)) {
-            keys.addAll(ETConfigSchema.keysIn(category));
+            keys.addAll(categoryKeys(category));
         } else {
             CommandFeedback.error(context.getSource(), Text.literal("Unknown category '").formatted(Formatting.GRAY),
                 Text.literal(category).formatted(Formatting.RED), Text.literal("'.").formatted(Formatting.GRAY));
@@ -84,7 +84,7 @@ public class ListCommand implements Command<ServerCommandSource> {
         int end = Math.min(start + PAGE_SIZE, keys.size());
         for (int i = start; i < end; i++) {
             String key = keys.get(i);
-            String value = ETMixinPlugin.getConfig().getOrDefault(key, "");
+            String value = ETConfig.savedValues().getOrDefault(key, "");
             msg.add(Text.literal("\n  "));
             msg.add(Text.literal(key));
             msg.add(Text.literal(": ").formatted(Formatting.GRAY));
@@ -96,6 +96,14 @@ public class ListCommand implements Command<ServerCommandSource> {
         }
         CommandFeedback.feedback(context.getSource(), msg);
         return Command.SINGLE_SUCCESS;
+    }
+
+    /** gets the bundled keys in a category plus any saved namespaced trade keys */
+    private static List<String> categoryKeys(String category) {
+        List<String> keys = new ArrayList<>(ETConfigSchema.keysIn(category));
+        ETConfig.savedValues().keySet().stream().filter(ETConfigSchema::isDynamicKey)
+            .filter(key -> category.equals(ETConfigSchema.categoryOf(key))).sorted().forEach(keys::add);
+        return keys;
     }
 
     private static String getOptionalString(CommandContext<ServerCommandSource> ctx, String name) {

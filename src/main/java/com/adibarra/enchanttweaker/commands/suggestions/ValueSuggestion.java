@@ -5,9 +5,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.enchantment.Enchantment;
@@ -15,11 +12,10 @@ import net.minecraft.entity.damage.DamageType;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.util.Identifier;
 
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
-import com.adibarra.enchanttweaker.ETMixinPlugin;
 
 /** tab-completion for the `/et config ` value argument */
 public final class ValueSuggestion {
@@ -28,28 +24,31 @@ public final class ValueSuggestion {
         throw new IllegalStateException("Utility class. Do not instantiate.");
     }
 
-    public static final SuggestionProvider<ServerCommandSource> PROVIDER = (CommandContext<ServerCommandSource> context,
-        SuggestionsBuilder builder) -> {
-        String key = StringArgumentType.getString(context, "key").toLowerCase(Locale.ROOT);
-        DynamicRegistryManager registryManager = context.getSource().getRegistryManager();
+    /**
+     * suggests values for a key
+     *
+     * @param key
+     *            the config key
+     * @param registryManager
+     *            the registries used for enchantment and damage type ids
+     * @param builder
+     *            the suggestions builder positioned at the value
+     * @return the suggestions
+     */
+    public static CompletableFuture<Suggestions> suggest(String key, DynamicRegistryManager registryManager,
+        SuggestionsBuilder builder) {
         return buildSuggestions(builder, key, candidatesFor(key, registryManager));
-    };
+    }
 
     /**
      * returns raw candidates independent of the typed prefix
      */
     public static List<String> candidatesFor(String key, DynamicRegistryManager registryManager) {
-        if (key == null)
+        ETConfigSchema.Option option = ETConfigSchema.option(key);
+        if (option == null || ETConfigSchema.isReserved(option.key()))
             return List.of();
-        key = key.toLowerCase(Locale.ROOT);
-        if (ETConfigSchema.isReserved(key))
-            return List.of();
-
-        ETConfigSchema.ValueType type = ETConfigSchema.typeOf(key);
-        if (type == null)
-            return List.of();
-
-        return switch (type) {
+        key = option.key();
+        return switch (option.type()) {
             case BOOLEAN -> List.of("true", "false");
             case INTEGER, DECIMAL -> currentAndDefault(key);
             case LIST -> switch (key) {
@@ -62,7 +61,7 @@ public final class ValueSuggestion {
 
     private static List<String> currentAndDefault(String key) {
         List<String> out = new ArrayList<>();
-        String current = ETMixinPlugin.getConfig().getOrDefault(key, null);
+        String current = ETConfig.savedValues().get(key);
         if (current != null && !current.isEmpty())
             out.add(current);
         String def = ETConfigSchema.defaultOf(key);

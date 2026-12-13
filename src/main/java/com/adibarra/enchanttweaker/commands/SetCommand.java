@@ -3,30 +3,35 @@ package com.adibarra.enchanttweaker.commands;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
-import com.adibarra.enchanttweaker.ETCommands;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
-import com.adibarra.enchanttweaker.ETMixinPlugin;
 import com.adibarra.utils.ADText;
 
-public class SetCommand implements Command<ServerCommandSource> {
+public final class SetCommand {
 
-    @Override
-    public int run(CommandContext<ServerCommandSource> context) {
-        String key = StringArgumentType.getString(context, "key").toLowerCase(Locale.ROOT);
-        // trim the remaining command text before validation
-        String value = boolString(StringArgumentType.getString(context, "value").trim());
-        ServerCommandSource source = context.getSource();
+    /**
+     * validates and saves a new value for a key
+     *
+     * @param source
+     *            the command source
+     * @param key
+     *            the key as typed
+     * @param rawValue
+     *            the value as typed
+     * @return 1 on success, 0 if the key or value was rejected
+     */
+    public static int set(ServerCommandSource source, String key, String rawValue) {
+        String value = ETConfigSchema.typeOf(key) == ETConfigSchema.ValueType.BOOLEAN ? boolString(rawValue) : rawValue;
 
         // key must exist before we can set it
-        if (ETMixinPlugin.getConfig().getOrDefault(key, null) == null) {
+        if (!ETConfigSchema.isKnown(key)) {
             CommandFeedback.error(source, Text.literal("Key '").formatted(Formatting.GRAY),
                 Text.literal(key).formatted(Formatting.RED),
                 Text.literal("' does not exist.").formatted(Formatting.GRAY));
@@ -40,8 +45,9 @@ public class SetCommand implements Command<ServerCommandSource> {
                 Text.literal("' is reserved and cannot be changed.").formatted(Formatting.GRAY));
             return 0;
         }
+        key = ETConfigSchema.option(key).key();
 
-        // value must be valid for the key's type (unknown keys are allowed)
+        // value must be valid for the key's type
         if (!ETConfigSchema.isValid(key, value)) {
             CommandFeedback.error(source, Text.literal("Value '").formatted(Formatting.GRAY),
                 Text.literal(value).formatted(Formatting.RED),
@@ -52,15 +58,14 @@ public class SetCommand implements Command<ServerCommandSource> {
             return 0;
         }
 
-        // update memory and disk, then clear the config cache
-        if (!ETMixinPlugin.getConfig().set(key, value)) {
+        // save to disk, then publish to gameplay and clients
+        value = ETConfigSchema.normalizeValue(key, value);
+        if (!ETConfig.apply(Map.of(key, value), source.getServer())) {
             CommandFeedback.error(source, Text.literal("Failed to persist key '").formatted(Formatting.GRAY),
                 Text.literal(key).formatted(Formatting.RED),
                 Text.literal("'. The value was not changed.").formatted(Formatting.GRAY));
             return 0;
         }
-        ETMixinPlugin.clearCaches();
-        ETCommands.broadcastConfigSync(source.getServer());
 
         List<Text> msg = new ArrayList<>();
         msg.add(Text.literal("Key '").formatted(Formatting.GRAY));
@@ -68,7 +73,7 @@ public class SetCommand implements Command<ServerCommandSource> {
         msg.add(Text.literal("' set to '").formatted(Formatting.GRAY));
         msg.add(ADText.colorValue(value));
         msg.add(Text.literal("'.").formatted(Formatting.GRAY));
-        if (key.equals("mod_enabled") && (value.equals("true") || value.equals("false"))) {
+        if (key.equals("mod_enabled") && Boolean.parseBoolean(value) != ETConfig.startupEnabled()) {
             String isServer = source.getServer().isDedicated() ? "server " : "";
             msg.add(Text.literal("\nThis change requires a " + isServer + "restart to take effect.")
                 .formatted(Formatting.LIGHT_PURPLE));

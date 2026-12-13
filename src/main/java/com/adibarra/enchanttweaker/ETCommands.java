@@ -19,7 +19,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
 import com.adibarra.enchanttweaker.commands.*;
-import com.adibarra.enchanttweaker.commands.suggestions.ValueSuggestion;
 import com.adibarra.enchanttweaker.network.ConfigSyncPayload;
 import com.adibarra.utils.ADBrigadier;
 import com.adibarra.utils.ADText;
@@ -37,20 +36,16 @@ public class ETCommands {
 
         COMMANDS.add(new ADBrigadier.Command("Check, set, list, or reset config keys.", () -> CommandManager
             .literal("config").executes(new ConfigCommand())
-            // literal subcommands are matched before the <key> word argument
+            // greedy string because vanilla's word parser rejects ':' in ids
             .then(CommandManager.literal("list").executes(new ListCommand())
                 .then(CommandManager.argument("category", StringArgumentType.word())
                     .suggests(ListCommand.CATEGORY_SUGGESTIONS).executes(new ListCommand())
                     .then(CommandManager.argument("page", IntegerArgumentType.integer(1)).executes(new ListCommand()))))
             .then(CommandManager.literal("reset").executes(new ResetCommand())
-                .then(CommandManager.argument("key", StringArgumentType.word()).suggests(ResetCommand.KEY_SUGGESTIONS)
-                    .executes(new ResetCommand())))
-            .then(CommandManager.argument("key", StringArgumentType.word()).suggests(GetCommand.KEY_SUGGESTIONS)
-                .executes(new GetCommand())
-                // `greedyString` (not word) so comma-separated list values like
-                // "magic,wither" are captured verbatim; it must remain the last argument
-                .then(CommandManager.argument("value", StringArgumentType.greedyString())
-                    .suggests(ValueSuggestion.PROVIDER).executes(new SetCommand())))
+                .then(CommandManager.argument("key", StringArgumentType.greedyString())
+                    .suggests(ResetCommand.KEY_SUGGESTIONS).executes(new ResetCommand())))
+            .then(CommandManager.argument("entry", StringArgumentType.greedyString())
+                .suggests(ConfigCommand.ENTRY_SUGGESTIONS).executes(ConfigCommand::executeEntry))
             .build()));
 
         COMMANDS.add(new ADBrigadier.Command("Reports live runtime diagnostics.",
