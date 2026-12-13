@@ -118,7 +118,7 @@ class ETConfigScreenModelTest {
     }
 
     @Test
-    void savedRefreshPreservesDirtyDraftsAndBulkUndoAcrossConflictingLocalChanges() {
+    void savedRefreshPreservesDirtyDraftsAndUndoAcrossConflictingLocalChanges() {
         Map<String, String> local = new LinkedHashMap<>(ETConfigSchema.defaults());
         local.put("nte_max_cost", "100");
         local.put("cheap_names", "true");
@@ -142,18 +142,20 @@ class ETConfigScreenModelTest {
         assertEquals(draft, model.changes());
         assertTrue(model.canUndo());
 
-        assertTrue(model.undoBulkEdit());
+        assertTrue(model.undo());
+        assertEquals("false", model.value("shiny_name"));
+        assertTrue(model.undo());
         assertEquals("140", model.value("nte_max_cost"));
         assertEquals("true", model.value("cheap_names"));
         assertEquals("false", model.value("roman_numerals"));
-        assertEquals(Map.of("nte_max_cost", "140", "cheap_names", "true", "shiny_name", "true"), model.changes());
+        assertEquals(Map.of("nte_max_cost", "140", "cheap_names", "true"), model.changes());
         assertTrue(model.save(updates -> {
             local.putAll(updates);
             return true;
         }));
         assertEquals("140", local.get("nte_max_cost"));
         assertEquals("true", local.get("cheap_names"));
-        assertEquals("true", local.get("shiny_name"));
+        assertEquals("false", local.get("shiny_name"));
         assertEquals("false", local.get("roman_numerals"));
         assertFalse(model.isDirty());
     }
@@ -171,7 +173,7 @@ class ETConfigScreenModelTest {
         model.refresh(local, local);
         assertFalse(model.visibleKeys().contains("trade_minecraft:mending"));
 
-        assertTrue(model.undoBulkEdit());
+        assertTrue(model.undo());
         assertTrue(model.visibleKeys().contains("trade_minecraft:mending"));
         assertEquals("-1", model.savedValue("trade_minecraft:mending"));
         assertEquals(Map.of("trade_minecraft:mending", "8"), model.changes());
@@ -328,7 +330,7 @@ class ETConfigScreenModelTest {
     }
 
     @Test
-    void categoryResetIgnoresSearchAndUndoLeavesUnrelatedEditsAlone() {
+    void categoryResetIgnoresSearchAndUndoStepsBackOneEditAtATime() {
         Map<String, String> local = new LinkedHashMap<>(ETConfigSchema.defaults());
         local.put("cheap_names", "true");
         local.put("nte_max_cost", "100");
@@ -350,11 +352,29 @@ class ETConfigScreenModelTest {
         assertEquals("true", model.value("shiny_name"));
         model.setValue("roman_numerals", "false");
 
-        assertTrue(model.undoBulkEdit());
+        assertTrue(model.undo());
+        assertEquals("true", model.value("roman_numerals"));
+        assertTrue(model.undo());
         assertEquals("true", model.value("cheap_names"));
         assertEquals("100", model.value("nte_max_cost"));
-        assertEquals(Map.of("roman_numerals", "false"), model.changes());
-        assertFalse(model.undoBulkEdit());
+        assertFalse(model.isDirty());
+        assertFalse(model.undo());
+    }
+
+    @Test
+    void undoMergesBackToBackEditsOfOneSetting() {
+        ETConfigScreenModel model = defaults();
+        model.setValue("cheap_names", "true");
+        model.setValue("nte_max_cost", "1");
+        model.setValue("nte_max_cost", "12");
+        model.setValue("nte_max_cost", "123");
+
+        assertTrue(model.undo());
+        assertEquals(ETConfigSchema.defaultOf("nte_max_cost"), model.value("nte_max_cost"));
+        assertEquals("true", model.value("cheap_names"));
+        assertTrue(model.undo());
+        assertFalse(model.isDirty());
+        assertFalse(model.undo());
     }
 
     @Test
@@ -367,7 +387,7 @@ class ETConfigScreenModelTest {
         assertEquals(Map.of("shiny_name", "false"), model.changes());
         assertEquals("true", model.value("cheap_names"));
         assertEquals("false", model.displayedValue("cheap_names"));
-        assertTrue(model.undoBulkEdit());
+        assertTrue(model.undo());
         assertFalse(model.isDirty());
     }
 
@@ -393,7 +413,7 @@ class ETConfigScreenModelTest {
         assertEquals("12", model.value("trade_minecraft:sharpness"));
         assertEquals("-1", model.savedValue("trade_mending"));
         assertFalse(model.changes().containsKey("mod_enabled"));
-        assertTrue(model.undoBulkEdit());
+        assertTrue(model.undo());
         assertEquals("8", model.value("trade_minecraft:mending"));
         assertFalse(model.isDirty());
 
@@ -424,12 +444,12 @@ class ETConfigScreenModelTest {
         assertEquals("true", model.value("more_multishot"));
         assertEquals("3", model.value("multishot"));
         assertEquals("true", model.value("god_armor"));
-        assertTrue(model.undoBulkEdit());
+        assertTrue(model.undo());
         assertEquals(Map.of("prior_work_free", "true", "god_armor", "true"), model.changes());
     }
 
     @Test
-    void qolPresetLeavesCombatAndCapsUntouchedAndCannotPartiallyApplyInWorld() {
+    void qolPresetLeavesCombatAndCapsUntouchedAndCannotPartiallyApplyOnRemoteServer() {
         ETConfigScreenModel model = defaults();
         model.setValue("sharpness", "7");
         assertTrue(model.applyPatch(ETConfigPreset.VANILLA_QOL.patch()));
@@ -438,14 +458,14 @@ class ETConfigScreenModelTest {
         assertEquals("true", model.value("shiny_name"));
         assertEquals("7", model.value("sharpness"));
         assertEquals("false", model.value("god_weapons"));
-        assertTrue(model.undoBulkEdit());
+        assertTrue(model.undo());
         assertEquals(Map.of("sharpness", "7"), model.changes());
 
-        ETConfigScreenModel inWorld = new ETConfigScreenModel(ETConfigSchema.defaults(), ETConfigSchema.defaults(),
+        ETConfigScreenModel remote = new ETConfigScreenModel(ETConfigSchema.defaults(), ETConfigSchema.defaults(),
             true);
-        assertFalse(inWorld.applyPatch(ETConfigPreset.VANILLA_QOL.patch()));
-        assertEquals("false", inWorld.value("shiny_name"));
-        assertThrows(IllegalArgumentException.class, () -> inWorld.previewPatch(ETConfigPreset.VANILLA_QOL.patch()));
+        assertFalse(remote.applyPatch(ETConfigPreset.VANILLA_QOL.patch()));
+        assertEquals("false", remote.value("shiny_name"));
+        assertThrows(IllegalArgumentException.class, () -> remote.previewPatch(ETConfigPreset.VANILLA_QOL.patch()));
     }
 
     @Test

@@ -20,13 +20,11 @@ import net.minecraft.util.Formatting;
 import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel.Change;
 
-/** previews a bulk patch and applies it to the draft on confirmation */
+/** previews a reset patch and applies it to the draft on confirmation */
 @Environment(EnvType.CLIENT)
 final class ETConfigPatchScreen extends Screen {
 
     private final ETConfigScreen root;
-    private final Screen back;
-    private final Text description;
     private final Map<String, String> patch;
     private ETConfigTextList preview;
     private ButtonWidget confirm;
@@ -37,21 +35,15 @@ final class ETConfigPatchScreen extends Screen {
      *
      * @param root
      *            the config screen whose draft is patched and which is shown after
-     *            confirming
-     * @param back
-     *            the screen shown after cancelling
+     *            closing
      * @param title
      *            the screen title
-     * @param description
-     *            the first paragraph of the preview
      * @param patch
      *            the editable keys and valid values to apply
      */
-    ETConfigPatchScreen(ETConfigScreen root, Screen back, Text title, Text description, Map<String, String> patch) {
+    ETConfigPatchScreen(ETConfigScreen root, Text title, Map<String, String> patch) {
         super(title);
         this.root = root;
-        this.back = back;
-        this.description = description;
         this.patch = patch;
     }
 
@@ -63,9 +55,9 @@ final class ETConfigPatchScreen extends Screen {
         int contentWidth = ETConfigScreen.boundedContentWidth(width);
         int left = (width - contentWidth) / 2;
         if (preview == null)
-            preview = new ETConfigTextList(client, left, 48, contentWidth, Math.max(24, height - 86));
+            preview = new ETConfigTextList(client, left, 36, contentWidth, Math.max(24, height - 72));
         else
-            preview.setDimensionsAndPosition(contentWidth, Math.max(24, height - 86), left, 48);
+            preview.setDimensionsAndPosition(contentWidth, Math.max(24, height - 72), left, 36);
         addDrawableChild(preview);
         int buttonWidth = (contentWidth - 4) / 2;
         addDrawableChild(ButtonWidget.builder(uiText("cancel"), button -> close())
@@ -83,23 +75,26 @@ final class ETConfigPatchScreen extends Screen {
      */
     private void updatePreview() {
         List<Change> changes = root.model.previewPatch(patch);
-        List<Text> paragraphs = new ArrayList<>();
-        paragraphs.add(description);
-        paragraphs.add(uiText("bulk.pending").formatted(Formatting.YELLOW));
-        paragraphs.add(Text.empty());
-        if (changes.isEmpty())
-            paragraphs.add(uiText("bulk.empty"));
-        for (Change change : changes) {
-            paragraphs.add(
-                uiText("bulk.option", categoryName(ETConfigSchema.categoryOf(change.key())), optionName(change.key()))
-                    .formatted(Formatting.AQUA));
-            paragraphs.add(uiText("bulk.before", valueText(change.key(), change.before())));
-            paragraphs.add(uiText("bulk.after", valueText(change.key(), change.after())).formatted(Formatting.GREEN));
-            paragraphs.add(Text.empty());
-        }
-        preview.setParagraphs(paragraphs);
+        preview.setParagraphs(changeLines(changes));
         confirm.active = !changes.isEmpty();
-        countLabel = uiText("bulk.count", changes.size());
+        countLabel = changes.size() == 1 ? uiText("bulk.count.one") : uiText("bulk.count", changes.size());
+    }
+
+    /**
+     * one line per change with the old value in grey and the new one in green
+     *
+     * @param changes
+     *            the changes to list
+     * @return the lines, or a single note when there is nothing to change
+     */
+    static List<Text> changeLines(List<Change> changes) {
+        if (changes.isEmpty())
+            return List.of(uiText("bulk.empty").formatted(Formatting.GRAY));
+        return changes.stream()
+            .<Text>map(change -> uiText("bulk.change", optionName(change.key()),
+                valueText(change.key(), change.before()).copy().formatted(Formatting.GRAY),
+                valueText(change.key(), change.after()).copy().formatted(Formatting.GREEN)))
+            .toList();
     }
 
     /** start on the preview list so it can be scrolled and read */
@@ -118,14 +113,14 @@ final class ETConfigPatchScreen extends Screen {
     /** return to the previous screen without applying */
     @Override
     public void close() {
-        client.setScreen(back);
+        client.setScreen(root);
     }
 
     /** draw the title and change count over the widgets */
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, countLabel, width / 2, 30, 0xA0A0A0);
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, countLabel, width / 2, 22, 0xA0A0A0);
     }
 }
