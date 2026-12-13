@@ -26,10 +26,6 @@ public class PayloadGameTest implements ETGameTest {
         return new RegistryByteBuf(Unpooled.buffer(), helper.getWorld().getRegistryManager());
     }
 
-    private static void release(RegistryByteBuf buf) {
-        buf.release();
-    }
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void acceptedConfigurationsRemainEncodableAcrossProtocolLimits(TestContext helper) {
@@ -113,33 +109,9 @@ public class PayloadGameTest implements ETGameTest {
             helper.assertTrue(ConfigSyncPayload.CODEC.decode(buf).configData().equals(authoritative),
                 "every accepted authoritative setting must survive real payload encoding and decoding");
         } finally {
-            release(buf);
+            buf.release();
         }
     }
-
-    // round-trip encode/decode
-
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
-    public void payloadRoundTrip(TestContext helper) {
-        Map<String, String> sample = Map.of("cheap_names", "true", "nte_max_cost", "100", "disable_enchantments",
-            "sharpness,mending");
-
-        RegistryByteBuf buf = newBuf(helper);
-        try {
-            ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(sample));
-            ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
-
-            helper.assertTrue(decoded.version() == ConfigSyncPayload.PROTOCOL_VERSION,
-                "decoded version should equal PROTOCOL_VERSION");
-            helper.assertTrue(decoded.configData().equals(sample), "decoded map should equal the encoded map");
-        } finally {
-            release(buf);
-        }
-        helper.complete();
-    }
-
-    // version mismatch is consumed and ignored
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -148,7 +120,6 @@ public class PayloadGameTest implements ETGameTest {
         try {
             int mismatchedVersion = ConfigSyncPayload.PROTOCOL_VERSION + 1;
             buf.writeVarInt(mismatchedVersion);
-            // a few junk bytes standing in for an unrecognized payload
             buf.writeVarInt(42);
             buf.writeString("junk");
 
@@ -158,12 +129,10 @@ public class PayloadGameTest implements ETGameTest {
             helper.assertTrue(decoded.configData().isEmpty(), "mismatched payload should yield an empty map");
             helper.assertTrue(buf.readableBytes() == 0, "buffer must be fully consumed on version mismatch");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
-
-    // convenience constructor stamps PROTOCOL_VERSION
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -256,7 +225,7 @@ public class PayloadGameTest implements ETGameTest {
             helper.assertTrue(buf.readableBytes() == 0,
                 "oversized snapshot must be rejected before writing a partial payload");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
@@ -264,23 +233,18 @@ public class PayloadGameTest implements ETGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void getConfigMapStripsClientLocalKeys(TestContext helper) {
-        Map<String, String> originalConfig = ETTestHelper.snapshotConfig("roman_numerals", "shiny_name", "cheap_names");
-        try {
-            ETTestHelper.setConfigValue("roman_numerals", "true");
-            ETTestHelper.setConfigValue("shiny_name", "true");
-            ETTestHelper.setConfigValue("cheap_names", "true");
-            Map<String, String> map = ETConfig.serverValues();
+        ETTestHelper.setConfigValue("roman_numerals", "true");
+        ETTestHelper.setConfigValue("shiny_name", "true");
+        ETTestHelper.setConfigValue("cheap_names", "true");
+        Map<String, String> map = ETConfig.serverValues();
 
-            helper.assertFalse(map.containsKey("roman_numerals"),
-                "getConfigMap must strip client-local key roman_numerals");
-            helper.assertFalse(map.containsKey("shiny_name"), "getConfigMap must strip client-local key shiny_name");
-            helper.assertTrue(map.containsKey("cheap_names"), "getConfigMap must retain server key cheap_names");
-            helper.assertTrue("true".equals(map.get("cheap_names")),
-                "cheap_names should carry the value we set (got " + map.get("cheap_names") + ")");
-            helper.assertTrue(map.containsKey("mod_enabled"), "getConfigMap must retain server key mod_enabled");
-        } finally {
-            ETTestHelper.restoreConfig(originalConfig);
-        }
+        helper.assertFalse(map.containsKey("roman_numerals"),
+            "getConfigMap must strip client-local key roman_numerals");
+        helper.assertFalse(map.containsKey("shiny_name"), "getConfigMap must strip client-local key shiny_name");
+        helper.assertTrue(map.containsKey("cheap_names"), "getConfigMap must retain server key cheap_names");
+        helper.assertTrue("true".equals(map.get("cheap_names")),
+            "cheap_names should carry the value we set (got " + map.get("cheap_names") + ")");
+        helper.assertTrue(map.containsKey("mod_enabled"), "getConfigMap must retain server key mod_enabled");
         helper.complete();
     }
 
@@ -335,36 +299,29 @@ public class PayloadGameTest implements ETGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void realWirePayloadRoundTrip(TestContext helper) {
-        Map<String, String> originalConfig = ETTestHelper.snapshotConfig("roman_numerals", "shiny_name");
+        ETTestHelper.setConfigValue("roman_numerals", "true");
+        ETTestHelper.setConfigValue("shiny_name", "true");
+        Map<String, String> real = ETConfig.serverValues();
+
+        helper.assertTrue(real.containsKey("disable_enchantments"),
+            "real config map should contain disable_enchantments");
+        helper.assertTrue(real.get("disable_enchantments").isEmpty(),
+            "disable_enchantments default is the empty string (got '" + real.get("disable_enchantments") + "')");
+
+        RegistryByteBuf buf = newBuf(helper);
         try {
-            ETTestHelper.setConfigValue("roman_numerals", "true");
-            ETTestHelper.setConfigValue("shiny_name", "true");
-            Map<String, String> real = ETConfig.serverValues();
+            ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(real));
+            ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
 
-            // real maps retain empty disable_enchantments values
-            // client-local keys are excluded from transmitted configurations
-            helper.assertTrue(real.containsKey("disable_enchantments"),
-                "real config map should contain disable_enchantments");
-            helper.assertTrue(real.get("disable_enchantments").isEmpty(),
-                "disable_enchantments default is the empty string (got '" + real.get("disable_enchantments") + "')");
-
-            RegistryByteBuf buf = newBuf(helper);
-            try {
-                ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(real));
-                ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
-
-                helper.assertTrue(decoded.configData().equals(real),
-                    "decoded ~140-entry map should equal the source map (incl. empty-string values)");
-                helper.assertTrue(buf.readableBytes() == 0, "buffer must be fully consumed after the real round-trip");
-                helper.assertFalse(decoded.configData().containsKey("roman_numerals"),
-                    "wire payload must not carry client-local roman_numerals");
-                helper.assertFalse(decoded.configData().containsKey("shiny_name"),
-                    "wire payload must not carry client-local shiny_name");
-            } finally {
-                release(buf);
-            }
+            helper.assertTrue(decoded.configData().equals(real),
+                "decoded ~140-entry map should equal the source map (incl. empty-string values)");
+            helper.assertTrue(buf.readableBytes() == 0, "buffer must be fully consumed after the real round-trip");
+            helper.assertFalse(decoded.configData().containsKey("roman_numerals"),
+                "wire payload must not carry client-local roman_numerals");
+            helper.assertFalse(decoded.configData().containsKey("shiny_name"),
+                "wire payload must not carry client-local shiny_name");
         } finally {
-            ETTestHelper.restoreConfig(originalConfig);
+            buf.release();
         }
         helper.complete();
     }
@@ -385,7 +342,7 @@ public class PayloadGameTest implements ETGameTest {
             helper.assertTrue(decoded.configData().isEmpty(), "mismatched payload must yield an empty map");
             helper.assertTrue(buf.readableBytes() == 0, "the mismatch branch must fully consume the buffer");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
@@ -433,8 +390,6 @@ public class PayloadGameTest implements ETGameTest {
         helper.complete();
     }
 
-    // empty-map round trip
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void emptyMapRoundTrip(TestContext helper) {
@@ -448,7 +403,7 @@ public class PayloadGameTest implements ETGameTest {
                 "empty-map payload uses the convenience ctor's PROTOCOL_VERSION");
             helper.assertTrue(buf.readableBytes() == 0, "buffer must be fully consumed for the empty map");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
@@ -472,12 +427,10 @@ public class PayloadGameTest implements ETGameTest {
             }
             helper.assertTrue(rejected, "known-version payloads must reject trailing bytes");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
-
-    // decode robustness: duplicate keys are rejected
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -485,7 +438,7 @@ public class PayloadGameTest implements ETGameTest {
         RegistryByteBuf buf = newBuf(helper);
         try {
             buf.writeVarInt(ConfigSyncPayload.PROTOCOL_VERSION);
-            buf.writeVarInt(2); // two pairs use the same key
+            buf.writeVarInt(2);
             buf.writeString("cheap_names");
             buf.writeString("false");
             buf.writeString("cheap_names");
@@ -500,7 +453,7 @@ public class PayloadGameTest implements ETGameTest {
 
             helper.assertTrue(rejected, "known-version payloads must reject duplicate keys");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
@@ -511,8 +464,8 @@ public class PayloadGameTest implements ETGameTest {
         RegistryByteBuf buf = newBuf(helper);
         try {
             buf.writeVarInt(ConfigSyncPayload.PROTOCOL_VERSION);
-            buf.writeVarInt(5); // claims five pairs
-            buf.writeString("cheap_names"); // supplies one pair
+            buf.writeVarInt(5);
+            buf.writeString("cheap_names");
             buf.writeString("true");
 
             boolean truncated = false;
@@ -523,7 +476,7 @@ public class PayloadGameTest implements ETGameTest {
             }
             helper.assertTrue(truncated, "a truncated payload (size=5, one pair supplied) must throw EOF on decode");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
@@ -544,7 +497,7 @@ public class PayloadGameTest implements ETGameTest {
             }
             helper.assertTrue(rejected, "payload decoder must reject entry counts above the protocol maximum");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
@@ -565,7 +518,7 @@ public class PayloadGameTest implements ETGameTest {
             }
             helper.assertTrue(rejected, "payload decoder must reject negative entry counts");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
@@ -592,13 +545,10 @@ public class PayloadGameTest implements ETGameTest {
                 "empty-string value must survive as the empty string");
             helper.assertTrue(buf.readableBytes() == 0, "buffer must be fully consumed");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
-
-    // maximum-size map uses a multi-byte size varint
-    // decoding preserves every entry and consumes all bytes
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -618,31 +568,7 @@ public class PayloadGameTest implements ETGameTest {
             helper.assertTrue(decoded.configData().equals(big), "maximum map should round-trip exactly");
             helper.assertTrue(buf.readableBytes() == 0, "buffer must be fully consumed after the maximum round-trip");
         } finally {
-            release(buf);
-        }
-        helper.complete();
-    }
-
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
-    public void encoderRejectsExcessiveEntryCount(TestContext helper) {
-        Map<String, String> oversized = new HashMap<>();
-        for (int i = 0; i <= ConfigSyncLimits.MAX_ENTRIES; i++)
-            oversized.put("key_" + i, "value_" + i);
-
-        RegistryByteBuf buf = newBuf(helper);
-        try {
-            boolean rejected = false;
-            try {
-                ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(oversized));
-            } catch (IllegalArgumentException e) {
-                rejected = true;
-            }
-            helper.assertTrue(rejected, "payload encoder must reject maps above the protocol maximum");
-            helper.assertTrue(buf.readableBytes() == 0,
-                "encoder must reject oversized maps before writing a partial payload");
-        } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }
@@ -652,7 +578,7 @@ public class PayloadGameTest implements ETGameTest {
         RegistryByteBuf buf = newBuf(helper);
         try {
             int mismatchedVersion = ConfigSyncPayload.PROTOCOL_VERSION + 1;
-            buf.writeVarInt(mismatchedVersion); // bogus version, nothing after it
+            buf.writeVarInt(mismatchedVersion);
 
             ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
 
@@ -661,7 +587,7 @@ public class PayloadGameTest implements ETGameTest {
                 "a mismatched version with no body must still yield an empty map");
             helper.assertTrue(buf.readableBytes() == 0, "buffer must be fully consumed even with an empty body");
         } finally {
-            release(buf);
+            buf.release();
         }
         helper.complete();
     }

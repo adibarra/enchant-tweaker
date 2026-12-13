@@ -10,10 +10,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
 import io.netty.buffer.Unpooled;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.enchantment.EnchantmentLevelEntry;
 import net.minecraft.enchantment.Enchantments;
-import net.minecraft.item.EnchantedBookItem;
 import net.minecraft.item.Items;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
@@ -95,7 +92,7 @@ public class PluginConfigGameTest implements ETGameTest {
                 };
                 TradeOfferList offers = new TradeOfferList();
                 offers.add(new TradeOffer(new TradedItem(Items.EMERALD, 1),
-                    EnchantedBookItem.forEnchantment(new EnchantmentLevelEntry(Enchantments.MENDING, 1)), 4, 1, 0.0f));
+                    ETTestHelper.enchantedBook(Enchantments.MENDING, 1), 4, 1, 0.0f));
                 merchant.setOffersFromServer(offers);
                 merchant.setExperienceFromServer(37);
                 merchant.sendOffers(player, net.minecraft.text.Text.literal("Boundary Merchant"), 4);
@@ -141,7 +138,6 @@ public class PluginConfigGameTest implements ETGameTest {
             String fileText = Files.readString(Path.of(path));
             helper.assertTrue(fileText.contains("cheap_names=true"),
                 "the run-dir config file should contain the persisted value cheap_names=true");
-            // in-memory state must agree with what was written
             helper.assertTrue(ETConfig.storage().getOrDefault("cheap_names", false),
                 "in-memory cheap_names should be true after setAllAndPersist");
         } catch (java.io.IOException e) {
@@ -167,13 +163,10 @@ public class PluginConfigGameTest implements ETGameTest {
         } catch (java.io.IOException e) {
             throw new RuntimeException("failed to read config file", e);
         }
-        // confirm the source file contains sturdy_anvils
-        // otherwise append behavior cannot be tested
         helper.assertTrue(original.lines().anyMatch(l -> l.trim().toLowerCase().startsWith("sturdy_anvils=")),
             "precondition: run-dir config should contain a sturdy_anvils= line");
 
         try {
-            // hand-remove the sturdy_anvils line (simulating a user-truncated config file)
             List<String> keptLines = original.lines().filter(l -> !l.trim().toLowerCase().startsWith("sturdy_anvils="))
                 .toList();
             Files.writeString(configPath, String.join("\n", keptLines));
@@ -181,21 +174,17 @@ public class PluginConfigGameTest implements ETGameTest {
                 Files.readString(configPath).lines().anyMatch(l -> l.trim().toLowerCase().startsWith("sturdy_anvils=")),
                 "the sturdy_anvils line should be gone before setAllAndPersist");
 
-            // setAllAndPersist appends when no matching line exists
             ETConfig.storage().setAllAndPersist(Map.of("sturdy_anvils", "false"));
             ETConfig.refresh();
 
             String rewritten = Files.readString(configPath);
-            // the append branch writes sturdy_anvils=false
             helper.assertTrue(rewritten.lines().anyMatch(l -> l.trim().equals("sturdy_anvils=false")),
                 "setAllAndPersist should append a fresh sturdy_anvils=false line when none exists");
-            // in-memory state must agree with what was written
             helper.assertFalse(ETConfig.storage().getOrDefault("sturdy_anvils", true),
                 "in-memory sturdy_anvils should be false after setAllAndPersist");
         } catch (java.io.IOException e) {
             throw new RuntimeException("config file round-trip failed", e);
         } finally {
-            // restore the original file verbatim and re-sync the in-memory value
             try {
                 Files.writeString(configPath, original);
             } catch (java.io.IOException e) {
@@ -232,7 +221,7 @@ public class PluginConfigGameTest implements ETGameTest {
     public void setAllAndPersistEdgeCases(TestContext helper) {
         Path tmp = null;
         try {
-            tmp = Files.createTempFile(configDir(), "et-persist-edge-test-", ".properties");
+            tmp = ETTestHelper.createConfigFixture("et-persist-edge-test-");
             Files.writeString(tmp,
                 "existing_key=orig\nspaced_key = OriginalCase\ncase_key=MiXeD\nduplicate_key=first\nduplicate_key=second\n");
             ADConfig cfg = new ADConfig(EnchantTweaker.MOD_NAME, tmp.getFileName().toString(), BOGUS_BUNDLED);
@@ -269,26 +258,23 @@ public class PluginConfigGameTest implements ETGameTest {
                 "duplicate assignments should retain the updated value after reload");
 
             String before = Files.readString(tmp);
-            cfg.setAllAndPersist(Map.of()); // empty map -> no-op
-            cfg.setAllAndPersist(null); // null -> no-op
+            cfg.setAllAndPersist(Map.of());
+            cfg.setAllAndPersist(null);
             helper.assertTrue(before.equals(Files.readString(tmp)),
                 "empty-map and null setAllAndPersist must be no-ops (file unchanged)");
 
-            // replace-in-place on the existing line
             cfg.setAllAndPersist(Map.of("existing_key", "changed"));
             helper.assertTrue(Files.readString(tmp).contains("existing_key=changed"),
                 "setAllAndPersist should replace the existing_key value in place");
             helper.assertTrue("changed".equals(cfg.getOrDefault("existing_key", "x")),
                 "in-memory existing_key should be 'changed'");
 
-            // mixed-case key: lowercased before storage, appended (no matching line exists)
             cfg.setAllAndPersist(Map.of("MixedKey", "v"));
             helper.assertTrue(Files.readString(tmp).lines().anyMatch(l -> l.trim().equals("mixedkey=v")),
                 "mixed-case key should be lowercased and appended as mixedkey=v");
             helper.assertTrue(cfg.getKeys().contains("mixedkey"), "in-memory key should be the lowercased 'mixedkey'");
             helper.assertFalse(cfg.getKeys().contains("MixedKey"), "the raw mixed-case key must not be stored");
 
-            // unicode value written verbatim (utf-8) and round-tripped
             cfg.setAllAndPersist(Map.of("uni_key", "café🗡️"));
             helper.assertTrue(Files.readString(tmp).contains("uni_key=café🗡️"),
                 "unicode value should be written verbatim");
@@ -307,7 +293,7 @@ public class PluginConfigGameTest implements ETGameTest {
         } catch (IOException e) {
             throw new RuntimeException("setAllAndPersistEdgeCases I/O failed", e);
         } finally {
-            deleteQuietly(tmp);
+            ETTestHelper.deleteConfigFixture(tmp);
         }
         helper.complete();
     }
@@ -319,7 +305,7 @@ public class PluginConfigGameTest implements ETGameTest {
         Thread left = null;
         Thread right = null;
         try {
-            tmp = Files.createTempFile(configDir(), "et-persist-race-test-", ".properties");
+            tmp = ETTestHelper.createConfigFixture("et-persist-race-test-");
             Files.writeString(tmp, "# pad\n".repeat(10000) + "left=0\nright=0\n");
             ADConfig cfg = new ADConfig(EnchantTweaker.MOD_NAME, tmp.getFileName().toString(), BOGUS_BUNDLED);
 
@@ -356,7 +342,7 @@ public class PluginConfigGameTest implements ETGameTest {
             throw new RuntimeException("concurrent persistence test failed", e);
         } finally {
             cleanupWorkers(left, right);
-            deleteQuietly(tmp);
+            ETTestHelper.deleteConfigFixture(tmp);
         }
         helper.complete();
     }
@@ -396,22 +382,5 @@ public class PluginConfigGameTest implements ETGameTest {
     private static final long CONCURRENT_UPDATE_TIMEOUT_MILLIS = 10_000L;
     private static final long WORKER_CLEANUP_TIMEOUT_MILLIS = 1_000L;
 
-    // local test helpers
-
     private static final String BOGUS_BUNDLED = "enchanttweaker-test/NONEXISTENT-defaults.properties";
-
-    private static Path configDir() {
-        return FabricLoader.getInstance().getConfigDir();
-    }
-
-    private static void deleteQuietly(Path path) {
-        if (path == null || !configDir().equals(path.getParent()) || !path.getFileName().toString().startsWith("et-")) {
-            return;
-        }
-        try {
-            Files.deleteIfExists(path);
-        } catch (IOException ignored) {
-            // best-effort cleanup
-        }
-    }
 }

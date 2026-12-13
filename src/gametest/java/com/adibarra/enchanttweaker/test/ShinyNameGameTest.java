@@ -11,35 +11,18 @@ import net.minecraft.util.Formatting;
 import com.adibarra.utils.ADShiny;
 
 public class ShinyNameGameTest implements FabricGameTest {
-
-    // below and at the maximum level for a non-curse
-
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
-    public void colorAtMaxLevel(TestContext helper) {
-        helper.assertTrue(!ADShiny.shouldColorGold(4, 5, false), "level 4 of 5 (not cursed) should NOT recolor");
-        helper.assertTrue(ADShiny.shouldColorGold(5, 5, false), "level 5 of 5 (not cursed) SHOULD recolor");
-        helper.complete();
-    }
-
-    // threshold boundary around max level (non-curse)
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void thresholdBoundary(TestContext helper) {
-        // multi-level enchant (max 5): only at or above max recolors
         helper.assertTrue(!ADShiny.shouldColorGold(4, 5, false), "max-1 should NOT recolor");
         helper.assertTrue(ADShiny.shouldColorGold(5, 5, false), "max SHOULD recolor");
         helper.assertTrue(ADShiny.shouldColorGold(6, 5, false), "max+1 (over max) SHOULD recolor");
 
-        // levels at or above one recolor
         helper.assertTrue(!ADShiny.shouldColorGold(0, 1, false), "level 0 of 1 should NOT recolor");
         helper.assertTrue(ADShiny.shouldColorGold(1, 1, false), "level 1 of 1 (at max) SHOULD recolor");
         helper.assertTrue(ADShiny.shouldColorGold(2, 1, false), "level 2 of 1 (over max) SHOULD recolor");
         helper.complete();
     }
-
-    // cursed at (or above) max level is never recolored
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -52,13 +35,10 @@ public class ShinyNameGameTest implements FabricGameTest {
             "cursed enchant at max level should NOT recolor");
         helper.assertTrue(!ADShiny.shouldColorGold(maxLevel + 1, maxLevel, cursed),
             "cursed enchant over max level should NOT recolor");
-        // same non-cursed values recolor
         helper.assertTrue(ADShiny.shouldColorGold(maxLevel, maxLevel, false),
             "non-cursed enchant at max level SHOULD recolor");
         helper.complete();
     }
-
-    // surprising branch: maxLevel <= 0
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -74,27 +54,20 @@ public class ShinyNameGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    // negative levels
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void negativeLevels(TestContext helper) {
-        // negative levels below positive maxima do not recolor
         helper.assertTrue(!ADShiny.shouldColorGold(-1, 5, false), "level -1 of max 5 should NOT recolor (below max)");
         helper.assertTrue(!ADShiny.shouldColorGold(Integer.MIN_VALUE, 5, false),
             "level MIN_VALUE of max 5 should NOT recolor (below max)");
-        // equal negative values recolor unless cursed
         helper.assertTrue(ADShiny.shouldColorGold(-1, -1, false), "level -1 of max -1 (not cursed) SHOULD recolor");
         helper.assertTrue(!ADShiny.shouldColorGold(-5, -5, true), "level -5 of max -5 (cursed) should NOT recolor");
         helper.complete();
     }
 
-    // int extremes: comparison never overflows
-
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void extremeLevelsNoOverflow(TestContext helper) {
-        // comparison avoids arithmetic overflow at integer extremes
         helper.assertTrue(ADShiny.shouldColorGold(Integer.MAX_VALUE, Integer.MAX_VALUE, false),
             "MAX == MAX (not cursed) SHOULD recolor");
         helper.assertTrue(!ADShiny.shouldColorGold(Integer.MAX_VALUE, Integer.MAX_VALUE, true),
