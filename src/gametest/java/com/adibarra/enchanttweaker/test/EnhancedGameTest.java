@@ -1576,8 +1576,12 @@ public class EnhancedGameTest implements ETGameTest {
             dropXp.setAccessible(true);
             dropXp.invoke(zombie);
 
-            return world.getEntitiesByClass(ExperienceOrbEntity.class, searchBox, e -> true).stream()
-                .mapToInt(ExperienceOrbEntity::getExperienceAmount).sum();
+            Field pickingCount = ExperienceOrbEntity.class.getDeclaredField("pickingCount");
+            pickingCount.setAccessible(true);
+            int total = 0;
+            for (ExperienceOrbEntity orb : world.getEntitiesByClass(ExperienceOrbEntity.class, searchBox, e -> true))
+                total += orb.getExperienceAmount() * pickingCount.getInt(orb);
+            return total;
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }
