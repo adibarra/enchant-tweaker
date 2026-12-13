@@ -18,6 +18,7 @@ base {
 }
 
 repositories {
+    mavenCentral()
     maven { url 'https://api.modrinth.com/maven' }
 }
 
@@ -29,6 +30,9 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     modCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
     modLocalRuntime "maven.modrinth:modmenu:${project.modmenu_version}"
+    testImplementation platform("org.junit:junit-bom:5.11.4")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 processResources {
@@ -37,6 +41,10 @@ processResources {
     filesMatching("fabric.mod.json") {
         expand "version": artifactVersion
     }
+}
+
+test {
+    useJUnitPlatform()
 }
 
 tasks.withType(JavaCompile).configureEach {
