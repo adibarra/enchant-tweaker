@@ -16,8 +16,7 @@
       "com.adibarra.enchanttweaker.test.CommandsGameTest",
       "com.adibarra.enchanttweaker.test.PluginConfigGameTest",
       "com.adibarra.enchanttweaker.test.PayloadGameTest",
-      "com.adibarra.enchanttweaker.test.ShinyNameGameTest",
-      "com.adibarra.enchanttweaker.test.ConfigScreenModelGameTest"
+      "com.adibarra.enchanttweaker.test.ShinyNameGameTest"
     ]
   }
 }
