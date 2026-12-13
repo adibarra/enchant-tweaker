@@ -161,7 +161,7 @@ public class ADUtils {
      * returns whether a binding curse roll keeps the item instead of dropping it
      */
     public static boolean bindingKeepsItem(int level, double step, float roll) {
-        double dropChance = Math.clamp(1.0 + step - step * level, 0.0, 1.0);
+        double dropChance = Math.clamp(1.0 - step * (level - 1.0), 0.0, 1.0);
         return roll >= dropChance;
     }
 

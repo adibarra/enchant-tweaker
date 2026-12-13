@@ -426,6 +426,8 @@ public class EnhancedGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void randomChanceThresholdBoundaries(TestContext helper) {
+        helper.assertFalse(ADUtils.bindingKeepsItem(1, Double.MAX_VALUE, 0.5f),
+            "Binding I must remain unchanged even for the largest finite step");
         helper.assertTrue(ADUtils.bindingKeepsItem(5, 0.125, 0.5f),
             "Binding roll exactly at the keep threshold should keep the item");
         helper.assertFalse(ADUtils.bindingKeepsItem(5, 0.125, Math.nextDown(0.5f)),
