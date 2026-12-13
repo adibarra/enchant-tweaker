@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.FlameLevelAccess;
 
 /**
@@ -37,6 +37,8 @@ public abstract class MoreFlameMixin implements FlameLevelAccess {
         at = @At("HEAD"))
     private void enchanttweaker$moreFlame$captureMobWeaponLevel(LivingEntity shooter, float damageModifier,
         CallbackInfo ci) {
+        if (!ETConfig.enabled("more_flame"))
+            return;
         enchanttweaker$setFlameLevel(EnchantmentHelper.getEquipmentLevel(Enchantments.FLAME, shooter));
     }
 
@@ -83,9 +85,9 @@ public abstract class MoreFlameMixin implements FlameLevelAccess {
             intValue = 5,
             ordinal = 0))
     private int enchanttweaker$moreFlame$modifyBurnTime(int orig) {
-        if (!ETMixinPlugin.getMixinConfig("MoreFlameMixin"))
+        if (!ETConfig.enabled("more_flame"))
             return orig;
-        int perLevel = ETMixinPlugin.getConfig().getOrDefault("more_flame_per_level", 2);
+        int perLevel = ETConfig.getOrDefault("more_flame_per_level", 2);
         long extra = (long) Math.max(0, perLevel) * Math.max(0L, (long) enchanttweaker$flameLevel - 1);
         long seconds = (long) orig + extra;
         return (int) Math.clamp(seconds, orig, Integer.MAX_VALUE / 20);
