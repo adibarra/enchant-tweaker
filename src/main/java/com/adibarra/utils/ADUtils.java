@@ -20,6 +20,11 @@ public class ADUtils {
     public static final TagKey<Enchantment> DISABLED_TAG = TagKey.of(RegistryKeys.ENCHANTMENT,
         new Identifier("enchanttweaker", "disabled"));
 
+    private static volatile ParsedIds disabledCache = new ParsedIds("", Set.of());
+
+    private record ParsedIds(String raw, Set<Identifier> ids) {
+    }
+
     /**
      * parses a comma-separated id list where bare names mean the minecraft
      * namespace
@@ -46,7 +51,34 @@ public class ADUtils {
     private static Set<Identifier> disabledEnchantments() {
         if (!ETConfig.enabled("disable_enchantments_enabled"))
             return Set.of();
-        return parseIds(ETConfig.getOrDefault("disable_enchantments", ""));
+        String raw = ETConfig.getOrDefault("disable_enchantments", "");
+        ParsedIds cached = disabledCache;
+        if (!cached.raw().equals(raw)) {
+            cached = new ParsedIds(raw, Set.copyOf(parseIds(raw)));
+            disabledCache = cached;
+        }
+        return cached.ids();
+    }
+
+    /**
+     * the level an enchantment acts at when existing items are enforced
+     *
+     * @param enchantment
+     *            the enchantment
+     * @param level
+     *            the level stored on the item
+     * @return 0 for disabled enchantments, the cap for levels above it, otherwise
+     *         the stored level
+     */
+    public static int enforcedLevel(Enchantment enchantment, int level) {
+        if (level <= 0 || !ETConfig.enabled("enforce_existing"))
+            return level;
+        if (isDisabled(enchantment))
+            return 0;
+        if (!ETConfig.enabled("capmod_enabled"))
+            return level;
+        int cap = ETConfig.getCapmodLevel(Registries.ENCHANTMENT.getId(enchantment), -1);
+        return cap < 0 ? level : Math.min(level, cap);
     }
 
     /**
