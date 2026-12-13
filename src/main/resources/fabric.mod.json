@@ -16,7 +16,10 @@
   "entrypoints": {
     "main": ["com.adibarra.enchanttweaker.EnchantTweaker"],
     "client": ["com.adibarra.enchanttweaker.EnchantTweakerClient"],
-    "modmenu": ["com.adibarra.enchanttweaker.client.ETModMenuIntegration"]
+    "modmenu": ["com.adibarra.enchanttweaker.client.ETModMenuIntegration"],
+    "rei_client": ["com.adibarra.enchanttweaker.compat.ETReiPlugin"],
+    "emi": ["com.adibarra.enchanttweaker.compat.ETEmiPlugin"],
+    "jei_mod_plugin": ["com.adibarra.enchanttweaker.compat.ETJeiPlugin"]
   },
   "mixins": ["enchanttweaker.mixins.json"],
   "depends": {
@@ -26,6 +29,9 @@
     "java": ">=21"
   },
   "suggests": {
-    "modmenu": ">=10.0.0"
+    "modmenu": ">=10.0.0",
+    "roughlyenoughitems": ">=15.0.787",
+    "emi": ">=1.1.22",
+    "jei": ">=18.0.0.62"
   }
 }
