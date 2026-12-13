@@ -1,6 +1,7 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import java.util.Optional;
+import java.util.Set;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.ItemStack;
@@ -17,7 +18,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description filter disabled enchantments from explicit enchant_randomly loot
@@ -39,27 +40,20 @@ public abstract class DisableEnchantmentsLootMixin {
         require = 1)
     private Optional<RegistryEntry<Enchantment>> enchanttweaker$disableEnchantments$filterExplicitLoot(
         Optional<RegistryEntry<Enchantment>> selected, ItemStack stack, LootContext context) {
-        if (!ETMixinPlugin.getMixinConfig("DisableEnchantmentsLootMixin") || enchantments.isEmpty()
-            || enchantments.get().size() == 0 || selected.isEmpty()) {
+        if (enchantments.isEmpty() || enchantments.get().size() == 0 || selected.isEmpty()) {
             return selected;
         }
 
-        String rawDisabled = ETMixinPlugin.getConfig().getOrDefault("disable_enchantments", "");
-        if (rawDisabled.isEmpty() || !enchanttweaker$isDisabled(selected.get().value(), rawDisabled))
+        Set<Identifier> disabled = ADUtils.disabledEnchantments();
+        if (disabled.isEmpty())
+            return selected;
+        Identifier selectedId = Registries.ENCHANTMENT.getId(selected.get().value());
+        if (selectedId == null || !disabled.contains(selectedId))
             return selected;
 
-        return Util.getRandomOrEmpty(enchantments.get().stream()
-            .filter(entry -> !enchanttweaker$isDisabled(entry.value(), rawDisabled)).toList(), context.getRandom());
-    }
-
-    private static boolean enchanttweaker$isDisabled(Enchantment enchantment, String rawDisabled) {
-        Identifier id = Registries.ENCHANTMENT.getId(enchantment);
-        if (id == null)
-            return false;
-        for (String configured : rawDisabled.split(",")) {
-            if (id.equals(Identifier.tryParse(configured.trim())))
-                return true;
-        }
-        return false;
+        return Util.getRandomOrEmpty(enchantments.get().stream().filter(entry -> {
+            Identifier id = Registries.ENCHANTMENT.getId(entry.value());
+            return id == null || !disabled.contains(id);
+        }).toList(), context.getRandom());
     }
 }
