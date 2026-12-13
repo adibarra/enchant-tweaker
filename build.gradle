@@ -37,9 +37,10 @@ dependencies {
 
 processResources {
     inputs.property "version", artifactVersion
+    inputs.property "minecraft_version", project.minecraft_version
 
     filesMatching("fabric.mod.json") {
-        expand "version": artifactVersion
+        expand "version": artifactVersion, "minecraft_version": project.minecraft_version
     }
 }
 
