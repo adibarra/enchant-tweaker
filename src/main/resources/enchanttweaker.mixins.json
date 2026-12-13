@@ -4,6 +4,7 @@
   "plugin": "com.adibarra.enchanttweaker.ETMixinPlugin",
   "required": true,
   "mixins": [
+    "server.anvil.AnvilOperationMixin",
     "server.anvil.CheapNamesMixin",
     "server.anvil.NotTooExpensiveMixin",
     "server.anvil.PriorWorkCheaperMixin",
