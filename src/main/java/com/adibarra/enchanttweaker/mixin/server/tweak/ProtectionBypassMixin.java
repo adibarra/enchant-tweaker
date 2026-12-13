@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description allow configured damage types to bypass protection
@@ -28,9 +28,6 @@ import com.adibarra.enchanttweaker.ETMixinPlugin;
     value = LivingEntity.class)
 public abstract class ProtectionBypassMixin {
 
-    // single volatile (raw, parsed) holder swapped atomically, avoids the torn
-    // reads
-    // possible with two independently-published static fields
     @Unique
     private static volatile Map.Entry<String, Set<RegistryKey<DamageType>>> enchanttweaker$bypassCache;
 
@@ -64,10 +61,10 @@ public abstract class ProtectionBypassMixin {
             target = "Lnet/minecraft/entity/DamageUtil;getInflictedDamage(FF)F"))
     private float enchanttweaker$protectionBypass$check(float damage, float epf, Operation<Float> original, @Local(
         argsOnly = true) DamageSource source) {
-        if (!ETMixinPlugin.getMixinConfig("ProtectionBypassMixin")) {
+        if (!ETConfig.enabled("protection_bypass_enabled")) {
             return original.call(damage, epf);
         }
-        String config = ETMixinPlugin.getConfig().getOrDefault("protection_bypass_types", "");
+        String config = ETConfig.getOrDefault("protection_bypass_types", "");
         Set<RegistryKey<DamageType>> bypassTypes = enchanttweaker$parseBypassTypes(config);
         for (RegistryKey<DamageType> key : bypassTypes) {
             if (source.isOf(key)) {
