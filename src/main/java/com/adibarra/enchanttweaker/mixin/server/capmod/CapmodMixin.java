@@ -1,13 +1,13 @@
 package com.adibarra.enchanttweaker.mixin.server.capmod;
 
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.registry.Registries;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
-import com.adibarra.utils.ADUtils;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description modify enchantment level cap
@@ -22,11 +22,9 @@ public abstract class CapmodMixin {
         at = @At("RETURN"),
         cancellable = true)
     private void enchanttweaker$capmod$modifyMaxLevel(CallbackInfoReturnable<Integer> cir) {
-        if (!ETMixinPlugin.getMixinConfig("CapmodMixin"))
+        if (!ETConfig.enabled("capmod_enabled"))
             return;
-        String key = ADUtils.getEnchantmentPath((Enchantment) (Object) this);
-        if (key == null)
-            return;
-        cir.setReturnValue(ETMixinPlugin.getCapmodLevel(key, cir.getReturnValue()));
+        cir.setReturnValue(
+            ETConfig.getCapmodLevel(Registries.ENCHANTMENT.getId((Enchantment) (Object) this), cir.getReturnValue()));
     }
 }

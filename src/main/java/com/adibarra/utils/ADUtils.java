@@ -2,9 +2,7 @@ package com.adibarra.utils;
 
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
@@ -23,8 +21,6 @@ import com.adibarra.enchanttweaker.ETConfig;
 
 @SuppressWarnings("unused")
 public class ADUtils {
-
-    private static final Map<Enchantment, String> ENCHANTMENT_PATH_CACHE = new ConcurrentHashMap<>();
 
     private record IdentifierList(String raw, Set<Identifier> ids) {
     }
@@ -102,23 +98,6 @@ public class ADUtils {
                 return true;
         }
         return false;
-    }
-
-    /**
-     * gets the registry path of an enchantment (e.g. "sharpness", "mending")
-     *
-     * @param ench
-     *            the enchantment
-     * @return the path, or empty if not registered
-     */
-    public static @Nullable String getEnchantmentPath(Enchantment enchantment) {
-        String cached = ENCHANTMENT_PATH_CACHE.get(enchantment);
-        if (cached != null)
-            return cached;
-        String path = Registries.ENCHANTMENT.getKey(enchantment).map(key -> key.getValue().getPath()).orElse(null);
-        if (path != null)
-            ENCHANTMENT_PATH_CACHE.put(enchantment, path);
-        return path;
     }
 
     /**
