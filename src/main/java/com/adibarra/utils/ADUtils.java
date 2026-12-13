@@ -9,6 +9,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
@@ -35,8 +36,12 @@ public class ADUtils {
     }
 
     /**
-     * parses a comma-separated list, bare names refer only to the minecraft
-     * namespace
+     * parses a comma-separated list of enchantment ids, bare names refer only to
+     * the minecraft namespace
+     *
+     * @param raw
+     *            the comma-separated list
+     * @return the parsed ids, skipping malformed entries
      */
     public static Set<Identifier> parseEnchantmentIds(String raw) {
         Set<Identifier> ids = new HashSet<>();
@@ -49,7 +54,9 @@ public class ADUtils {
     }
 
     /**
-     * shared effective deny-list for generation, loot, and existing trade offers
+     * gets the shared deny-list for generation, loot, and existing trade offers
+     *
+     * @return the disabled ids, or an empty set when the feature is off
      */
     public static Set<Identifier> disabledEnchantments() {
         if (!ETConfig.enabled("disable_enchantments_enabled"))
@@ -63,12 +70,38 @@ public class ADUtils {
         return cached.ids();
     }
 
+    /**
+     * checks if an enchantment is on the deny-list
+     *
+     * @param enchantment
+     *            the enchantment
+     * @return true if the enchantment is disabled
+     */
     public static boolean isEnchantmentDisabled(Enchantment enchantment) {
         Set<Identifier> disabled = disabledEnchantments();
         if (disabled.isEmpty())
             return false;
         Identifier id = Registries.ENCHANTMENT.getId(enchantment);
         return id != null && disabled.contains(id);
+    }
+
+    /**
+     * checks if a stack carries any disabled enchantment
+     *
+     * @param stack
+     *            the item stack
+     * @return true if any enchantment on the stack is disabled
+     */
+    public static boolean hasDisabledEnchantment(ItemStack stack) {
+        Set<Identifier> disabled = disabledEnchantments();
+        if (disabled.isEmpty())
+            return false;
+        for (var entry : EnchantmentHelper.getEnchantments(stack).getEnchantments()) {
+            Identifier id = Registries.ENCHANTMENT.getId(entry.value());
+            if (id != null && disabled.contains(id))
+                return true;
+        }
+        return false;
     }
 
     /**
