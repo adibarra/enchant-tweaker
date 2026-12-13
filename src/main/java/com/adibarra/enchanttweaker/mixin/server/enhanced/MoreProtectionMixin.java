@@ -25,7 +25,6 @@ public abstract class MoreProtectionMixin {
         if (!ETConfig.enabled("more_protection")) {
             return original.call(damage, epf);
         }
-        double base = Math.clamp(ETConfig.getOrDefault("more_protection_base", 0.96), 0.0, 1.0);
-        return (float) (damage * Math.pow(base, epf));
+        return (float) (damage * Math.pow(ETConfig.getOrDefault("more_protection_base", 0.96), epf));
     }
 }

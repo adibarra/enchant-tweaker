@@ -24,9 +24,7 @@ public abstract class PriorWorkCheaperMixin {
         CallbackInfoReturnable<Integer> cir) {
         if (!ETConfig.enabled("prior_work_cheaper"))
             return;
-        double coefficient = ETConfig.getOrDefault("pw_cost_multiplier", 2.0);
-        double newCost = Math.clamp(coefficient, 0, Double.MAX_VALUE) * cost + 1;
-        // clamp the scaled cost to vanilla's integer range
-        cir.setReturnValue((int) Math.clamp(Math.round(newCost), 0L, Integer.MAX_VALUE));
+        double newCost = ETConfig.getOrDefault("pw_cost_multiplier", 2.0) * cost + 1;
+        cir.setReturnValue(Math.clamp(Math.round(newCost), 0, Integer.MAX_VALUE));
     }
 }

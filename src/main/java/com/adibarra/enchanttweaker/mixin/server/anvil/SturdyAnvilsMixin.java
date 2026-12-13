@@ -23,7 +23,6 @@ public abstract class SturdyAnvilsMixin {
     private static float enchanttweaker$sturdyAnvils$modifyDamageChance(float orig) {
         if (!ETConfig.enabled("sturdy_anvils"))
             return orig;
-        float anvilDamageChance = ETConfig.getOrDefault("anvil_damage_chance", orig);
-        return Math.clamp(anvilDamageChance, 0f, 1f);
+        return ETConfig.getOrDefault("anvil_damage_chance", orig);
     }
 }

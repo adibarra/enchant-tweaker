@@ -22,7 +22,6 @@ public abstract class MerchantOfferSyncMixin {
         boolean leveled, boolean canRefresh, CallbackInfo ci) {
         ServerPlayerEntity player = (ServerPlayerEntity) (Object) this;
         if (player.currentScreenHandler instanceof MerchantScreenHandler handler && handler.syncId == syncId) {
-            // vanilla only keeps these in the packet, so resends would lose them
             handler.setLevelProgress(level);
             handler.setLeveled(leveled);
             handler.setCanRefreshTrades(canRefresh);

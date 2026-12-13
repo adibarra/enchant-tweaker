@@ -25,16 +25,14 @@ import com.adibarra.enchanttweaker.MendingLevelAccess;
 @Mixin(
     value = ExperienceOrbEntity.class)
 public abstract class MoreMendingMixin implements MendingLevelAccess {
-
     @Unique
-    private int mendingLevel = 0;
+    private int enchanttweaker$mendingLevel;
 
-    /**
-     * lets the mending mixin provide its level during repair
-     */
+    /** lets better mending report the level of the item it repairs */
+    @Override
     @Unique
     public void enchanttweaker$setMendingLevel(int level) {
-        this.mendingLevel = level;
+        enchanttweaker$mendingLevel = level;
     }
 
     @Inject(
@@ -45,13 +43,8 @@ public abstract class MoreMendingMixin implements MendingLevelAccess {
             target = "Lnet/minecraft/enchantment/EnchantmentHelper;chooseEquipmentWith(Lnet/minecraft/enchantment/Enchantment;Lnet/minecraft/entity/LivingEntity;Ljava/util/function/Predicate;)Ljava/util/Map$Entry;"))
     private void enchanttweaker$moreMending$captureMendingLevel(PlayerEntity player, int amount,
         CallbackInfoReturnable<Integer> cir, @Local Map.Entry<EquipmentSlot, ItemStack> entry) {
-        if (!ETConfig.enabled("more_mending"))
-            return;
-        if (entry != null) {
-            mendingLevel = EnchantmentHelper.getLevel(Enchantments.MENDING, entry.getValue());
-        } else {
-            mendingLevel = 0; // clears stale levels when no gear is found
-        }
+        if (entry != null)
+            enchanttweaker$mendingLevel = EnchantmentHelper.getLevel(Enchantments.MENDING, entry.getValue());
     }
 
     @Inject(
@@ -62,9 +55,8 @@ public abstract class MoreMendingMixin implements MendingLevelAccess {
         if (!ETConfig.enabled("more_mending"))
             return;
         double step = ETConfig.getOrDefault("more_mending_step", 0.05);
-        // clamps the floor before calculating the repair cost
-        double floor = Math.clamp(ETConfig.getOrDefault("more_mending_floor", 0.1), 0.0, 0.6);
-        double scaledCost = repairAmount * Math.clamp(0.6 - step * mendingLevel, floor, 0.6);
+        double floor = ETConfig.getOrDefault("more_mending_floor", 0.1);
+        double scaledCost = repairAmount * Math.clamp(0.6 - step * enchanttweaker$mendingLevel, floor, 0.6);
         double nearestInteger = Math.rint(scaledCost);
         if (Math.abs(scaledCost - nearestInteger) <= Math.ulp(scaledCost) * 4)
             scaledCost = nearestInteger;

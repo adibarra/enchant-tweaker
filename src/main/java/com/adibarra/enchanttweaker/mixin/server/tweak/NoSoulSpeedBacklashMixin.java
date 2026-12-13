@@ -14,8 +14,6 @@ import com.adibarra.enchanttweaker.ETConfig;
 @Mixin(
     value = LivingEntity.class)
 public abstract class NoSoulSpeedBacklashMixin {
-
-    @SuppressWarnings("SameReturnValue")
     @ModifyConstant(
         method = "addSoulSpeedBoostIfNeeded()V",
         constant = @Constant(

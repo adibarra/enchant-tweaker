@@ -20,8 +20,7 @@ public abstract class PriorWorkFreeMixin {
         method = "updateResult()V",
         constant = @Constant(
             longValue = 0L,
-            ordinal = 0),
-        require = 1)
+            ordinal = 0))
     private long enchanttweaker$priorWorkFree$removeRepairCostPenalty(long cost) {
         if (!ETConfig.enabled("prior_work_free"))
             return cost;

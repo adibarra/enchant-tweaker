@@ -29,7 +29,7 @@ public abstract class MoreBlastProtectionMixin {
             return;
         int level = EnchantmentHelper.getEquipmentLevel(Enchantments.BLAST_PROTECTION, entity);
         if (level > 0) {
-            double base = Math.clamp(ETConfig.getOrDefault("more_blast_protection_base", 0.85), 0.0, 1.0);
+            double base = ETConfig.getOrDefault("more_blast_protection_base", 0.85);
             cir.setReturnValue(knockback * Math.pow(base, level));
         }
     }

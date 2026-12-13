@@ -25,10 +25,7 @@ public abstract class InfiniteMendingMixin {
     private void enchanttweaker$infiniteMending$allowCoexist(Enchantment other, CallbackInfoReturnable<Boolean> cir) {
         if (!ETConfig.enabled("infinite_mending"))
             return;
-        Enchantment self = (Enchantment) (Object) this;
-        if ((self == Enchantments.INFINITY && other == Enchantments.MENDING)
-            || (self == Enchantments.MENDING && other == Enchantments.INFINITY)) {
+        if ((Object) this == Enchantments.INFINITY && other == Enchantments.MENDING)
             cir.setReturnValue(true);
-        }
     }
 }

@@ -17,29 +17,24 @@ import net.minecraft.world.WorldEvents;
 
 /** repairs damaged anvils with iron while sneaking */
 public final class AnvilRepairHandler {
-
-    // tracks callback registration for diagnostics
-    private static volatile boolean registered = false;
+    private static boolean registered;
 
     private AnvilRepairHandler() {
     }
 
+    /** hooks anvil repair into block use, call once during mod init */
     public static void register() {
         UseBlockCallback.EVENT.register(AnvilRepairHandler::onUseBlock);
         registered = true;
     }
 
+    /** reports whether register ran, for the diagnose command */
     public static boolean isRegistered() {
         return registered;
     }
 
     private static ActionResult onUseBlock(PlayerEntity player, World world, Hand hand, BlockHitResult hit) {
-        // gate callback before spectator handling
-        if (hand != Hand.MAIN_HAND)
-            return ActionResult.PASS;
-        if (!player.isSneaking() || player.isSpectator())
-            return ActionResult.PASS;
-        if (!ETConfig.enabled("anvil_repair"))
+        if (hand != Hand.MAIN_HAND || !player.isSneaking() || player.isSpectator() || !ETConfig.enabled("anvil_repair"))
             return ActionResult.PASS;
 
         BlockPos pos = hit.getBlockPos();
@@ -49,13 +44,11 @@ public final class AnvilRepairHandler {
         if (!world.canPlayerModifyAt(player, pos))
             return ActionResult.PASS;
 
-        ItemStack held = player.getMainHandStack();
-        // a nonpositive cost disables repair
-        int ingotCost = Math.max(0, ETConfig.getOrDefault("anvil_repair_ingot_cost", 9));
-        if (ingotCost <= 0)
+        int ingotCost = ETConfig.getOrDefault("anvil_repair_ingot_cost", 9);
+        if (ingotCost == 0)
             return ActionResult.PASS;
 
-        // iron blocks work only for costs divisible by nine
+        ItemStack held = player.getMainHandStack();
         int consumeCount;
         if (held.isOf(Items.IRON_INGOT) && held.getCount() >= ingotCost) {
             consumeCount = ingotCost;
@@ -65,18 +58,12 @@ public final class AnvilRepairHandler {
             return ActionResult.PASS;
         }
 
-        // swing client-side, repair server-side
         if (world.isClient)
             return ActionResult.SUCCESS;
 
-        BlockState repaired;
-        if (state.isOf(Blocks.DAMAGED_ANVIL)) {
-            repaired = Blocks.CHIPPED_ANVIL.getDefaultState().with(AnvilBlock.FACING, state.get(AnvilBlock.FACING));
-        } else {
-            repaired = Blocks.ANVIL.getDefaultState().with(AnvilBlock.FACING, state.get(AnvilBlock.FACING));
-        }
-
-        world.setBlockState(pos, repaired, Block.NOTIFY_ALL);
+        Block repaired = state.isOf(Blocks.DAMAGED_ANVIL) ? Blocks.CHIPPED_ANVIL : Blocks.ANVIL;
+        world.setBlockState(pos, repaired.getDefaultState().with(AnvilBlock.FACING, state.get(AnvilBlock.FACING)),
+            Block.NOTIFY_ALL);
         world.syncWorldEvent(WorldEvents.ANVIL_USED, pos, 0);
 
         if (!player.isInCreativeMode()) {

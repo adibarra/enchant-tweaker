@@ -35,13 +35,8 @@ public abstract class MoreInfinityMixin {
         @Local(
             argsOnly = true,
             ordinal = 0) LivingEntity shooter) {
-        if (!ETConfig.enabled("more_infinity"))
+        if (!orig || !ETConfig.enabled("more_infinity") || shooter.isInCreativeMode())
             return orig;
-        if (!orig)
-            return false; // already lacks infinity, so leave unchanged
-        // creative shots must remain free
-        if (shooter != null && shooter.isInCreativeMode())
-            return true;
         int infinityLevel = EnchantmentHelper.getLevel(Enchantments.INFINITY, weaponStack);
         double pct = ETConfig.getOrDefault("more_infinity_pct", 0.03);
         return ADUtils.infinityPreservesArrow(infinityLevel, pct, ThreadLocalRandom.current().nextFloat());
