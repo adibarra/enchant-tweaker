@@ -16,10 +16,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * a key=value config file in the fabric config directory. loading adds missing
- * bundled options and drops unknown ones, unless the file is from a newer
- * version, while keeping the user's comments, spelling and spacing. saving
- * rewrites only the changed lines
+ * a key=value config file, usually in the fabric config directory. loading adds
+ * missing bundled options and drops unknown ones, unless the file is from a
+ * newer version, while keeping the user's comments, spelling and spacing.
+ * saving rewrites only the changed lines
  */
 public class ADConfig {
     public static final String VERSION_KEY = "config_version";
@@ -49,7 +49,7 @@ public class ADConfig {
      *            the bundled defaults resource, relative to the jar root
      */
     public ADConfig(String name, String configPath, String internalDefaultConfigPath) {
-        this(name, configPath, internalDefaultConfigPath, List.of(), null, null);
+        this(name, inConfigDir(configPath), internalDefaultConfigPath, List.of(), null, null);
     }
 
     /**
@@ -61,7 +61,8 @@ public class ADConfig {
      *            are accepted
      */
     public ADConfig(String name, String configPath, String internalDefaultConfigPath, Predicate<String> extraKey) {
-        this(name, configPath, internalDefaultConfigPath, List.of(), Objects.requireNonNull(extraKey), null);
+        this(name, inConfigDir(configPath), internalDefaultConfigPath, List.of(), Objects.requireNonNull(extraKey),
+            null);
     }
 
     /**
@@ -74,20 +75,32 @@ public class ADConfig {
      */
     public ADConfig(String name, String configPath, String internalDefaultConfigPath, Predicate<String> extraKey,
         Predicate<Map<String, String>> validator) {
-        this(name, configPath, internalDefaultConfigPath, List.of(), Objects.requireNonNull(extraKey),
+        this(name, inConfigDir(configPath), internalDefaultConfigPath, List.of(), Objects.requireNonNull(extraKey),
+            Objects.requireNonNull(validator));
+    }
+
+    /**
+     * like the validator constructor, with the file at any path whose parent
+     * directory exists
+     *
+     * @param configFile
+     *            the config file to load or create
+     */
+    public ADConfig(String name, Path configFile, String internalDefaultConfigPath, Predicate<String> extraKey,
+        Predicate<Map<String, String>> validator) {
+        this(name, configFile, internalDefaultConfigPath, List.of(), Objects.requireNonNull(extraKey),
             Objects.requireNonNull(validator));
     }
 
     ADConfig(String name, String configPath, String internalDefaultConfigPath, List<Migration> migrations) {
-        this(name, configPath, internalDefaultConfigPath, migrations, null, null);
+        this(name, inConfigDir(configPath), internalDefaultConfigPath, migrations, null, null);
     }
 
-    private ADConfig(String name, String configPath, String internalDefaultConfigPath, List<Migration> migrations,
+    private ADConfig(String name, Path configFile, String internalDefaultConfigPath, List<Migration> migrations,
         Predicate<String> extraKey, Predicate<Map<String, String>> validator) {
         this.logger = LoggerFactory.getLogger(name);
         this.logPrefix = "[" + name + "] [ADConfig] ";
-        this.configFile = FabricLoader.getInstance().getConfigDir()
-            .resolve(configPath.substring(configPath.lastIndexOf('/') + 1));
+        this.configFile = configFile;
         this.migrations = List.copyOf(migrations);
         this.extraKey = extraKey;
         this.validator = validator;
@@ -97,6 +110,13 @@ public class ADConfig {
             : parse(defaultLines, internalDefaultConfigPath, false);
         this.bundledKeys = Set.copyOf(defaults.keySet());
         this.loaded = load(defaultLines, defaults, internalDefaultConfigPath);
+    }
+
+    /**
+     * resolves the file name of a config path inside the fabric config directory
+     */
+    private static Path inConfigDir(String configPath) {
+        return FabricLoader.getInstance().getConfigDir().resolve(configPath.substring(configPath.lastIndexOf('/') + 1));
     }
 
     /**
@@ -440,13 +460,9 @@ public class ADConfig {
     public synchronized boolean setAllAndPersist(Map<String, String> data) {
         if (data == null)
             return true;
-        Map<String, String> updates = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : data.entrySet()) {
-            String key = writableKey(entry.getKey());
-            if (key == null || entry.getValue() == null || containsLineBreak(entry.getValue()))
-                return false;
-            updates.put(key, entry.getValue());
-        }
+        Map<String, String> updates = updates(data);
+        if (updates == null)
+            return false;
         if (updates.isEmpty())
             return true;
         Map<String, String> prospective = null;
@@ -484,6 +500,41 @@ public class ADConfig {
             return false;
         config.putAll(updates);
         return true;
+    }
+
+    /**
+     * checks whether setAllAndPersist would accept a batch, without writing
+     * anything
+     *
+     * @param data
+     *            the entries to check
+     * @return true when every key and value is writable and the validator accepts
+     *         the result
+     */
+    public synchronized boolean canPersist(Map<String, String> data) {
+        Map<String, String> updates = updates(data);
+        if (updates == null)
+            return false;
+        if (updates.isEmpty() || validator == null)
+            return true;
+        Map<String, String> prospective = new LinkedHashMap<>(config);
+        prospective.putAll(updates);
+        return accepts(prospective);
+    }
+
+    /**
+     * normalizes the keys of a batch, or returns null when an entry can't be
+     * written
+     */
+    private Map<String, String> updates(Map<String, String> data) {
+        Map<String, String> updates = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : data.entrySet()) {
+            String key = writableKey(entry.getKey());
+            if (key == null || entry.getValue() == null || containsLineBreak(entry.getValue()))
+                return null;
+            updates.put(key, entry.getValue());
+        }
+        return updates;
     }
 
     /** gets a copy of the loaded key value pairs */

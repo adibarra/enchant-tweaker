@@ -1,6 +1,7 @@
 package com.adibarra.enchanttweaker;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -19,6 +20,9 @@ public class EnchantTweaker implements ModInitializer {
     @Override
     public void onInitialize() {
         PayloadTypeRegistry.playS2C().register(ConfigSyncPayload.ID, ConfigSyncPayload.CODEC);
+
+        ServerLifecycleEvents.SERVER_STARTING.register(ETConfig::enterWorld);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ETConfig.leaveWorld());
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (ServerPlayNetworking.canSend(handler.getPlayer(), ConfigSyncPayload.ID)) {

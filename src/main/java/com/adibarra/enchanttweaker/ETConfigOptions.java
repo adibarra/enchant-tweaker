@@ -94,7 +94,7 @@ final class ETConfigOptions {
             "Tracks the config file version. Don't edit it. A file from a newer version is left as it is.", 0,
             Integer.MAX_VALUE, "version", null, null);
         add(options, new Option("mod_enabled", ValueType.BOOLEAN, "true", "master_switch", "Enable Enchant Tweaker",
-            "Turns the mod on at startup. Changing this needs a game or server restart. Every other setting applies right away.",
+            "Turns the mod on at startup. Changing this needs a game or server restart. In a world's own settings it turns the mod off for just that world, right away. Every other setting applies right away.",
             null, null, null, Scope.SERVER, true, null, null));
 
         String category = "anvil_tweaks";

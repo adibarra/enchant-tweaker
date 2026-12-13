@@ -84,6 +84,10 @@ public final class DiagnoseCommand {
         row(msg, "cost", Text.literal(repairCost + " ingots" + costNote).formatted(Formatting.BLUE));
 
         header(msg, "Config File");
+        String source = ETConfig.worldSettings() ? "this world" : "all worlds";
+        if (ETConfig.worldFailed())
+            source += " (this world's file could not be loaded)";
+        row(msg, "source", Text.literal(source).formatted(ETConfig.worldFailed() ? Formatting.RED : Formatting.AQUA));
         row(msg, "path", Text.literal(config.getConfigPath()).formatted(Formatting.AQUA));
         row(msg, "keys", Text.literal(String.valueOf(config.getKeys().size())).formatted(Formatting.AQUA));
         row(msg, "config_version", CommandFeedback.value(config.getOrDefault("config_version", "?")));

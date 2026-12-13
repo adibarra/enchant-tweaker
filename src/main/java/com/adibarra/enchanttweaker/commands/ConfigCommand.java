@@ -188,7 +188,7 @@ public final class ConfigCommand {
         msg.add(Text.literal("Restored ").formatted(Formatting.GRAY));
         msg.add(Text.literal(String.valueOf(restored)).formatted(Formatting.AQUA));
         msg.add(Text.literal(" config key" + (restored == 1 ? "" : "s") + " to defaults.").formatted(Formatting.GRAY));
-        if (defaults.entrySet().stream().anyMatch(entry -> needsRestart(entry.getKey(), entry.getValue())))
+        if (defaults.entrySet().stream().anyMatch(entry -> ETConfig.needsRestart(entry.getKey(), entry.getValue())))
             msg.add(restartNotice(source));
         CommandFeedback.feedback(source, msg);
         return Command.SINGLE_SUCCESS;
@@ -212,7 +212,7 @@ public final class ConfigCommand {
         msg.add(Text.literal(verb).formatted(Formatting.GRAY));
         msg.add(CommandFeedback.value(value));
         msg.add(Text.literal("'.").formatted(Formatting.GRAY));
-        if (needsRestart(key, value))
+        if (ETConfig.needsRestart(key, value))
             msg.add(restartNotice(source));
         CommandFeedback.feedback(source, msg);
         return Command.SINGLE_SUCCESS;
@@ -241,10 +241,6 @@ public final class ConfigCommand {
         CommandFeedback.error(source, Text.literal("Key '").formatted(Formatting.GRAY),
             Text.literal(key).formatted(Formatting.RED), Text.literal("' does not exist.").formatted(Formatting.GRAY));
         return 0;
-    }
-
-    private static boolean needsRestart(String key, String value) {
-        return ETConfigSchema.needsRestart(key, value, ETConfig.startupEnabled());
     }
 
     private static Text restartNotice(ServerCommandSource source) {
