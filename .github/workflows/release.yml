@@ -93,10 +93,8 @@ jobs:
         uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
         with:
           cache-provider: basic
-      - name: Build
-        run: ./gradlew build --console=plain
-      - name: Run gametest
-        run: ./gradlew runGametest --console=plain
+      - name: Verify build, tests, and Quilt compatibility
+        run: ./gradlew verifyRelease --console=plain
       - name: Generate release notes
         run: ./gradlew writeReleaseNotes --console=plain
       - name: Validate release files
