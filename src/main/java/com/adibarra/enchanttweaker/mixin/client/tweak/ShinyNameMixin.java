@@ -14,12 +14,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.utils.ADShiny;
 
 /**
  * @description show max-level enchantments with a charged yellow name
- * @note uses the client's mod config for max enchantment levels
+ * @note cosmetic enablement is local; maximum levels follow the effective
+ *       server settings
  * @environment client
  */
 @Environment(EnvType.CLIENT)
@@ -37,7 +38,7 @@ public abstract class ShinyNameMixin {
         method = "getName(I)Lnet/minecraft/text/Text;",
         at = @At("TAIL"))
     private void getName(int level, CallbackInfoReturnable<Text> cir, @Local MutableText mutableText) {
-        if (!ETMixinPlugin.getMixinConfig("ShinyNameMixin"))
+        if (!ETConfig.enabled("shiny_name"))
             return;
         ADShiny.applyNameStyle(mutableText, level, this.getMaxLevel(), this.isCursed(),
             ThreadLocalRandom.current().nextFloat());
