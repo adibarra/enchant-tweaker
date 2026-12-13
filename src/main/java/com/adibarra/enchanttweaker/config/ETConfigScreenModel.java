@@ -44,7 +44,8 @@ public final class ETConfigScreenModel {
     private final Map<String, String> savedValues = new LinkedHashMap<>();
     private final Map<String, String> pendingValues = new LinkedHashMap<>();
     private final Deque<Map<String, String>> undo = new ArrayDeque<>();
-    private final boolean inWorld;
+    private String lastEdited;
+    private final boolean remote;
     private Map<String, String> effectiveValues;
     private List<String> keys;
     private String category = "";
@@ -58,12 +59,12 @@ public final class ETConfigScreenModel {
      *            the values stored in the local config file
      * @param effectiveValues
      *            the values currently in effect, possibly from a server
-     * @param inWorld
-     *            whether the player is in a world, which makes gameplay keys
-     *            read-only for the life of the model
+     * @param remote
+     *            whether gameplay settings come from a remote server, which makes
+     *            gameplay keys read-only for the life of the model
      */
-    public ETConfigScreenModel(Map<String, String> savedValues, Map<String, String> effectiveValues, boolean inWorld) {
-        this.inWorld = inWorld;
+    public ETConfigScreenModel(Map<String, String> savedValues, Map<String, String> effectiveValues, boolean remote) {
+        this.remote = remote;
         refresh(savedValues, effectiveValues);
     }
 
@@ -165,11 +166,6 @@ public final class ETConfigScreenModel {
         return (int) keys.stream().filter(key -> matches(key, category, filter)).count();
     }
 
-    /** number of rows that cannot be edited */
-    public int readOnlyCount() {
-        return (int) keys.stream().filter(key -> !canEdit(key)).count();
-    }
-
     /** whether a key is in a category, empty meaning all, and passes a filter */
     private boolean matches(String key, String category, Filter filter) {
         if (!category.isEmpty() && !category.equals(ETConfigSchema.categoryOf(key)))
@@ -182,9 +178,12 @@ public final class ETConfigScreenModel {
         };
     }
 
-    /** whether the player was in a world when the model was created */
-    public boolean inWorld() {
-        return inWorld;
+    /**
+     * whether gameplay settings came from a remote server when the model was
+     * created
+     */
+    public boolean remote() {
+        return remote;
     }
 
     /**
@@ -192,12 +191,12 @@ public final class ETConfigScreenModel {
      *
      * @param key
      *            the option key
-     * @return true for known non-reserved keys, limited to client-local keys while
-     *         in a world
+     * @return true for known non-reserved keys, limited to client-local keys on a
+     *         remote server
      */
     public boolean canEdit(String key) {
         return ETConfigSchema.isKnown(key) && !ETConfigSchema.isReserved(key)
-            && (!inWorld || ETConfigSchema.isClientLocal(key));
+            && (!remote || ETConfigSchema.isClientLocal(key));
     }
 
     /** local draft, deliberately does not fall back to a remote value */
@@ -249,7 +248,8 @@ public final class ETConfigScreenModel {
     }
 
     /**
-     * store a normalized draft value
+     * store a normalized draft value as one undoable edit, merging back-to-back
+     * edits of the same key such as typing or dragging a slider
      *
      * @param key
      *            the option key
@@ -258,6 +258,18 @@ public final class ETConfigScreenModel {
      * @return false when the key is read-only or the value is invalid
      */
     public boolean setValue(String key, String value) {
+        String before = value(key);
+        if (!put(key, value))
+            return false;
+        if (!key.equals(lastEdited) && !equivalent(key, before, value(key))) {
+            undo.push(Map.of(key, before));
+            lastEdited = key;
+        }
+        return true;
+    }
+
+    /** store a normalized draft value without recording undo history */
+    private boolean put(String key, String value) {
         if (!canEdit(key))
             return false;
         String normalized = ETConfigSchema.normalizeValue(key, value);
@@ -354,26 +366,28 @@ public final class ETConfigScreenModel {
         Map<String, String> before = new LinkedHashMap<>();
         for (Change change : previewPatch(patch)) {
             before.put(change.key(), change.before());
-            setValue(change.key(), change.after());
+            put(change.key(), change.after());
         }
         if (!before.isEmpty())
             undo.push(before);
+        lastEdited = null;
         return true;
     }
 
-    /** whether a bulk edit can be undone */
+    /** whether an edit can be undone */
     public boolean canUndo() {
         return !undo.isEmpty();
     }
 
     /**
-     * undo the last confirmed bulk edit, without discarding edits to unrelated keys
+     * undo the last edit or bulk edit, without discarding edits to unrelated keys
      *
      * @return false when there is nothing to undo
      */
-    public boolean undoBulkEdit() {
+    public boolean undo() {
         if (undo.isEmpty())
             return false;
+        lastEdited = null;
         pendingValues.putAll(undo.pop());
         rebuildKeys();
         return true;
@@ -420,6 +434,7 @@ public final class ETConfigScreenModel {
             return false;
         savedValues.putAll(changes);
         undo.clear();
+        lastEdited = null;
         return true;
     }
 

@@ -23,7 +23,11 @@ class ETConfigLangTest {
     @Test
     void everyGeneratedScreenKeyHasEnglishText() throws IOException {
         List<String> required = new ArrayList<>();
-        ETConfigSchema.categories().forEach(category -> required.add("category." + category));
+        required.add("category.all.tab");
+        ETConfigSchema.categories().forEach(category -> {
+            required.add("category." + category);
+            required.add("category." + category + ".tab");
+        });
         for (ETConfigPreset preset : ETConfigPreset.values()) {
             required.add("preset." + preset.id() + ".name");
             required.add("preset." + preset.id() + ".description");

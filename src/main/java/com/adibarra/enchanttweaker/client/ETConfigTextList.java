@@ -74,6 +74,20 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
         return getRight() - 6;
     }
 
+    /** lines are read-only, so selection only drives scrolling and narration */
+    @Override
+    protected void drawSelectionHighlight(DrawContext context, int y, int entryWidth, int entryHeight, int borderColor,
+        int fillColor) {
+    }
+
+    /** outline the whole list while it has keyboard focus */
+    @Override
+    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+        super.renderWidget(context, mouseX, mouseY, delta);
+        if (isFocused() && client.getNavigationType().isKeyboard())
+            context.drawBorder(getX(), getY(), getWidth(), getHeight(), 0xFFFFFFFF);
+    }
+
     /** one wrapped line with plain-text narration */
     final class Line extends AlwaysSelectedEntryListWidget.Entry<Line> {
         private final OrderedText line;

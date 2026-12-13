@@ -1,16 +1,19 @@
 package com.adibarra.enchanttweaker.client;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 
-import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
 
 /**
- * player-facing text for config names, values and sources, shared by the config
- * screens
+ * player-facing text for config names and values, shared by the config screens
  */
 @Environment(EnvType.CLIENT)
 final class ETConfigText {
@@ -65,15 +68,33 @@ final class ETConfigText {
         return uiText("value.invalid", value);
     }
 
-    /** where the effective value of a key comes from */
-    static Text sourceName(String key) {
-        if (ETConfigSchema.isClientLocal(key))
-            return uiText("source.cosmetic");
-        return uiText(switch (ETConfig.connectionState()) {
-            case LOCAL -> "source.local";
-            case WAITING -> "source.waiting";
-            case SYNCED -> "source.server";
-            case UNSUPPORTED -> "source.unsupported";
-        });
+    /**
+     * underline every case-insensitive occurrence of the search words
+     *
+     * @param text
+     *            the plain text
+     * @param words
+     *            lowercase search words
+     * @return the text with matches underlined
+     */
+    static MutableText highlighted(String text, List<String> words) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        if (words.isEmpty() || lower.length() != text.length())
+            return Text.literal(text);
+        boolean[] marked = new boolean[text.length()];
+        for (String word : words) {
+            for (int i = lower.indexOf(word); i >= 0; i = lower.indexOf(word, i + 1))
+                Arrays.fill(marked, i, i + word.length(), true);
+        }
+        MutableText result = Text.empty();
+        int start = 0;
+        for (int i = 1; i <= text.length(); i++) {
+            if (i == text.length() || marked[i] != marked[start]) {
+                MutableText part = Text.literal(text.substring(start, i));
+                result.append(marked[start] ? part.formatted(Formatting.UNDERLINE) : part);
+                start = i;
+            }
+        }
+        return result;
     }
 }

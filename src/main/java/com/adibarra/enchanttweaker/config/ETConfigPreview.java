@@ -39,15 +39,8 @@ public final class ETConfigPreview {
         String parent = ETConfigSchema.option(key).parentKey();
         String family = parent == null || parent.equals("mod_enabled") ? key : parent;
         return switch (family) {
-            case "not_too_expensive" -> hint("anvil", number(values, "nte_max_cost"));
-            case "prior_work_cheaper", "prior_work_free" -> {
-                boolean freeFamily = family.equals("prior_work_free");
-                double multiplier = freeFamily && !flag(values, "prior_work_cheaper")
-                    ? 2
-                    : numeric(values, "pw_cost_multiplier");
-                String penalty = format(Math.min(Integer.MAX_VALUE, Math.floor(15 * multiplier + 1.5)));
-                yield hint("prior_work", penalty, freeFamily || flag(values, "prior_work_free") ? "0" : penalty);
-            }
+            case "not_too_expensive", "prior_work_cheaper", "prior_work_free" -> anvilExample(values);
+            case "cheap_names" -> hint("rename");
             case "sturdy_anvils" -> hint("anvil_damage", format(100 * numeric(values, "anvil_damage_chance")));
             case "anvil_repair" -> hint("repair", number(values, "anvil_repair_ingot_cost"));
             case "more_binding" ->
@@ -73,6 +66,25 @@ public final class ETConfigPreview {
                     Integer.MAX_VALUE)));
             default -> null;
         };
+    }
+
+    /**
+     * cost of adding a Mending book to a sword already used on an anvil five times,
+     * which is 33 levels in vanilla
+     */
+    private static Hint anvilExample(Function<String, String> values) {
+        boolean cheaper = flag(values, "prior_work_cheaper");
+        double multiplier = numeric(values, "pw_cost_multiplier");
+        long penalty = 0;
+        for (int use = 0; use < 5; use++)
+            penalty = cheaper
+                ? Math.clamp(Math.round(multiplier * penalty + 1), 0, Integer.MAX_VALUE)
+                : 2 * penalty + 1;
+        if (flag(values, "prior_work_free"))
+            penalty = 0;
+        long cost = penalty + 2;
+        double limit = flag(values, "not_too_expensive") ? numeric(values, "nte_max_cost") : 40;
+        return cost >= limit ? hint("anvil_example_blocked") : hint("anvil_example", Long.toString(cost));
     }
 
     /**

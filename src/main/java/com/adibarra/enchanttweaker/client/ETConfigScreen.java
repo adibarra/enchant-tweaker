@@ -1,59 +1,75 @@
 package com.adibarra.enchanttweaker.client;
 
 import static com.adibarra.enchanttweaker.client.ETConfigText.categoryName;
-import static com.adibarra.enchanttweaker.client.ETConfigText.optionName;
-import static com.adibarra.enchanttweaker.client.ETConfigText.sourceName;
 import static com.adibarra.enchanttweaker.client.ETConfigText.uiText;
-import static com.adibarra.enchanttweaker.client.ETConfigText.valueText;
 
-import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.Selectable;
+import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tab.Tab;
+import net.minecraft.client.gui.tab.TabManager;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
+import net.minecraft.client.gui.widget.TabButtonWidget;
+import net.minecraft.client.gui.widget.TabNavigationWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.screen.ScreenTexts;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import org.lwjgl.glfw.GLFW;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel;
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel.Filter;
 
-/** main config screen with search, filters, categories and bulk actions */
+/**
+ * main config screen with category tabs, search, a filter, the settings list, a
+ * description panel when there is room and bulk actions
+ */
 @Environment(EnvType.CLIENT)
 public final class ETConfigScreen extends Screen {
+    private static final int ROW_HEIGHT = 24;
+    private static final int TOP = 52;
+
     final ETConfigScreenModel model;
     private final Screen parent;
-    private final Map<Filter, ButtonWidget> filters = new EnumMap<>(Filter.class);
     private final Text emptyLabel = uiText("search.empty");
-    private RowList settings;
-    private RowList categories;
+    private final List<Text> panelHint = List.of(uiText("details.empty").formatted(Formatting.GRAY));
+    private TabNavigationWidget tabs;
+    private SettingsList settings;
+    private ETConfigTextList panel;
     private TextFieldWidget search;
+    private CyclingButtonWidget<Filter> filter;
     private ButtonWidget resetCategory;
     private ButtonWidget resetAll;
     private ButtonWidget undo;
     private ButtonWidget save;
+    private CyclingButtonWidget<Boolean> scope;
     private boolean saveFailed;
+    private boolean scopeFailed;
     private boolean refreshPending;
+    private int editorWidth;
     private long revision;
-    private String connectionLabel;
-    private String countLabel;
+    private List<String> words = List.of();
+    private String panelKey = "";
+    private List<Text> panelDetails;
     private String statusLabel;
     private Text statusText;
     private int statusColor;
@@ -62,7 +78,26 @@ public final class ETConfigScreen extends Screen {
      * focus and scroll positions that survive rebuilding the widgets, child -1
      * meaning nothing focused
      */
-    private record View(int child, String row, int slot, double settingsScroll, double categoryScroll) {
+    private record View(int child, String row, int slot, double scroll) {
+    }
+
+    /** a category tab without widgets of its own, empty meaning all categories */
+    private record CategoryTab(String category) implements Tab {
+        /** short tab label */
+        @Override
+        public Text getTitle() {
+            return uiText((category.isEmpty() ? "category.all" : "category." + category) + ".tab");
+        }
+
+        /** the settings list is shared by every tab */
+        @Override
+        public void forEachChild(Consumer<ClickableWidget> consumer) {
+        }
+
+        /** nothing to lay out */
+        @Override
+        public void refreshGrid(ScreenRect tabArea) {
+        }
     }
 
     /**
@@ -76,7 +111,7 @@ public final class ETConfigScreen extends Screen {
         this.parent = parent;
         revision = ETConfig.revision();
         model = new ETConfigScreenModel(ETConfig.savedValues(), ETConfig.effectiveValues(),
-            MinecraftClient.getInstance().world != null);
+            ETConfig.connectionState() != ETConfig.ConnectionState.LOCAL);
     }
 
     /**
@@ -96,62 +131,121 @@ public final class ETConfigScreen extends Screen {
     @Override
     protected void init() {
         sync();
-        int contentWidth = boundedContentWidth(width);
+        boolean wide = width - 16 >= 460;
+        int contentWidth = wide ? Math.min(760, width - 16) : boundedContentWidth(width);
         int left = (width - contentWidth) / 2;
+        int listWidth = wide ? contentWidth * 3 / 5 : contentWidth;
+        int listHeight = Math.max(ROW_HEIGHT, height - TOP - 72);
         int buttonWidth = (contentWidth - 12) / 4;
         int step = buttonWidth + 4;
 
+        List<CategoryTab> categoryTabs = Stream.concat(Stream.of(""), ETConfigSchema.categories().stream())
+            .map(CategoryTab::new).toList();
+        TabManager tabManager = new TabManager(widget -> {
+        }, widget -> {
+        }) {
+            @Override
+            public void setCurrentTab(Tab tab, boolean clickSound) {
+                super.setCurrentTab(tab, clickSound);
+                String category = ((CategoryTab) tab).category();
+                if (!category.equals(model.currentCategory())) {
+                    model.selectCategory(category);
+                    refreshRows(true);
+                }
+            }
+        };
+        tabs = addDrawableChild(
+            TabNavigationWidget.builder(tabManager, width).tabs(categoryTabs.toArray(Tab[]::new)).build());
+
+        int searchWidth = contentWidth * 3 / 5 - 4;
         search = addDrawableChild(
-            new TextFieldWidget(textRenderer, left, 38, contentWidth, 20, uiText("search.narration")));
+            new TextFieldWidget(textRenderer, left, 28, searchWidth, 20, uiText("search.narration")));
         search.setMaxLength(100);
-        search.setPlaceholder(uiText("search.placeholder"));
         search.setText(model.searchQuery());
         search.setChangedListener(query -> {
             model.setSearchQuery(query);
             refreshRows(true);
         });
+        filter = addDrawableChild(CyclingButtonWidget
+            .<Filter>builder(value -> uiText("filter.count", uiText("filter." + id(value)),
+                model.count(model.currentCategory(), value)))
+            .values(Filter.values()).initially(model.filter()).omitKeyText()
+            .tooltip(value -> Tooltip.of(uiText("filter.hint." + id(value)))).build(left + searchWidth + 4, 28,
+                contentWidth - searchWidth - 4, 20, uiText("filter"), (button, value) -> {
+                    model.setFilter(value);
+                    refreshRows(true);
+                }));
 
-        for (Filter filter : Filter.values()) {
-            filters.put(filter, addDrawableChild(ButtonWidget.builder(Text.empty(), pressed -> {
-                model.setFilter(filter);
-                refreshRows(true);
-            }).dimensions(left + filter.ordinal() * step, 62, buttonWidth, 20)
-                .tooltip(Tooltip.of(uiText("filter.hint." + filter.name().toLowerCase(Locale.ROOT)))).build()));
-        }
+        settings = addDrawableChild(new SettingsList(left, TOP, listWidth, listHeight));
+        editorWidth = Math.clamp(settings.getRowWidth() * 2 / 5, 60, 160);
+        panel = null;
+        panelKey = "";
+        panelDetails = null;
+        if (wide)
+            panel = addDrawableChild(
+                new ETConfigTextList(client, left + listWidth + 4, TOP, contentWidth - listWidth - 4, listHeight));
 
-        int categoryWidth = Math.min(160, Math.max(88, contentWidth / 4));
-        int listHeight = Math.max(24, height - 180);
-        categories = addDrawableChild(new RowList(left, 98, categoryWidth, listHeight, 24));
-        settings = addDrawableChild(
-            new RowList(left + categoryWidth + 6, 98, contentWidth - categoryWidth - 6, listHeight, 46));
-        categories.setRows(
-            Stream.concat(Stream.of(""), ETConfigSchema.categories().stream()).<Row>map(CategoryRow::new).toList());
-
-        int y = height - 58;
+        int y = height - 54;
         ButtonWidget presets = button("presets", left, y, buttonWidth,
             () -> client.setScreen(new ETConfigPresetScreen(this)));
         presets.setTooltip(Tooltip.of(uiText("presets.hint")));
-        presets.active = !model.inWorld();
+        presets.active = !model.remote();
         resetCategory = button("reset_category", left + step, y, buttonWidth,
             () -> confirmReset(uiText("reset_category.title", categoryName(model.currentCategory())),
                 model.currentCategory()));
         resetAll = button("reset_all", left + 2 * step, y, buttonWidth,
             () -> confirmReset(uiText("reset_all.title"), ""));
         undo = button("undo", left + 3 * step, y, buttonWidth, () -> {
-            model.undoBulkEdit();
+            model.undo();
             refreshPending = true;
         });
         undo.setTooltip(Tooltip.of(uiText("undo.hint")));
-        int bottomWidth = (contentWidth - 4) / 2;
-        button("cancel", left, height - 30, bottomWidth, this::close);
-        save = button("save_done", left + bottomWidth + 4, height - 30, bottomWidth, this::save);
+        boolean scoped = !model.remote() && client.getServer() != null;
+        int bottomWidth = scoped ? (contentWidth - 8) / 3 : (contentWidth - 4) / 2;
+        int x = left;
+        scope = null;
+        if (scoped) {
+            scope = addDrawableChild(
+                CyclingButtonWidget.<Boolean>builder(world -> uiText(world ? "scope.world" : "scope.global"))
+                    .values(false, true).initially(ETConfig.worldSettings()).omitKeyText()
+                    .build(left, height - 28, bottomWidth, 20, uiText("scope"), (button, world) -> switchScope(world)));
+            x += bottomWidth + 4;
+        }
+        button("cancel", x, height - 28, bottomWidth, this::close);
+        save = button("save_done", x + bottomWidth + 4, height - 28, bottomWidth, this::save);
         save.setTooltip(Tooltip.of(uiText("save.hint")));
         refreshRows(true);
+        tabs.selectTab(categoryTabs.indexOf(new CategoryTab(model.currentCategory())), false);
+        tabs.init();
     }
 
-    /** screen width minus margins, clamped between 80 and 780 */
+    /**
+     * switch between the settings for all worlds and this world's own file, asking
+     * first because going back to all worlds deletes this world's file
+     */
+    private void switchScope(boolean world) {
+        MinecraftServer server = client.getServer();
+        if (world) {
+            scopeFailed = !ETConfig.createWorldSettings(server);
+            clearAndInit();
+            return;
+        }
+        client.setScreen(new ConfirmScreen(confirmed -> {
+            if (confirmed)
+                scopeFailed = !ETConfig.removeWorldSettings(server);
+            client.setScreen(this);
+        }, uiText("scope.remove.title"), uiText("scope.remove.message"), uiText("scope.remove.confirm"),
+            ScreenTexts.CANCEL));
+    }
+
+    /** screen width minus margins, clamped between 80 and 520 */
     static int boundedContentWidth(int screenWidth) {
-        return Math.max(80, Math.min(780, screenWidth - 16));
+        return Math.max(80, Math.min(520, screenWidth - 16));
+    }
+
+    /** lowercase filter id used in translation keys */
+    private static String id(Filter filter) {
+        return filter.name().toLowerCase(Locale.ROOT);
     }
 
     /** add a button labelled by a translation key */
@@ -162,53 +256,122 @@ public final class ETConfigScreen extends Screen {
 
     /** open a preview of resetting a category, or every category when empty */
     private void confirmReset(Text title, String category) {
-        client
-            .setScreen(new ETConfigPatchScreen(this, this, title, uiText("reset.message"), model.resetPatch(category)));
+        client.setScreen(new ETConfigPatchScreen(this, title, model.resetPatch(category)));
     }
 
-    /** refresh button labels and states, header labels and the status line */
+    /** width of the value editor in each row */
+    int editorWidth() {
+        return editorWidth;
+    }
+
+    /** whether the description panel replaces row tooltips */
+    boolean hasPanel() {
+        return panel != null;
+    }
+
+    /** lowercase search words, empty when there is no search */
+    List<String> searchWords() {
+        return words;
+    }
+
+    /** rebuild the rows on the next tick, keeping scroll and focus */
+    void requestRefresh() {
+        refreshPending = true;
+    }
+
+    /** refresh the filter, bulk buttons and status line after an in-place edit */
+    void controlsChanged() {
+        updateControls();
+    }
+
+    /** whether saving a key's draft only takes effect after a restart */
+    boolean restartRequired(String key) {
+        return !ETConfig.worldSettings() && model.isRestartRequired(key, ETConfig.startupEnabled());
+    }
+
+    /**
+     * whether every parent feature switch above a key is on in the displayed values
+     */
+    boolean parentsOn(String key) {
+        String parent = ETConfigSchema.option(key).parentKey();
+        return parent == null || parent.equals("mod_enabled")
+            || Boolean.parseBoolean(model.displayedValue(parent)) && parentsOn(parent);
+    }
+
+    /** refresh button labels and states and the status line */
     private void updateControls() {
-        filters.forEach((filter, button) -> button.setMessage(highlight(
-            uiText("filter.count", uiText("filter." + filter.name().toLowerCase(Locale.ROOT)), model.count("", filter)),
-            model.filter() == filter)));
-        for (Row row : categories.children()) {
-            row.buttons.getFirst()
-                .setMessage(highlight(uiText("category.count", categoryName(row.id), model.count(row.id, Filter.ALL)),
-                    row.id.equals(model.currentCategory())));
+        String category = model.currentCategory();
+        filter.setValue(model.filter());
+        for (Element child : tabs.children()) {
+            if (child instanceof TabButtonWidget button && button.getTab() instanceof CategoryTab tab) {
+                MutableText label = tab.getTitle().copy();
+                if (model.count(tab.category(), Filter.PENDING) > 0)
+                    label.append(Text.literal(" •").formatted(Formatting.YELLOW));
+                button.setMessage(label);
+            }
         }
-        resetCategory.active = !model.currentCategory().isEmpty()
-            && !model.previewPatch(model.resetPatch(model.currentCategory())).isEmpty();
+        resetCategory.active = !category.isEmpty() && !model.previewPatch(model.resetPatch(category)).isEmpty();
         resetAll.active = !model.previewPatch(model.resetPatch("")).isEmpty();
         undo.active = model.canUndo();
         save.setMessage(uiText(saveFailed ? "save_retry" : "save_done"));
-        connectionLabel = clipped(connectionText());
-        countLabel = clipped(
-            uiText("counts", model.visibleKeys().size(), model.count("", Filter.ALL), model.readOnlyCount()));
+        if (scope != null) {
+            scope.active = !model.isDirty();
+            scope.setTooltip(Tooltip.of(uiText(scope.active ? "scope.hint" : "scope.locked")));
+        }
+        int pending = model.count("", Filter.PENDING);
         if (saveFailed) {
             statusText = uiText("save_failed");
             statusColor = 0xFF5555;
-        } else if (model.isRestartRequired("mod_enabled", ETConfig.startupEnabled())) {
+        } else if (scopeFailed) {
+            statusText = uiText("scope.switch_failed");
+            statusColor = 0xFF5555;
+        } else if (restartRequired("mod_enabled")) {
             statusText = uiText("restart");
             statusColor = 0xFFAAFF;
-        } else if (model.inWorld()) {
-            statusText = uiText("read_only");
+        } else if (model.remote()) {
+            statusText = uiText(switch (ETConfig.connectionState()) {
+                case WAITING -> "connection.waiting";
+                case UNSUPPORTED -> "connection.unsupported";
+                case LOCAL, SYNCED -> "read_only";
+            });
+            statusColor = 0xFFFF55;
+        } else if (ETConfig.worldFailed()) {
+            statusText = uiText("scope.failed");
+            statusColor = 0xFF5555;
+        } else if (pending > 0) {
+            statusText = pending == 1 ? uiText("pending.one") : uiText("pending", pending);
             statusColor = 0xFFFF55;
         } else {
-            statusText = uiText("pending", model.count("", Filter.PENDING));
-            statusColor = 0xA0A0A0;
+            statusText = uiText(ETConfig.worldSettings() ? "scope.world.status" : "scope.global.status");
+            statusColor = 0xAAAAAA;
         }
-        statusLabel = clipped(statusText);
+        statusLabel = textRenderer.trimToWidth(statusText.getString(), width - 16);
     }
 
-    /** yellow text marks the selected filter or category */
-    private static Text highlight(MutableText text, boolean selected) {
-        return selected ? text.formatted(Formatting.YELLOW) : text;
-    }
-
-    /** rebuild the setting rows, either from the top or keeping scroll and focus */
+    /**
+     * rebuild the setting rows, either from the top or keeping scroll and focus.
+     * sub-settings stay hidden under a visible feature switch that is off
+     */
     private void refreshRows(boolean fromTop) {
         View view = view();
-        settings.setRows(model.visibleKeys().stream().<Row>map(SettingRow::new).toList());
+        String query = model.searchQuery().trim().toLowerCase(Locale.ROOT);
+        words = query.isEmpty() ? List.of() : Arrays.asList(query.split("\\s+"));
+        List<String> keys = model.visibleKeys();
+        Set<String> listed = Set.copyOf(keys);
+        List<ETConfigSettingRow> rows = keys.stream().filter(key -> {
+            String parent = ETConfigSchema.option(key).parentKey();
+            return parent == null || !listed.contains(parent) || parentsOn(key);
+        }).map(key -> new ETConfigSettingRow(this, key)).toList();
+        for (int i = 1; i < rows.size(); i++) {
+            ETConfigSettingRow row = rows.get(i);
+            ETConfigSettingRow previous = rows.get(i - 1);
+            row.linked = row.child
+                && (previous.key.equals(row.parent) || previous.linked && previous.parent.equals(row.parent));
+            previous.last = previous.linked && !(row.linked && row.parent.equals(previous.parent));
+        }
+        if (!rows.isEmpty())
+            rows.getLast().last = true;
+        settings.setRows(rows);
         updateControls();
         if (fromTop)
             settings.setScrollAmount(0);
@@ -219,29 +382,27 @@ public final class ETConfigScreen extends Screen {
     /** capture the current focus and scroll positions */
     private View view() {
         Element focused = getFocused();
-        Row row = focused instanceof RowList list ? list.getFocused() : null;
-        return new View(children().indexOf(focused), row == null ? "" : row.id,
-            row == null ? 0 : Math.max(0, row.buttons.indexOf(row.getFocused())), settings.getScrollAmount(),
-            categories.getScrollAmount());
+        ETConfigSettingRow row = focused == settings ? settings.getFocused() : null;
+        return new View(children().indexOf(focused), row == null ? "" : row.key,
+            row == null ? 0 : Math.max(0, row.widgets.indexOf(row.getFocused())), settings.getScrollAmount());
     }
 
     /**
-     * scroll back and focus the remembered widget, using the row's first button or
+     * scroll back and focus the remembered widget, using the row's first widget or
      * the search field when the remembered one is gone or disabled
      */
     private void restore(View view) {
-        settings.setScrollAmount(view.settingsScroll());
-        categories.setScrollAmount(view.categoryScroll());
+        settings.setScrollAmount(view.scroll());
         if (view.child() < 0)
             return;
         Element target = children().get(view.child());
-        if (target instanceof RowList list) {
-            for (Row row : list.children()) {
-                if (row.id.equals(view.row())) {
-                    ButtonWidget button = row.buttons.get(view.slot());
-                    setFocused(list);
-                    list.setFocused(row);
-                    row.setFocused(button.active ? button : row.buttons.getFirst());
+        if (target == settings) {
+            for (ETConfigSettingRow row : settings.children()) {
+                if (row.key.equals(view.row())) {
+                    ClickableWidget widget = row.widgets.get(view.slot());
+                    setFocused(settings);
+                    settings.setFocused(row);
+                    row.setFocused(widget.active ? widget : row.widgets.getFirst());
                     return;
                 }
             }
@@ -266,6 +427,34 @@ public final class ETConfigScreen extends Screen {
         setInitialFocus(search);
     }
 
+    /**
+     * ctrl+tab and ctrl+number switch categories, ctrl+f searches, ctrl+s saves and
+     * ctrl+z undoes the last edit
+     */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (hasControlDown() && !hasShiftDown() && !hasAltDown()) {
+            switch (keyCode) {
+                case GLFW.GLFW_KEY_F -> {
+                    setFocused(search);
+                    return true;
+                }
+                case GLFW.GLFW_KEY_S -> {
+                    save();
+                    return true;
+                }
+                case GLFW.GLFW_KEY_Z -> {
+                    if (model.undo())
+                        refreshPending = true;
+                    return true;
+                }
+                default -> {
+                }
+            }
+        }
+        return tabs.trySwitchTabsWithKey(keyCode) || super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
     /** reload on config or connection changes and apply queued row refreshes */
     @Override
     public void tick() {
@@ -277,7 +466,7 @@ public final class ETConfigScreen extends Screen {
 
     /** save and close, or keep the draft and show a retry state on failure */
     private void save() {
-        if (model.save(updates -> ETConfig.apply(updates, null))) {
+        if (model.save(updates -> ETConfig.apply(updates, client.getServer()))) {
             client.setScreen(parent);
             return;
         }
@@ -297,58 +486,76 @@ public final class ETConfigScreen extends Screen {
             uiText("discard.title"), uiText("discard.message"), uiText("discard.confirm"), uiText("discard.cancel")));
     }
 
-    /** draw header labels, the empty list message and the status line */
+    /**
+     * draw the search hint, empty list message and status line, then update the
+     * panel
+     */
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, connectionLabel, width / 2, 23, 0xA0C8E0);
-        context.drawCenteredTextWithShadow(textRenderer, countLabel, width / 2, 86, 0xA0A0A0);
+        if (search.getText().isEmpty()) {
+            context.drawTextWithShadow(textRenderer,
+                textRenderer.trimToWidth(uiText("search.placeholder").getString(), search.getInnerWidth() - 6),
+                search.getX() + (search.isFocused() ? 6 + textRenderer.getWidth("_") : 4), search.getY() + 6, 0x707070);
+        }
         if (settings.children().isEmpty()) {
             context.drawCenteredTextWithShadow(textRenderer, emptyLabel, settings.getX() + settings.getWidth() / 2,
                 settings.getY() + 10, 0xFFFFFF);
         }
-        context.drawCenteredTextWithShadow(textRenderer, statusLabel, width / 2, height - 74, statusColor);
+        context.drawCenteredTextWithShadow(textRenderer, statusLabel, width / 2, height - 66, statusColor);
+        if (panel != null)
+            updatePanel();
     }
 
-    /** plain text trimmed to the content width */
-    private String clipped(Text text) {
-        return textRenderer.trimToWidth(text.getString(), boundedContentWidth(width));
+    /**
+     * show the hovered row in the panel, else the focused row, else the last one
+     * shown, and a hint when there is none
+     */
+    private void updatePanel() {
+        ETConfigSettingRow row = settings.hovered();
+        if (row == null)
+            row = settings.getFocused();
+        if (row == null)
+            row = settings.children().stream().filter(candidate -> candidate.key.equals(panelKey)).findFirst()
+                .orElse(null);
+        List<Text> details = row == null ? panelHint : row.details();
+        if (details == panelDetails)
+            return;
+        String key = row == null ? "" : row.key;
+        boolean moved = !key.equals(panelKey);
+        panelKey = key;
+        panelDetails = details;
+        panel.setParagraphs(details);
+        if (moved)
+            panel.setScrollAmount(0);
     }
 
-    /** title followed by the connection and status text */
+    /** title followed by the status text */
     @Override
     public Text getNarratedTitle() {
-        return title.copy().append(". ").append(connectionText()).append(". ").append(statusText);
+        return statusText.getString().isEmpty() ? title : title.copy().append(". ").append(statusText);
     }
 
-    /** connection source and startup master switch state */
-    private static Text connectionText() {
-        Text source = uiText(switch (ETConfig.connectionState()) {
-            case LOCAL -> "connection.local";
-            case WAITING -> "connection.waiting";
-            case SYNCED -> "connection.synced";
-            case UNSUPPORTED -> "connection.unsupported";
-        });
-        return uiText("connection.master", source,
-            valueText("mod_enabled", Boolean.toString(ETConfig.startupEnabled())));
-    }
-
-    /** scrollable list of rows with a scrollbar along the right edge */
-    private final class RowList extends ElementListWidget<Row> {
+    /** scrollable list of setting rows with a scrollbar along the right edge */
+    private final class SettingsList extends ElementListWidget<ETConfigSettingRow> {
         /** create an empty list */
-        RowList(int x, int y, int width, int height, int rowHeight) {
-            super(ETConfigScreen.this.client, width, height, y, rowHeight);
+        SettingsList(int x, int y, int width, int height) {
+            super(ETConfigScreen.this.client, width, height, y, ROW_HEIGHT);
             setX(x);
         }
 
         /** replace all rows, dropping focus from the old ones */
-        void setRows(List<Row> rows) {
+        void setRows(List<ETConfigSettingRow> rows) {
             setFocused((Element) null);
             replaceEntries(rows);
         }
 
-        /** list width minus room for the scrollbar, at least 30 */
+        /** row under the mouse, or null */
+        ETConfigSettingRow hovered() {
+            return getHoveredEntry();
+        }
+
+        /** list width minus room for the scrollbar */
         @Override
         public int getRowWidth() {
             return Math.max(30, getWidth() - 16);
@@ -364,124 +571,6 @@ public final class ETConfigScreen extends Screen {
         @Override
         protected int getScrollbarX() {
             return getRight() - 6;
-        }
-    }
-
-    /** list row whose buttons take part in focus and narration */
-    private abstract static class Row extends ElementListWidget.Entry<Row> {
-        final String id;
-        final List<ButtonWidget> buttons = new ArrayList<>();
-
-        /** create a row with no buttons yet */
-        Row(String id) {
-            this.id = id;
-        }
-
-        /** the row buttons */
-        @Override
-        public List<? extends Element> children() {
-            return buttons;
-        }
-
-        /** the row buttons */
-        @Override
-        public List<? extends Selectable> selectableChildren() {
-            return buttons;
-        }
-    }
-
-    /** one category button that selects the category */
-    private final class CategoryRow extends Row {
-        /**
-         * create the button that selects this category and scrolls the settings to the
-         * top
-         */
-        CategoryRow(String category) {
-            super(category);
-            buttons.add(ButtonWidget.builder(categoryName(category), pressed -> {
-                model.selectCategory(category);
-                refreshRows(true);
-            }).size(categories.getRowWidth(), 20).tooltip(Tooltip.of(categoryName(category)))
-                .narrationSupplier(
-                    supplier -> uiText("category.narration", categoryName(category), model.count(category, Filter.ALL)))
-                .build());
-        }
-
-        /** position and draw the button */
-        @Override
-        public void render(DrawContext context, int index, int y, int x, int rowWidth, int rowHeight, int mouseX,
-            int mouseY, boolean hovered, float delta) {
-            buttons.getFirst().setPosition(x, y);
-            buttons.getFirst().render(context, mouseX, mouseY, delta);
-        }
-    }
-
-    /**
-     * one setting with value, reset and details buttons plus category and state
-     * labels
-     */
-    private final class SettingRow extends Row {
-        private final String categoryLabel;
-        private final String stateLabel;
-        private final int stateColor;
-
-        /** build the buttons and the trimmed category and state labels */
-        SettingRow(String key) {
-            super(key);
-            int rowWidth = settings.getRowWidth();
-            Text label = uiText("option_value", optionName(key), valueText(key, model.displayedValue(key)));
-            Text category = categoryName(ETConfigSchema.categoryOf(key));
-            buttons.add(ButtonWidget.builder(label, pressed -> {
-                if (model.toggle(key))
-                    refreshPending = true;
-                else
-                    client.setScreen(new ETConfigValueScreen(ETConfigScreen.this, key));
-            }).size(Math.max(10, rowWidth - 70), 20)
-                .tooltip(Tooltip.of(
-                    optionName(key).append("\n").append(uiText("state.saved", valueText(key, model.savedValue(key))))
-                        .append("\n").append(uiText("state.effective", valueText(key, model.effectiveValue(key))))
-                        .append("\n").append(uiText("details.hint"))))
-                .narrationSupplier(supplier -> uiText("option.narration", label, category, sourceName(key),
-                    uiText(model.canEdit(key) ? "option.edit" : "option.inspect")))
-                .build());
-            MutableText resetHint = uiText("reset_key.hint", optionName(key),
-                valueText(key, ETConfigSchema.defaultOf(key)));
-            ButtonWidget reset = ButtonWidget.builder(uiText("reset_key"), pressed -> {
-                model.resetKey(key);
-                refreshPending = true;
-            }).size(42, 20).tooltip(Tooltip.of(resetHint)).narrationSupplier(supplier -> resetHint).build();
-            reset.active = model.canEdit(key) && model.isNonDefault(key);
-            buttons.add(reset);
-            buttons.add(ButtonWidget
-                .builder(uiText("details.short"),
-                    pressed -> client.setScreen(new ETConfigValueScreen(ETConfigScreen.this, key)))
-                .size(20, 20).tooltip(Tooltip.of(uiText("details")))
-                .narrationSupplier(supplier -> uiText("details.narration", optionName(key))).build());
-            categoryLabel = textRenderer.trimToWidth(category.getString(), rowWidth);
-            Text state = uiText(model.isPending(key)
-                ? "state.pending"
-                : model.canEdit(key) ? "state.saved.short" : "state.read_only.short");
-            if (!Objects.equals(model.displayedValue(key), model.effectiveValue(key)))
-                state = uiText("state.different", state, valueText(key, model.effectiveValue(key)));
-            if (ETConfig.compatOverrides().containsKey(key))
-                state = uiText("state.blocked.short");
-            else if (model.isRestartRequired(key, ETConfig.startupEnabled()))
-                state = uiText("state.restart.short", state);
-            stateLabel = textRenderer.trimToWidth(state.getString(), rowWidth);
-            stateColor = model.isPending(key) ? 0xFFFF55 : 0xA0A0A0;
-        }
-
-        /** position and draw the buttons and labels */
-        @Override
-        public void render(DrawContext context, int index, int y, int x, int rowWidth, int rowHeight, int mouseX,
-            int mouseY, boolean hovered, float delta) {
-            buttons.get(0).setPosition(x, y);
-            buttons.get(1).setPosition(x + rowWidth - 66, y);
-            buttons.get(2).setPosition(x + rowWidth - 20, y);
-            for (ButtonWidget button : buttons)
-                button.render(context, mouseX, mouseY, delta);
-            context.drawTextWithShadow(textRenderer, categoryLabel, x, y + 23, 0x8AB8D8);
-            context.drawTextWithShadow(textRenderer, stateLabel, x, y + 34, stateColor);
         }
     }
 }
