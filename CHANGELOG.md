@@ -4,81 +4,41 @@
 
 ### Added
 
-- Add Mod Menu support
-- Sync server config to clients on join, reload, and config change
-  - ShinyNames and capmod levels update automatically without reconnecting
-- Update `/et reload` to also re-sync connected clients
-- Add `/et config list [category] [page]` to browse config values by category, paginated
-- Add `/et config reset <key>` and `/et config reset all` to restore bundled defaults
-- Add `/et diagnose` to explain settings that are not working and show config details
-- Add value tab-completion to `/et config`
-- Validate `/et config` values by type and reject invalid input with a hint instead of saving it
-- Add anvil repair: sneak and right-click a damaged anvil with iron to reverse one degradation step at a configurable ingot cost; iron blocks are accepted when the cost is a multiple of 9 (`anvil_repair`, `anvil_repair_ingot_cost`)
-- Add grindstone disenchanting: extract enchantments into books, with book splitting support (`grindstone_disenchant`)
-- Add custom XP scaling to replace vanilla's tiered XP formula with a configurable linear curve (`xp_scaling`)
-- Add configurable villager trade limits for each enchantment (`villager_trade_limits`)
-- Add enchantment disabling to keep specific enchantments from appearing anywhere (`disable_enchantments_enabled`)
-- Add multiplicative Protection damage reduction (`more_protection`)
-- Add multiplicative Fire Protection duration reduction (`more_fire_protection`)
-- Add multiplicative Blast Protection knockback reduction (`more_blast_protection`)
-- Add per-damage-type Protection bypass toggle (`protection_bypass_enabled`)
-- Add configurable free-arrow rate for MoreInfinity (`more_infinity_pct`)
-- Add Looting XP boost for mob kills with a configurable multiplier (`more_looting`)
+- Add Mod Menu config screen with search, filters, presets, resets, and undo
+- Sync server gameplay settings to clients on join, reload, and config change
+- Add `/et config list`, `/et config reset`, and `/et diagnose`
+- Add tab-completion and validation to `/et config`
+- Keep `/et` commands available when the mod is disabled at startup
+- Add anvil repair with iron (`anvil_repair`)
+- Add grindstone disenchanting into books (`grindstone_disenchant`)
+- Add linear XP scaling (`xp_scaling`)
+- Add per-enchantment villager trade limits (`villager_trade_limits`)
+- Add enchantment disabling (`disable_enchantments_enabled`)
+- Add multiplicative Protection, Fire Protection, and Blast Protection scaling
+- Add per-damage-type Protection bypass (`protection_bypass_enabled`)
+- Add configurable free-arrow rate for More Infinity (`more_infinity_pct`)
+- Add Looting XP boost (`more_looting`)
 - Add Mending/Unbreaking incompatibility toggle (`no_mending_unbreaking`)
 - Allow Looting on bows and crossbows (`bow_looting`)
-- Generate Roman numerals for enchantment levels above X (`roman_numerals`)
-- Make enhanced enchantment formula constants configurable (protection bases, mending step/floor, multishot/flame per-level, binding step)
+- Show Roman numerals above level X (`roman_numerals`)
+- Make enhanced enchantment formulas configurable
+- Support namespaced enchantment IDs for modded enchantments
 
 ### Fixed
 
-- Fix More Mending computing worst-case cost when Better Mending is also enabled
-- Fix non-Flame fire arrows getting a shortened burn time
-- Fix flame level being read from the wrong source in MoreFlame
-- Fix renaming costing more than one level with `cheap_names` and `prior_work_free` combined
-- Fix race conditions in the MoreBinding, MoreMultishot, and MoreFlame mixins
-- Fix dead channeling entry in capmod config
-- Regenerate blank configs from defaults, retain the active configuration when an existing file cannot be read
-- Clamp out-of-range config values (protection bases, looting multiplier, multishot per-level, xp scaling overflow, mending floor)
-- Preserve MoreFlame levels on fired projectiles across weapon switches and save/load
-- Keep CheapNames from changing costs when an anvil operation has no valid output
-- Reject malformed booleans and non-finite decimal config values
-- Ignore malformed Protection bypass IDs instead of crashing damage handling
-- Preserve pending MoreBinding armor across death-screen disconnects
-- Include exact random-threshold boundary rolls for MoreBinding and MoreInfinity
-- Remove prior-work penalties before the anvil's too-expensive output check
-- Apply disabled enchantments to explicit and registry-backed loot choices, with namespace-aware configured ID matching
-- Read villager enchanted-book offers from stored enchantments and combine per-enchantment `-1` values with global or vanilla fallback limits
-- Allow all configured trident weapon enchantments through the enchanting table's primary-item check
-- Strip stored enchantments from returned plain books and consume only one book per grindstone extraction
-- Let ownerless Loyalty tridents resume normal void cleanup and make More Mending floor boundary costs reliable
-- Preserve newer config schema versions, roll back failed migrations, and avoid exposing unpersisted config changes
-- Fix config schema descriptions, long list values, compact-screen pagination, namespaced suggestions, and comma-space completion
-- Preserve case-sensitive config values and replace whitespace-spaced assignments without duplicates
-- Sync an explicitly disabled server state to joining clients
-- Preserve local client configuration when disconnect reload fails
-- Preserve unsaved config values across resize and save failures, and prevent compact-screen status overlap
-- Reject overflowing MoreMultishot projectile counts before allocation
-- Apply the global villager limit when enchanted-book entries lack registry keys
-- Return canonical plain books without stale repair costs or hidden empty enchantment components
-- Preserve bundled value casing during migration, update every duplicate assignment, and replace config files atomically
-- Normalize loaded config-screen values and preserve the search caret across result refreshes
-- Harden config migration, payload snapshots, command aliases, test cleanup, and release-note/sync robustness
-- Harden config/API validation and synchronization, make anvil and config sync safer, improve deterministic isolated gametests and CI/wrapper/smoke checks, and correct documentation.
-- Final hardening of config migration, payload validation, command alias copying, and test resource cleanup
-- Isolate GameTest fixtures, namespace villager trade matching, and harden config and payload behavior
+- Fix Cheap Names, Prior Work is Cheaper, and Prior Work is Free not combining correctly
+- Fix More Mending with Better Mending enabled
+- Fix Flame levels being lost on fired arrows
+- Fix Binding armor being lost on a death-screen disconnect
+- Fix ownerless Loyalty tridents never despawning in the void
+- Fix trident weapon enchantments at the enchanting table
+- Fix grindstone extraction consuming extra books
+- Fix open anvil, grindstone, and villager screens not updating after config changes
+- Keep the previous config when the file can't be read or saved
 
-### Internal
+### Changed
 
-- Consolidate the capmod system into a single unified mixin
-- Cache feature flags and capmod levels (performance improvement)
-- Add a config migration framework and internal `config_version` key for future upgrades
-- Make config storage and persistence atomic across concurrent gameplay and sync writes
-- Give each config sync protocol version a distinct payload ID and exclude client-only cosmetic prefs (`roman_numerals`, `shiny_name`) from sync
-- Declare `fabric-api` and `minecraft` dependencies in fabric.mod.json
-- Add a GitHub Actions CI workflow that builds the mod and runs the gametests
-- Add a Quilt Loader server smoke test to CI
-- Upgrade to Java 21, Gradle 9, and Fabric Loom 1.15
-- Expand the test suite to 439 gametests
+- Require Minecraft 1.20.5 and Java 21
 
 ## 1.5.0
 
