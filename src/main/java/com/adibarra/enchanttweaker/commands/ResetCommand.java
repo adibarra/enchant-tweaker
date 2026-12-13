@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.commands;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import com.mojang.brigadier.Command;
@@ -13,20 +13,19 @@ import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
-import com.adibarra.enchanttweaker.ETCommands;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
-import com.adibarra.enchanttweaker.ETMixinPlugin;
 import com.adibarra.enchanttweaker.commands.suggestions.ListSuggestion;
 import com.adibarra.utils.ADText;
 
 /** `/et config reset <key|all>` */
 public class ResetCommand implements Command<ServerCommandSource> {
 
-    // "all" plus every non-reserved key (reserved keys are managed internally)
+    // "all" plus every non-reserved key
     public static final SuggestionProvider<ServerCommandSource> KEY_SUGGESTIONS = ListSuggestion.of(() -> {
         List<String> options = new ArrayList<>();
         options.add("all");
-        for (String key : ETMixinPlugin.getConfig().getKeys()) {
+        for (String key : ETConfig.savedValues().keySet()) {
             if (!ETConfigSchema.isReserved(key))
                 options.add(key);
         }
@@ -45,12 +44,11 @@ public class ResetCommand implements Command<ServerCommandSource> {
             return Command.SINGLE_SUCCESS;
         }
 
-        key = key.toLowerCase(Locale.ROOT);
-        return key.equals("all") ? resetAll(source) : resetKey(source, key);
+        return key.equalsIgnoreCase("all") ? resetAll(source) : resetKey(source, key);
     }
 
     private int resetKey(ServerCommandSource source, String key) {
-        if (ETMixinPlugin.getConfig().getOrDefault(key, null) == null) {
+        if (!ETConfigSchema.isKnown(key)) {
             CommandFeedback.error(source, Text.literal("Key '").formatted(Formatting.GRAY),
                 Text.literal(key).formatted(Formatting.RED),
                 Text.literal("' does not exist.").formatted(Formatting.GRAY));
@@ -63,17 +61,15 @@ public class ResetCommand implements Command<ServerCommandSource> {
                 Text.literal("' is reserved and cannot be reset.").formatted(Formatting.GRAY));
             return 0;
         }
+        key = ETConfigSchema.option(key).key();
 
-        String previous = ETMixinPlugin.getConfig().getOrDefault(key, null);
         String value = ETConfigSchema.defaultOf(key);
-        if (!ETMixinPlugin.getConfig().set(key, value)) {
+        if (!ETConfig.apply(Map.of(key, value), source.getServer())) {
             CommandFeedback.error(source, Text.literal("Failed to persist reset for key '").formatted(Formatting.GRAY),
                 Text.literal(key).formatted(Formatting.RED),
                 Text.literal("'. The value was not changed.").formatted(Formatting.GRAY));
             return 0;
         }
-        ETMixinPlugin.clearCaches();
-        ETCommands.broadcastConfigSync(source.getServer());
 
         List<Text> msg = new ArrayList<>();
         msg.add(Text.literal("Key '").formatted(Formatting.GRAY));
@@ -81,7 +77,7 @@ public class ResetCommand implements Command<ServerCommandSource> {
         msg.add(Text.literal("' reset to '").formatted(Formatting.GRAY));
         msg.add(ADText.colorValue(value));
         msg.add(Text.literal("'.").formatted(Formatting.GRAY));
-        if (key.equals("mod_enabled") && !value.equals(previous)) {
+        if (key.equals("mod_enabled") && Boolean.parseBoolean(value) != ETConfig.startupEnabled()) {
             String isServer = source.getServer().isDedicated() ? "server " : "";
             msg.add(Text.literal("\nThis change requires a " + isServer + "restart to take effect.")
                 .formatted(Formatting.LIGHT_PURPLE));
@@ -91,29 +87,28 @@ public class ResetCommand implements Command<ServerCommandSource> {
     }
 
     private int resetAll(ServerCommandSource source) {
-        Map<String, String> defaults = ETConfigSchema.defaults();
+        Map<String, String> defaults = new LinkedHashMap<>(ETConfigSchema.defaults());
+        ETConfig.savedValues().keySet().stream().filter(ETConfigSchema::isDynamicKey)
+            .forEach(key -> defaults.put(key, ETConfigSchema.defaultOf(key)));
 
-        String prevModEnabled = ETMixinPlugin.getConfig().getOrDefault("mod_enabled", null);
         int restored = 0;
         for (Map.Entry<String, String> entry : defaults.entrySet()) {
-            String current = ETMixinPlugin.getConfig().getOrDefault(entry.getKey(), null);
+            String current = ETConfig.savedValues().get(entry.getKey());
             if (!entry.getValue().equals(current))
                 restored++;
         }
 
-        if (!ETMixinPlugin.getConfig().setAllAndPersist(defaults)) {
+        if (!ETConfig.apply(defaults, source.getServer())) {
             CommandFeedback.error(source, Text.literal("Failed to persist config reset.").formatted(Formatting.GRAY));
             return 0;
         }
-        ETMixinPlugin.clearCaches();
-        ETCommands.broadcastConfigSync(source.getServer());
 
         List<Text> msg = new ArrayList<>();
         msg.add(Text.literal("Restored ").formatted(Formatting.GRAY));
         msg.add(Text.literal(String.valueOf(restored)).formatted(Formatting.AQUA));
         msg.add(Text.literal(" config key" + (restored == 1 ? "" : "s") + " to defaults.").formatted(Formatting.GRAY));
         String defModEnabled = defaults.get("mod_enabled");
-        if (defModEnabled != null && !defModEnabled.equals(prevModEnabled)) {
+        if (defModEnabled != null && Boolean.parseBoolean(defModEnabled) != ETConfig.startupEnabled()) {
             String isServer = source.getServer().isDedicated() ? "server " : "";
             msg.add(Text.literal("\nThis change requires a " + isServer + "restart to take effect.")
                 .formatted(Formatting.LIGHT_PURPLE));
