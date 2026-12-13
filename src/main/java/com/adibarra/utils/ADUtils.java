@@ -1,8 +1,10 @@
 package com.adibarra.utils;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
@@ -15,16 +17,61 @@ import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.MutableText;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.collection.DefaultedList;
 import org.jetbrains.annotations.Nullable;
+
+import com.adibarra.enchanttweaker.ETConfig;
 
 @SuppressWarnings("unused")
 public class ADUtils {
 
     private static final Map<Enchantment, String> ENCHANTMENT_PATH_CACHE = new ConcurrentHashMap<>();
 
+    private record IdentifierList(String raw, Set<Identifier> ids) {
+    }
+
+    private static volatile IdentifierList disabledEnchantments = new IdentifierList("", Set.of());
+
     private ADUtils() {
         throw new IllegalStateException("Utility class. Do not instantiate.");
+    }
+
+    /**
+     * parses a comma-separated list, bare names refer only to the minecraft
+     * namespace
+     */
+    public static Set<Identifier> parseEnchantmentIds(String raw) {
+        Set<Identifier> ids = new HashSet<>();
+        for (String entry : raw.split(",")) {
+            Identifier id = Identifier.tryParse(entry.trim());
+            if (id != null)
+                ids.add(id);
+        }
+        return Set.copyOf(ids);
+    }
+
+    /**
+     * shared effective deny-list for generation, loot, and existing trade offers
+     */
+    public static Set<Identifier> disabledEnchantments() {
+        if (!ETConfig.enabled("disable_enchantments_enabled"))
+            return Set.of();
+        String raw = ETConfig.getOrDefault("disable_enchantments", "");
+        IdentifierList cached = disabledEnchantments;
+        if (!cached.raw().equals(raw)) {
+            cached = new IdentifierList(raw, parseEnchantmentIds(raw));
+            disabledEnchantments = cached;
+        }
+        return cached.ids();
+    }
+
+    public static boolean isEnchantmentDisabled(Enchantment enchantment) {
+        Set<Identifier> disabled = disabledEnchantments();
+        if (disabled.isEmpty())
+            return false;
+        Identifier id = Registries.ENCHANTMENT.getId(enchantment);
+        return id != null && disabled.contains(id);
     }
 
     /**
