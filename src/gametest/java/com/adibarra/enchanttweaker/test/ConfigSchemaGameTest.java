@@ -592,7 +592,7 @@ public class ConfigSchemaGameTest implements FabricGameTest {
             helper.assertTrue(before.equals(Files.readString(tmp)), "setAllAndPersist should ignore line-break values");
 
             helper.assertTrue(cfg.set("tiny", "safe"), "safe values should still persist");
-            helper.assertTrue("tiny=safe".equals(Files.readString(tmp)),
+            helper.assertTrue("tiny=safe\n".equals(Files.readString(tmp)),
                 "a short config filename should use a valid temporary-file prefix");
         } catch (IOException e) {
             throw new RuntimeException("config line-break rejection failed", e);
@@ -629,6 +629,33 @@ public class ConfigSchemaGameTest implements FabricGameTest {
                 "the bump should be persisted to disk even though the line was absent (append path)");
         } catch (IOException e) {
             throw new RuntimeException("migrationMissingVersionAppends I/O failed", e);
+        } finally {
+            ETTestHelper.deleteConfigFixture(tmp);
+        }
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void migrationInsertsMissingKeysBeforeFooter(TestContext helper) {
+        Path tmp = ETTestHelper.createConfigFixture("et-migplace-test-");
+        try {
+            String bundled = readResourceText(REAL_BUNDLED);
+            helper.assertTrue(bundled != null, "bundled defaults resource must be present");
+            Files.writeString(tmp,
+                String.join("\n", bundled.lines().filter(l -> !l.trim().startsWith("max_level_tooltips=")).toList()));
+
+            new ADConfig(EnchantTweaker.MOD_NAME, tmp.getFileName().toString(), REAL_BUNDLED);
+
+            String fileText = Files.readString(tmp);
+            int added = fileText.indexOf("max_level_tooltips=true");
+            helper.assertTrue(added > fileText.indexOf("enforce_existing="),
+                "a missing key should be added after the key before it in the bundled file");
+            helper.assertTrue(added < fileText.indexOf("End of Enchant Tweaker Config"),
+                "a missing key should be added above the footer");
+            helper.assertTrue(fileText.endsWith("\n"), "the rewritten file should end with a newline");
+        } catch (IOException e) {
+            throw new RuntimeException("migrationInsertsMissingKeysBeforeFooter I/O failed", e);
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }

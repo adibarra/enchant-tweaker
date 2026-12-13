@@ -59,8 +59,9 @@ public class ADConfigGameTest implements FabricGameTest {
         templateName = EMPTY_STRUCTURE)
     public void namespacedOverridesSurviveMigrationAndReload(TestContext helper) {
         Path path = createFixture("et-dynamic-migration-");
-        String customized = "# My trading policy\n  cheap_names = TRUE  \n"
-            + "# Preserve this modded enchantment override\n  trade_example:sharpness = 0007  \n";
+        String cheapNames = "# My trading policy\n  cheap_names = TRUE  \n";
+        String tradeOverride = "# Preserve this modded enchantment override\n  trade_example:sharpness = 0007  \n";
+        String customized = cheapNames + tradeOverride;
         try {
             Files.writeString(path, "config_version=0\n" + customized
                 + "trade_example:Sharpness=0\ntrade_:broken=0\nobsolete_key=remove\n");
@@ -70,7 +71,8 @@ public class ADConfigGameTest implements FabricGameTest {
                 "an invalid differently cased ID must not overwrite the legitimate namespaced limit");
             helper.assertTrue("0007".equals(config.getOrDefault("trade_example:sharpness", "")),
                 "migration must not canonicalize the user's saved number");
-            helper.assertTrue(Files.readString(path).contains(customized),
+            String migrated = Files.readString(path);
+            helper.assertTrue(migrated.contains(cheapNames) && migrated.contains(tradeOverride),
                 "migration must preserve user comments, spacing, capitalization and unchanged value text");
             helper.assertFalse(Files.readString(path).contains("trade_example:Sharpness="),
                 "malformed extra-key spelling must not remain in a supported-schema file");
