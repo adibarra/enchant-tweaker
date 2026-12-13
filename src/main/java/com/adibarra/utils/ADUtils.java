@@ -5,6 +5,8 @@ import java.util.Set;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.Identifier;
 
 import com.adibarra.enchanttweaker.ETConfig;
@@ -13,6 +15,10 @@ public class ADUtils {
     private ADUtils() {
         throw new IllegalStateException("Utility class. Do not instantiate.");
     }
+
+    /** datapack tag of enchantments disabled on top of the config list */
+    public static final TagKey<Enchantment> DISABLED_TAG = TagKey.of(RegistryKeys.ENCHANTMENT,
+        new Identifier("enchanttweaker", "disabled"));
 
     /**
      * parses a comma-separated id list where bare names mean the minecraft
@@ -37,10 +43,23 @@ public class ADUtils {
      *
      * @return the disabled ids, or an empty set when the feature is off
      */
-    public static Set<Identifier> disabledEnchantments() {
+    private static Set<Identifier> disabledEnchantments() {
         if (!ETConfig.enabled("disable_enchantments_enabled"))
             return Set.of();
         return parseIds(ETConfig.getOrDefault("disable_enchantments", ""));
+    }
+
+    /**
+     * checks whether an enchantment is disabled by the config list or the datapack
+     * tag
+     *
+     * @param enchantment
+     *            the enchantment
+     * @return true if the enchantment can no longer be obtained
+     */
+    public static boolean isDisabled(Enchantment enchantment) {
+        return containsEnchantment(disabledEnchantments(), enchantment)
+            || ETConfig.enabled("mod_enabled") && Registries.ENCHANTMENT.getEntry(enchantment).isIn(DISABLED_TAG);
     }
 
     /**

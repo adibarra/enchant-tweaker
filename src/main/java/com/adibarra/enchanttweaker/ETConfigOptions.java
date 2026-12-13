@@ -192,7 +192,7 @@ final class ETConfigOptions {
             "Stop the listed enchantments from showing up in enchanting, loot, anvils and villager trades, including offers villagers already have. This applies even if a trade limit would allow them.",
             "mod_enabled", null);
         list(options, "disable_enchantments", category, "Disabled Enchantment IDs",
-            "Enchantment IDs to block, separated by commas. Leave it empty to block nothing. An ID like mending means minecraft:mending, and example:mending matches only that exact ID.",
+            "Enchantment IDs to block, separated by commas. Leave it empty to block nothing. An ID like mending means minecraft:mending, and example:mending matches only that exact ID. Datapacks can also block enchantments with the #enchanttweaker:disabled tag.",
             "disable_enchantments_enabled");
         flag(options, "axes_not_tools", false, category, "Axes Are Not Tools",
             "Axes no longer lose double durability when you hit mobs with them. Turn on Axe Weapons too if you want weapon enchantments on axes.",
