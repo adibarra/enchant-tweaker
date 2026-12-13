@@ -1,24 +1,48 @@
 package com.adibarra.enchanttweaker.test;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.ChargedProjectilesComponent;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentLevelEntry;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ExperienceOrbEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.PersistentProjectileEntity;
+import net.minecraft.entity.projectile.TridentEntity;
+import net.minecraft.item.CrossbowItem;
+import net.minecraft.item.EnchantedBookItem;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.item.RangedWeaponItem;
 import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.ForgingScreenHandler;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.hit.EntityHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.village.MerchantInventory;
+import net.minecraft.village.SimpleMerchant;
+import net.minecraft.village.TradeOffer;
+import net.minecraft.village.TradeOfferList;
+import net.minecraft.village.TradedItem;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 
@@ -102,7 +126,6 @@ class ETTestHelper {
             }
         }
 
-        // final tasks cannot be registered after the test's final clause
         removeServerPlayers(helper, List.of(player));
     }
 
@@ -118,6 +141,91 @@ class ETTestHelper {
                 }
             }
         }
+    }
+
+    static Path configDir() {
+        return FabricLoader.getInstance().getConfigDir();
+    }
+
+    /**
+     * creates an empty properties file in the config directory, named with the
+     * prefix
+     */
+    static Path createConfigFixture(String prefix) {
+        try {
+            return Files.createTempFile(configDir(), prefix, ".properties");
+        } catch (IOException e) {
+            throw new RuntimeException("failed to create config fixture", e);
+        }
+    }
+
+    /**
+     * deletes a fixture made by createConfigFixture, refusing any path outside the
+     * config directory or without the et- prefix
+     */
+    static void deleteConfigFixture(Path path) {
+        if (path == null || !configDir().equals(path.getParent()) || path.getFileName() == null
+            || !path.getFileName().toString().startsWith("et-")) {
+            return;
+        }
+        try {
+            if (Files.exists(path, LinkOption.NOFOLLOW_LINKS))
+                Files.deleteIfExists(path);
+        } catch (IOException ignored) {
+        }
+    }
+
+    /** creates an enchanted book with one stored enchantment */
+    static ItemStack enchantedBook(Enchantment enchantment, int level) {
+        return EnchantedBookItem.forEnchantment(new EnchantmentLevelEntry(enchantment, level));
+    }
+
+    /** combines two stacks through a real anvil and gets its output */
+    static ItemStack anvilOutput(TestContext helper, ItemStack first, ItemStack second) {
+        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        setAnvilInputs(handler, first, second);
+        handler.updateResult();
+        return handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
+    }
+
+    static boolean containsEnchant(List<EnchantmentLevelEntry> entries, Enchantment enchantment) {
+        for (EnchantmentLevelEntry entry : entries) {
+            if (entry.enchantment == enchantment)
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * builds a merchant inventory offering the stack, with the payment already in
+     * slot zero
+     */
+    static MerchantInventory buildMerchantInventory(PlayerEntity player, ItemStack sellItem) {
+        SimpleMerchant merchant = new SimpleMerchant(player);
+        TradeOfferList offers = new TradeOfferList();
+        offers.add(new TradeOffer(new TradedItem(Items.EMERALD, 10), sellItem, 12, 1, 0.2f));
+        merchant.setOffersFromServer(offers);
+        MerchantInventory inv = new MerchantInventory(merchant);
+        inv.setStack(0, new ItemStack(Items.EMERALD, 64));
+        return inv;
+    }
+
+    /** equips a full set of diamond armor with the enchantment on every piece */
+    static void equipArmorSet(LivingEntity entity, Enchantment enchantment, int level) {
+        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        ItemStack[] armor = {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE),
+                new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS)};
+        for (int i = 0; i < slots.length; i++) {
+            armor[i].addEnchantment(enchantment, level);
+            entity.equipStack(slots[i], armor[i]);
+        }
+    }
+
+    /** creates an experience orb two blocks above the test origin */
+    static ExperienceOrbEntity experienceOrb(TestContext helper, int amount) {
+        BlockPos pos = helper.getAbsolutePos(new BlockPos(0, 2, 0));
+        return new ExperienceOrbEntity(helper.getWorld(), pos.getX(), pos.getY(), pos.getZ(), amount);
     }
 
     /** calls the protected Enchantment.canAccept via reflection */
@@ -158,7 +266,6 @@ class ETTestHelper {
                     stacksField = type.getDeclaredField("heldStacks");
                     break;
                 } catch (NoSuchFieldException ignored) {
-                    // continue through the inventory class hierarchy
                 }
             }
             if (stacksField == null)
@@ -181,6 +288,90 @@ class ETTestHelper {
             return (int) m.invoke(null, cost);
         } catch (Exception e) {
             throw new RuntimeException("getNextCost reflection failed", e);
+        }
+    }
+
+    /** calls the private ExperienceOrbEntity.getMendingRepairCost via reflection */
+    static int getMendingRepairCost(ExperienceOrbEntity orb, int repairAmount) {
+        try {
+            Method m = ExperienceOrbEntity.class.getDeclaredMethod("getMendingRepairCost", int.class);
+            m.setAccessible(true);
+            return (int) m.invoke(orb, repairAmount);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("getMendingRepairCost reflection failed", e);
+        }
+    }
+
+    /** calls the protected PersistentProjectileEntity.onEntityHit via reflection */
+    static void hitEntity(PersistentProjectileEntity projectile, Entity target) {
+        try {
+            Method m = PersistentProjectileEntity.class.getDeclaredMethod("onEntityHit", EntityHitResult.class);
+            m.setAccessible(true);
+            m.invoke(projectile, new EntityHitResult(target));
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("onEntityHit reflection failed", e);
+        }
+    }
+
+    /**
+     * calls the private CrossbowItem.loadProjectiles via reflection and gets the
+     * projectiles it charged
+     */
+    static List<ItemStack> loadProjectiles(LivingEntity shooter, ItemStack crossbow) {
+        try {
+            Method m = CrossbowItem.class.getDeclaredMethod("loadProjectiles", LivingEntity.class, ItemStack.class);
+            m.setAccessible(true);
+            m.invoke(null, shooter, crossbow);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("loadProjectiles reflection failed", e);
+        }
+        ChargedProjectilesComponent charged = crossbow.get(DataComponentTypes.CHARGED_PROJECTILES);
+        return charged != null ? charged.getProjectiles() : List.of();
+    }
+
+    /**
+     * calls the protected RangedWeaponItem.getProjectile for a single shot via
+     * reflection
+     */
+    static ItemStack getProjectile(ItemStack weapon, ItemStack projectile, LivingEntity shooter) {
+        try {
+            Method m = RangedWeaponItem.class.getDeclaredMethod("getProjectile", ItemStack.class, ItemStack.class,
+                LivingEntity.class, boolean.class);
+            m.setAccessible(true);
+            return (ItemStack) m.invoke(null, weapon, projectile, shooter, false);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("getProjectile reflection failed", e);
+        }
+    }
+
+    /**
+     * reads the private TridentEntity.dealtDamage flag, which starts a loyalty
+     * return
+     */
+    static boolean tridentDealtDamage(TridentEntity trident) {
+        try {
+            Field f = TridentEntity.class.getDeclaredField("dealtDamage");
+            f.setAccessible(true);
+            return (boolean) f.get(trident);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("dealtDamage reflection failed", e);
+        }
+    }
+
+    /**
+     * reapplies the soul speed boost via reflection, which is where boots lose
+     * durability
+     */
+    static void refreshSoulSpeedBoost(LivingEntity entity) {
+        try {
+            Method remove = LivingEntity.class.getDeclaredMethod("removeSoulSpeedBoost");
+            remove.setAccessible(true);
+            Method add = LivingEntity.class.getDeclaredMethod("addSoulSpeedBoostIfNeeded");
+            add.setAccessible(true);
+            remove.invoke(entity);
+            add.invoke(entity);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("soul speed reflection failed", e);
         }
     }
 
@@ -211,52 +402,13 @@ class ETTestHelper {
         }
     }
 
-    /** sets the two input slots of a GrindstoneScreenHandler via reflection */
-    static void setGrindstoneInputs(net.minecraft.screen.GrindstoneScreenHandler handler, ItemStack first,
-        ItemStack second) {
-        try {
-            Field inputField = net.minecraft.screen.GrindstoneScreenHandler.class.getDeclaredField("input");
-            inputField.setAccessible(true);
-            net.minecraft.inventory.Inventory inv = (net.minecraft.inventory.Inventory) inputField.get(handler);
-            inv.setStack(0, first);
-            inv.setStack(1, second);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("setGrindstoneInputs reflection failed", e);
-        }
-    }
-
-    /** calls GrindstoneScreenHandler.updateResult() via reflection */
-    static void grindstoneUpdateResult(net.minecraft.screen.GrindstoneScreenHandler handler) {
-        try {
-            Method m = net.minecraft.screen.GrindstoneScreenHandler.class.getDeclaredMethod("updateResult");
-            m.setAccessible(true);
-            m.invoke(handler);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("grindstoneUpdateResult reflection failed", e);
-        }
-    }
-
-    /** gets the result inventory from a GrindstoneScreenHandler via reflection */
-    static ItemStack getGrindstoneResult(net.minecraft.screen.GrindstoneScreenHandler handler) {
-        try {
-            Field resultField = net.minecraft.screen.GrindstoneScreenHandler.class.getDeclaredField("result");
-            resultField.setAccessible(true);
-            net.minecraft.inventory.Inventory result = (net.minecraft.inventory.Inventory) resultField.get(handler);
-            return result.getStack(0);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("getGrindstoneResult reflection failed", e);
-        }
-    }
-
     /**
      * calls protected LivingEntity.modifyAppliedDamage(DamageSource, float) via
      * reflection
      */
-    static float modifyAppliedDamage(net.minecraft.entity.LivingEntity entity,
-        net.minecraft.entity.damage.DamageSource source, float damage) {
+    static float modifyAppliedDamage(LivingEntity entity, DamageSource source, float damage) {
         try {
-            Method m = net.minecraft.entity.LivingEntity.class.getDeclaredMethod("modifyAppliedDamage",
-                net.minecraft.entity.damage.DamageSource.class, float.class);
+            Method m = LivingEntity.class.getDeclaredMethod("modifyAppliedDamage", DamageSource.class, float.class);
             m.setAccessible(true);
             return (float) m.invoke(entity, source, damage);
         } catch (Exception e) {
@@ -295,15 +447,6 @@ class ETTestHelper {
      * updates lazily one tick at a time
      */
     static void forceRainGradient(ServerWorld world, float gradient) {
-        try {
-            Field rg = World.class.getDeclaredField("rainGradient");
-            rg.setAccessible(true);
-            rg.setFloat(world, gradient);
-            Field rgp = World.class.getDeclaredField("rainGradientPrev");
-            rgp.setAccessible(true);
-            rgp.setFloat(world, gradient);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("forceRainGradient reflection failed", e);
-        }
+        restoreRainGradient(world, new float[]{gradient, gradient});
     }
 }
