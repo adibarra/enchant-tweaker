@@ -18,28 +18,35 @@ public class EnchantTweakerClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ClientPlayConnectionEvents.INIT.register((handler, client) -> {
+            connectionGeneration++;
+            ETConfig.beginConnection(client.isIntegratedServerRunning());
+        });
+
         ClientPlayNetworking.registerGlobalReceiver(ConfigSyncPayload.ID, (payload, context) -> {
-            if (payload.version() != ConfigSyncPayload.PROTOCOL_VERSION) {
-                LOGGER.warn(EnchantTweaker.PREFIX
-                    + "Server sent config sync protocol v{} but this client speaks v{}, ignoring sync and keeping local config",
-                    payload.version(), ConfigSyncPayload.PROTOCOL_VERSION);
-                return;
-            }
             long generation = connectionGeneration;
             context.client().execute(() -> {
-                if (generation == connectionGeneration)
-                    ETMixinPlugin.syncConfigFrom(payload.configData());
+                if (generation != connectionGeneration)
+                    return;
+                if (payload.version() != ConfigSyncPayload.PROTOCOL_VERSION) {
+                    LOGGER.warn("{}Unsupported config protocol {}. Using vanilla server behavior.",
+                        EnchantTweaker.PREFIX, payload.version());
+                    ETConfig.markUnsupported();
+                    return;
+                }
+                ETConfig.syncConfigFrom(payload.configData());
             });
         });
 
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            connectionGeneration++;
-            ETMixinPlugin.captureLocalConfig();
+            if (ETConfig.connectionState() == ETConfig.ConnectionState.WAITING)
+                ETConfig.markUnsupported();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             connectionGeneration++;
-            ETMixinPlugin.restoreLocalConfig();
+            if (ETConfig.connectionState() != ETConfig.ConnectionState.LOCAL)
+                ETConfig.restoreLocalConfig();
         });
     }
 }
