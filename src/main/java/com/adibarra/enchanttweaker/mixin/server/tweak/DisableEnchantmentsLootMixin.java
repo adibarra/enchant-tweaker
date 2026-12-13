@@ -1,7 +1,6 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import java.util.Optional;
-import java.util.Set;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.ItemStack;
@@ -9,7 +8,6 @@ import net.minecraft.loot.context.LootContext;
 import net.minecraft.loot.function.EnchantRandomlyLootFunction;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -40,11 +38,10 @@ public abstract class DisableEnchantmentsLootMixin {
         Optional<RegistryEntry<Enchantment>> selected, ItemStack stack, LootContext context) {
         if (enchantments.isEmpty() || selected.isEmpty())
             return selected;
-        Set<Identifier> disabled = ADUtils.disabledEnchantments();
-        if (!ADUtils.containsEnchantment(disabled, selected.get().value()))
+        if (!ADUtils.isDisabled(selected.get().value()))
             return selected;
         return Util.getRandomOrEmpty(
-            enchantments.get().stream().filter(entry -> !ADUtils.containsEnchantment(disabled, entry.value())).toList(),
+            enchantments.get().stream().filter(entry -> !ADUtils.isDisabled(entry.value())).toList(),
             context.getRandom());
     }
 }

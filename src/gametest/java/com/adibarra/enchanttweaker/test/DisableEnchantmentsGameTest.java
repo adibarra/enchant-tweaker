@@ -273,4 +273,16 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
                 + EnchantmentHelper.getLevel(Enchantments.SHARPNESS, out2) + ")");
         helper.complete();
     }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void disableEnchantmentsDatapackTag(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "false", "disable_enchantments", ""));
+        helper.assertTrue(Enchantments.DENSITY.getMaxLevel() == 0,
+            "An enchantment in #enchanttweaker:disabled should have max level 0 with the config list off");
+        helper.assertFalse(Enchantments.DENSITY.isAvailableForEnchantedBookOffer(),
+            "An enchantment in #enchanttweaker:disabled should not appear in book trades");
+        helper.assertTrue(Enchantments.BREACH.getMaxLevel() > 0, "Enchantments outside the tag should be unchanged");
+        helper.complete();
+    }
 }

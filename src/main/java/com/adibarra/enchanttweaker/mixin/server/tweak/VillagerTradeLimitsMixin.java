@@ -1,8 +1,10 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import java.util.Set;
+import java.util.function.Predicate;
 
 import net.minecraft.component.type.ItemEnchantmentsComponent;
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
@@ -39,7 +41,7 @@ public abstract class VillagerTradeLimitsMixin {
         cancellable = true)
     private void enchanttweaker$tradeLimits$isDisabled(CallbackInfoReturnable<Boolean> cir) {
         ItemEnchantmentsComponent enchants = EnchantmentHelper.getEnchantments(this.getSellItem());
-        if (enchanttweaker$containsAny(enchants, ADUtils.disabledEnchantments())) {
+        if (enchanttweaker$containsAny(enchants, ADUtils::isDisabled)) {
             cir.setReturnValue(true);
             return;
         }
@@ -61,15 +63,17 @@ public abstract class VillagerTradeLimitsMixin {
         ItemEnchantmentsComponent enchants = EnchantmentHelper.getEnchantments(this.getSellItem());
         if (enchants.isEmpty())
             return;
-        if (!ETConfig.getOrDefault("enchant_trade_restock", true) || enchanttweaker$containsAny(enchants,
-            ADUtils.parseIds(ETConfig.getOrDefault("enchant_trade_no_restock", ""))))
+        Set<Identifier> noRestock = ADUtils.parseIds(ETConfig.getOrDefault("enchant_trade_no_restock", ""));
+        if (!ETConfig.getOrDefault("enchant_trade_restock", true)
+            || enchanttweaker$containsAny(enchants, enchantment -> ADUtils.containsEnchantment(noRestock, enchantment)))
             ci.cancel();
     }
 
     @Unique
-    private static boolean enchanttweaker$containsAny(ItemEnchantmentsComponent enchants, Set<Identifier> ids) {
+    private static boolean enchanttweaker$containsAny(ItemEnchantmentsComponent enchants,
+        Predicate<Enchantment> match) {
         for (var entry : enchants.getEnchantments()) {
-            if (ADUtils.containsEnchantment(ids, entry.value()))
+            if (match.test(entry.value()))
                 return true;
         }
         return false;
