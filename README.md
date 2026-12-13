@@ -27,11 +27,22 @@ Client-side install is required for singleplayer (the integrated server runs in 
 
 
 ## Configuration
-Settings are stored in `config/enchant-tweaker.properties`. Install [Mod Menu](https://modrinth.com/mod/modmenu) to edit them from the Mods screen, with search, filters, presets, and resets.
+Settings are stored in `config/enchant-tweaker.properties`. Install [Mod Menu](https://modrinth.com/mod/modmenu) to edit them from the Mods screen.
 
-The config screen edits gameplay settings from the title screen only. While in a world, use the `/et config` commands below (requires cheats in singleplayer). Roman numerals and shiny names are client preferences and can be changed anytime.
+Editing settings from the title screen, changes the config for all worlds. In a singleplayer world it only edits the settings that world uses. On a server, gameplay settings come from the server and are read-only, so use the `/et config` commands below instead )(or edit the properties config file directly). Roman numerals, shiny names, and maximum level tooltips are client preferences and can be changed anytime.
 
 Turning the entire mod on or off (`mod_enabled`) requires a restart. Everything else applies right away.
+
+With EMI, REI, or JEI installed, enchanted books in their item lists follow your max levels, leave out disabled enchantments, and update when the settings change.
+
+### Per-World Settings
+A world can have its own settings. In a singleplayer world, open the config screen and switch "All worlds" to "This world only", or run `/et world create`. This copies your current settings into `<world>/serverconfig/enchant-tweaker.properties`, and from then on that world uses its own copy. Changes to one don't affect the other.
+
+To go back, switch to "All worlds" or run `/et world remove confirm`. This deletes the world's own settings.
+
+Roman numerals, shiny names, and maximum level tooltips always follow the settings for all worlds. Setting `mod_enabled=false` in a world's own settings turns the mod off for just that world, with no restart. It can't turn the mod on if it was off when the game started.
+
+On a dedicated server, the same file in the server's world folder works the same way.
 
 
 
@@ -60,7 +71,10 @@ Shows settings by category. Add a category to view its settings, and a page numb
 Resets one setting or every setting to its default value.
 
 ### /et diagnose
-Helps troubleshoot settings that are not working. It shows disabled features, mod conflicts, anvil-repair status, and basic config file information.
+Helps troubleshoot settings that are not working. It shows disabled features, mod conflicts, anvil-repair status, and basic config file information, including whether a world uses its own settings.
+
+### /et world [create|remove]
+Shows whether this world uses its own settings or the settings for all worlds. `create` gives the world its own copy of the current settings. `remove confirm` deletes that copy and goes back to the settings for all worlds.
 
 </details>
 
@@ -158,6 +172,11 @@ Normally Looting can only be applied to swords. Enabling this tweak allows Looti
 ### Disable Enchantments
 Prevent specific enchantments from appearing in enchanting tables, loot, villager trades, and anvils. Provide a comma-separated list of enchantment IDs to disable (e.g. `sharpness,mending,example:frost`). Disabled enchantments cannot be traded at all.
 
+Datapacks can also disable enchantments by adding them to the `enchanttweaker:disabled` tag, even when this option is off. Put the list in `data/enchanttweaker/tags/enchantment/disabled.json`, for example `{"values": ["minecraft:mending"]}`.
+
+### Enforce on Existing Items
+Items that already have a disabled enchantment, or a level above its maximum, act as if the enchantment is gone or at its maximum. The items themselves are not changed, so turning this off restores them. Off by default.
+
 ### God Armor
 Allow the combination of damage negation enchantments that normally can not be added together. Enabling this tweak allows you to combine the following enchantments: Protection, Blast Protection, Fire Protection, and Projectile Protection.
 
@@ -190,6 +209,9 @@ Normally all damage types are reduced by the Protection enchantment. Enabling th
 
 ### Roman Numerals
 Vanilla only displays enchantment levels I through X (1-10). Enabling this tweak generates Roman numeral names for all levels above X (e.g. Sharpness XI, Protection XV). Client-side installation is required for this tweak. Enabled by default.
+
+### Maximum Level Tooltips
+Item tooltips show each enchantment's maximum level (e.g. Sharpness III / V), including caps changed by the server, and mark enchantments that can no longer be obtained. With Enforce on Existing Items, levels above the cap are marked as capped. Enchantments that only have one level are left alone. Client-side installation is required for this tweak. Enabled by default.
 
 ### Shiny Max Enchantment Names
 Normally everyone knows what the max level for an enchantment is, but what about now? Enabling this tweak will color the name of enchantments at max level to be yellow. Client-side installation is required for this tweak.

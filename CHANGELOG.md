@@ -4,9 +4,12 @@
 
 ### Added
 
-- Add Mod Menu config screen with search, filters, presets, resets, and undo
+- Add Mod Menu config screen with category tabs, search, sliders, an ID picker, presets, resets, and undo
+- Show maximum enchantment levels and unobtainable enchantments in item tooltips (`max_level_tooltips`)
+- Add option to enforce caps and disabled enchantments on existing items (`enforce_existing`)
 - Sync server gameplay settings to clients on join, reload, and config change
 - Add `/et config list`, `/et config reset`, and `/et diagnose`
+- Add per-world settings, from the config screen or `/et world`
 - Add tab-completion and validation to `/et config`
 - Keep `/et` commands available when the mod is disabled at startup
 - Add anvil repair with iron (`anvil_repair`)
@@ -14,6 +17,8 @@
 - Add linear XP scaling (`xp_scaling`)
 - Add per-enchantment villager trade limits (`villager_trade_limits`)
 - Add enchantment disabling (`disable_enchantments_enabled`)
+- Add `#enchanttweaker:disabled` enchantment tag for datapacks
+- Show max levels and disabled enchantments in EMI, REI, and JEI
 - Add multiplicative Protection, Fire Protection, and Blast Protection scaling
 - Add per-damage-type Protection bypass (`protection_bypass_enabled`)
 - Add configurable free-arrow rate for More Infinity (`more_infinity_pct`)
@@ -26,6 +31,7 @@
 
 ### Fixed
 
+- Fix creative tabs showing old enchantment levels and blank enchanted books after settings change
 - Fix Cheap Names, Prior Work is Cheaper, and Prior Work is Free not combining correctly
 - Fix More Mending with Better Mending enabled
 - Fix Flame levels being lost on fired arrows
@@ -39,6 +45,7 @@
 ### Changed
 
 - Require Minecraft 1.20.5 and Java 21
+- New mod icon
 
 ## 1.5.0
 
