@@ -7,10 +7,9 @@ import java.util.concurrent.CompletableFuture;
 
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.entity.damage.DamageType;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Identifier;
 
@@ -25,7 +24,7 @@ public final class ValueSuggestion {
     }
 
     /**
-     * suggests values for a key
+     * suggests values for a key, completing only the last entry of a list value
      *
      * @param key
      *            the config key
@@ -37,11 +36,34 @@ public final class ValueSuggestion {
      */
     public static CompletableFuture<Suggestions> suggest(String key, DynamicRegistryManager registryManager,
         SuggestionsBuilder builder) {
-        return buildSuggestions(builder, key, candidatesFor(key, registryManager));
+        List<String> candidates = candidatesFor(key, registryManager);
+        String remaining = builder.getRemaining();
+        String prefix = "";
+        if (ETConfigSchema.typeOf(key) == ETConfigSchema.ValueType.LIST) {
+            int segmentStart = remaining.lastIndexOf(',') + 1;
+            if (segmentStart > 0) {
+                while (segmentStart < remaining.length() && Character.isWhitespace(remaining.charAt(segmentStart)))
+                    segmentStart++;
+                prefix = remaining.substring(0, segmentStart);
+            }
+        }
+
+        String query = remaining.substring(prefix.length()).toLowerCase(Locale.ROOT);
+        for (String candidate : candidates) {
+            if (candidate.toLowerCase(Locale.ROOT).startsWith(query))
+                builder.suggest(prefix + candidate);
+        }
+        return builder.buildFuture();
     }
 
     /**
-     * returns raw candidates independent of the typed prefix
+     * gets the values worth suggesting for a key, ignoring what has been typed
+     *
+     * @param key
+     *            the config key
+     * @param registryManager
+     *            the registries used for enchantment and damage type ids
+     * @return the candidates, empty for unknown and reserved keys
      */
     public static List<String> candidatesFor(String key, DynamicRegistryManager registryManager) {
         ETConfigSchema.Option option = ETConfigSchema.option(key);
@@ -52,8 +74,9 @@ public final class ValueSuggestion {
             case BOOLEAN -> List.of("true", "false");
             case INTEGER, DECIMAL -> currentAndDefault(key);
             case LIST -> switch (key) {
-                case "disable_enchantments", "enchant_trade_no_restock" -> enchantmentPaths(registryManager);
-                case "protection_bypass_types" -> damageTypePaths(registryManager);
+                case "disable_enchantments", "enchant_trade_no_restock" ->
+                    registryPaths(registryManager, RegistryKeys.ENCHANTMENT);
+                case "protection_bypass_types" -> registryPaths(registryManager, RegistryKeys.DAMAGE_TYPE);
                 default -> currentAndDefault(key);
             };
         };
@@ -65,56 +88,16 @@ public final class ValueSuggestion {
         if (current != null && !current.isEmpty())
             out.add(current);
         String def = ETConfigSchema.defaultOf(key);
-        if (def != null && !def.isEmpty() && !out.contains(def))
+        if (!def.isEmpty() && !out.contains(def))
             out.add(def);
         return out;
     }
 
-    private static List<String> enchantmentPaths(DynamicRegistryManager registryManager) {
-        if (registryManager == null)
-            return List.of();
-        Registry<Enchantment> registry = registryManager.get(RegistryKeys.ENCHANTMENT);
-        return registry.getIds().stream()
+    /** vanilla ids drop their namespace, as players write them */
+    private static <T> List<String> registryPaths(DynamicRegistryManager registryManager,
+        RegistryKey<Registry<T>> registry) {
+        return registryManager.get(registry).getIds().stream()
             .map(id -> Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()) ? id.getPath() : id.toString()).sorted()
             .toList();
-    }
-
-    private static List<String> damageTypePaths(DynamicRegistryManager registryManager) {
-        if (registryManager == null)
-            return List.of();
-        Registry<DamageType> registry = registryManager.get(RegistryKeys.DAMAGE_TYPE);
-        return registry.getIds().stream()
-            .map(id -> Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()) ? id.getPath() : id.toString()).sorted()
-            .toList();
-    }
-
-    private static CompletableFuture<Suggestions> buildSuggestions(SuggestionsBuilder builder, String key,
-        List<String> candidates) {
-        if (candidates.isEmpty())
-            return Suggestions.empty();
-
-        String remaining = builder.getRemaining();
-        String prefix = "";
-        String query = remaining;
-
-        // complete only the trailing comma-separated segment
-        if (ETConfigSchema.typeOf(key) == ETConfigSchema.ValueType.LIST) {
-            int comma = remaining.lastIndexOf(',');
-            if (comma >= 0) {
-                int segmentStart = comma + 1;
-                while (segmentStart < remaining.length() && Character.isWhitespace(remaining.charAt(segmentStart)))
-                    segmentStart++;
-                prefix = remaining.substring(0, segmentStart);
-                query = remaining.substring(segmentStart);
-            }
-        }
-
-        String lowerQuery = query.toLowerCase(Locale.ROOT);
-        for (String candidate : candidates) {
-            if (candidate.toLowerCase(Locale.ROOT).startsWith(lowerQuery)) {
-                builder.suggest(prefix + candidate);
-            }
-        }
-        return builder.buildFuture();
     }
 }

@@ -17,20 +17,12 @@ import net.minecraft.world.WorldEvents;
 
 /** repairs damaged anvils with iron while sneaking */
 public final class AnvilRepairHandler {
-    private static boolean registered;
-
     private AnvilRepairHandler() {
     }
 
     /** hooks anvil repair into block use, call once during mod init */
     public static void register() {
         UseBlockCallback.EVENT.register(AnvilRepairHandler::onUseBlock);
-        registered = true;
-    }
-
-    /** reports whether register ran, for the diagnose command */
-    public static boolean isRegistered() {
-        return registered;
     }
 
     private static ActionResult onUseBlock(PlayerEntity player, World world, Hand hand, BlockHitResult hit) {
