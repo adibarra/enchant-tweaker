@@ -85,6 +85,35 @@ loom {
     }
 }
 
+tasks.named("runGametest") {
+    mustRunAfter("build")
+}
+
+def verify = tasks.register("verify") {
+    group = "verification"
+    description = "Builds artifacts and checks formatting, unit tests, and Fabric GameTests."
+    // build already runs check, which covers spotlessCheck and test
+    dependsOn("build", "runGametest")
+}
+
+def quiltServerSmoke = tasks.register("quiltServerSmoke", Exec) {
+    group = "verification"
+    description = "Runs the built mod on a Quilt dedicated server."
+    dependsOn("remapJar")
+    mustRunAfter(verify)
+    commandLine("bash", ".github/scripts/quilt-server-smoke.sh")
+}
+
+tasks.register("verifyRelease") {
+    group = "verification"
+    description = "Runs all verification, including Quilt compatibility required for release."
+    dependsOn(verify, quiltServerSmoke)
+}
+
+tasks.named("modrinth") {
+    dependsOn("verifyRelease")
+}
+
 publishing {
     publications {
         //noinspection GroovyAssignabilityCheck

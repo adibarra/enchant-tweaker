@@ -38,15 +38,13 @@ jobs:
         uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
         with:
           cache-provider: basic
-      - name: Build
-        run: ./gradlew build --console=plain
-      - name: Run gametest
-        run: ./gradlew runGametest --console=plain
-      - name: Run Quilt compatibility smoke test
-        run: ./.github/scripts/quilt-server-smoke.sh
+      - name: Verify build, tests, and Quilt compatibility
+        run: ./gradlew verifyRelease --console=plain
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: junit-results
-          path: build/junit.xml
+          path: |
+            build/junit.xml
+            build/test-results/test/TEST-*.xml
