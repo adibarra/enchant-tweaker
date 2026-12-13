@@ -1,7 +1,5 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
-import java.util.List;
-
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.ExperienceOrbEntity;
@@ -14,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.MendingLevelAccess;
 import com.adibarra.utils.ADUtils;
 
@@ -43,12 +41,10 @@ public abstract class BetterMendingMixin {
         cancellable = true)
     private void enchanttweaker$betterMending$modifyRepairPlayerGears(PlayerEntity player, int amount,
         CallbackInfoReturnable<Integer> cir) {
-        if (!ETMixinPlugin.getMixinConfig("BetterMendingMixin"))
+        if (!ETConfig.enabled("better_mending"))
             return;
         PlayerInventory inv = player.getInventory();
-        ItemStack repairItem = ADUtils.getMatchingItem(
-            List.of(new ADUtils.Inventory(inv.getMainHandStack()), new ADUtils.Inventory(inv.offHand),
-                new ADUtils.Inventory(inv.armor), ADUtils.getPlayerHotbar(player), new ADUtils.Inventory(inv.main)),
+        ItemStack repairItem = ADUtils.getMatchingItem(inv,
             (stack) -> EnchantmentHelper.getLevel(Enchantments.MENDING, stack) > 0 && stack.isDamaged());
 
         if (repairItem == null) {
@@ -56,8 +52,8 @@ public abstract class BetterMendingMixin {
             return;
         }
 
-        // use the running `amount` (xp still available on this call), not the orb's
-        // original this.amount
+        // use the running amount still available on this call, not the orb's
+        // this.amount
         int i = Math.min(this.getMendingRepairAmount(amount), repairItem.getDamage());
         repairItem.setDamage(repairItem.getDamage() - i);
         // pass the repaired item's mending level to moremending

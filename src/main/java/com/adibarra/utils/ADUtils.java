@@ -1,6 +1,5 @@
 package com.adibarra.utils;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +9,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
@@ -18,7 +16,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.MutableText;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.collection.DefaultedList;
 import org.jetbrains.annotations.Nullable;
 
 import com.adibarra.enchanttweaker.ETConfig;
@@ -75,15 +72,6 @@ public class ADUtils {
     }
 
     /**
-     * represents an inventory
-     */
-    public record Inventory(List<ItemStack> inv) {
-        public Inventory(ItemStack inv) {
-            this(List.of(inv));
-        }
-    }
-
-    /**
      * gets the registry path of an enchantment (e.g. "sharpness", "mending")
      *
      * @param ench
@@ -117,45 +105,56 @@ public class ADUtils {
     }
 
     /**
-     * gets a player's hotbar
+     * gets a random matching item from the first tier that has one, checking main
+     * hand, offhand, armor, hotbar, then the rest of the inventory
      *
-     * @param player
-     *            the player
-     * @return the hotbar inventory
-     */
-    public static Inventory getPlayerHotbar(PlayerEntity player) {
-        int size = PlayerInventory.getHotbarSize();
-        List<ItemStack> list = DefaultedList.ofSize(size, ItemStack.EMPTY);
-        for (int i = 0; i < size; i++) {
-            list.set(i, player.getInventory().getStack(i));
-        }
-        return new Inventory(list);
-    }
-
-    /**
-     * gets an item that matches the condition from the given inventories checks
-     * inventories in order, returning a random matching item from the first
-     * inventory that has one
-     *
-     * @param inventories
-     *            the inventories to search
+     * @param inventory
+     *            the player inventory
      * @param condition
      *            the condition
      * @return the matching item, or null if none was found
      */
-    public static ItemStack getMatchingItem(List<Inventory> inventories, Predicate<ItemStack> condition) {
-        for (Inventory inventory : inventories) {
-            List<ItemStack> list = new ArrayList<>();
-            for (ItemStack stack : inventory.inv()) {
-                if (stack != null && !stack.isEmpty() && condition.test(stack)) {
-                    list.add(stack);
-                }
+    public static @Nullable ItemStack getMatchingItem(PlayerInventory inventory, Predicate<ItemStack> condition) {
+        ItemStack mainHand = inventory.getMainHandStack();
+        if (!mainHand.isEmpty() && condition.test(mainHand))
+            return mainHand;
+        ItemStack selected = getMatchingItem(inventory.offHand, 0, inventory.offHand.size(), condition);
+        if (selected != null)
+            return selected;
+        selected = getMatchingItem(inventory.armor, 0, inventory.armor.size(), condition);
+        if (selected != null)
+            return selected;
+        selected = getMatchingItem(inventory.main, 0, PlayerInventory.getHotbarSize(), condition);
+        if (selected != null)
+            return selected;
+        return getMatchingItem(inventory.main, PlayerInventory.getHotbarSize(), inventory.main.size(), condition);
+    }
+
+    /**
+     * gets a random matching item from a slot range
+     *
+     * @param inventory
+     *            the slots to search
+     * @param start
+     *            the first slot, inclusive
+     * @param end
+     *            the last slot, exclusive
+     * @param condition
+     *            the condition
+     * @return the matching item, or null if none was found
+     */
+    private static @Nullable ItemStack getMatchingItem(List<ItemStack> inventory, int start, int end,
+        Predicate<ItemStack> condition) {
+        ItemStack selected = null;
+        int matches = 0;
+        for (int slot = start; slot < end; slot++) {
+            ItemStack stack = inventory.get(slot);
+            if (!stack.isEmpty() && condition.test(stack)
+                && (++matches == 1 || ThreadLocalRandom.current().nextInt(matches) == 0)) {
+                selected = stack;
             }
-            if (list.isEmpty())
-                continue;
-            return list.get(ThreadLocalRandom.current().nextInt(list.size()));
         }
-        return null;
+        return selected;
     }
 
     /**
