@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /** allows plain books in grindstone input slots */
 @Mixin(
@@ -21,7 +21,7 @@ public abstract class GrindstoneInputSlotMixin extends Slot {
 
     @Override
     public int getMaxItemCount(ItemStack stack) {
-        if (ETMixinPlugin.getConfig().getOrDefault("grindstone_disenchant", false) && stack.isOf(Items.BOOK))
+        if (ETConfig.enabled("grindstone_disenchant") && stack.isOf(Items.BOOK))
             return 1;
         return super.getMaxItemCount(stack);
     }
@@ -31,7 +31,7 @@ public abstract class GrindstoneInputSlotMixin extends Slot {
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$grindstoneDisenchant$canInsert(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getConfig().getOrDefault("grindstone_disenchant", false))
+        if (!ETConfig.enabled("grindstone_disenchant"))
             return;
 
         if (stack.isOf(Items.BOOK)) {

@@ -12,7 +12,7 @@ import net.minecraft.item.RangedWeaponItem;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.utils.ADUtils;
 
 /**
@@ -35,7 +35,7 @@ public abstract class MoreInfinityMixin {
         @Local(
             argsOnly = true,
             ordinal = 0) LivingEntity shooter) {
-        if (!ETMixinPlugin.getMixinConfig("MoreInfinityMixin"))
+        if (!ETConfig.enabled("more_infinity"))
             return orig;
         if (!orig)
             return false; // already lacks infinity, so leave unchanged
@@ -43,7 +43,7 @@ public abstract class MoreInfinityMixin {
         if (shooter != null && shooter.isInCreativeMode())
             return true;
         int infinityLevel = EnchantmentHelper.getLevel(Enchantments.INFINITY, weaponStack);
-        double pct = ETMixinPlugin.getConfig().getOrDefault("more_infinity_pct", 0.03);
+        double pct = ETConfig.getOrDefault("more_infinity_pct", 0.03);
         return ADUtils.infinityPreservesArrow(infinityLevel, pct, ThreadLocalRandom.current().nextFloat());
     }
 }

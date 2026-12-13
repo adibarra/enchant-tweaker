@@ -11,7 +11,7 @@ import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description enables channeling during rain at level 2
@@ -34,7 +34,7 @@ public abstract class MoreChannelingMixin extends PersistentProjectileEntity {
             value = "INVOKE",
             target = "Lnet/minecraft/world/World;isThundering()Z"))
     private boolean enchanttweaker$moreChanneling$modifyOnHit(boolean orig) {
-        if (!ETMixinPlugin.getMixinConfig("MoreChannelingMixin"))
+        if (!ETConfig.enabled("more_channeling"))
             return orig;
         boolean isChannelingII = EnchantmentHelper.getLevel(Enchantments.CHANNELING, this.getItemStack()) > 1;
         return orig || (isChannelingII && this.getWorld().hasRain(this.getBlockPos()));

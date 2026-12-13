@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description allow tridents to be enchanted with fire aspect, knockback, and
@@ -27,7 +27,7 @@ public abstract class TridentWeaponsMixin {
         cancellable = true)
     private void enchanttweaker$tridentWeapons$allowFireAspectKnockbackLooting(ItemStack stack,
         CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getMixinConfig("TridentWeaponsMixin"))
+        if (!ETConfig.enabled("trident_weapons"))
             return;
         boolean isTrident = stack.getItem() instanceof TridentItem;
         if (!isTrident)
@@ -46,7 +46,7 @@ public abstract class TridentWeaponsMixin {
         cancellable = true)
     private void enchanttweaker$tridentWeapons$allowDamageEnchantmentsAtEnchantingTable(ItemStack stack,
         CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getMixinConfig("TridentWeaponsMixin"))
+        if (!ETConfig.enabled("trident_weapons"))
             return;
         if (stack.getItem() instanceof TridentItem && (Enchantment) (Object) this instanceof DamageEnchantment) {
             cir.setReturnValue(true);
