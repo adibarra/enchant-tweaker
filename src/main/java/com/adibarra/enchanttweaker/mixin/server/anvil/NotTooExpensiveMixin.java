@@ -1,9 +1,9 @@
 package com.adibarra.enchanttweaker.mixin.server.anvil;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.screen.AnvilScreenHandler;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.enchanttweaker.AnvilCost;
 
@@ -15,11 +15,12 @@ import com.adibarra.enchanttweaker.AnvilCost;
     value = AnvilScreenHandler.class)
 public abstract class NotTooExpensiveMixin {
 
-    @ModifyConstant(
+    @ModifyExpressionValue(
         method = "updateResult()V",
-        constant = @Constant(
+        at = @At(
             ordinal = 2,
-            intValue = 40))
+            value = "CONSTANT",
+            args = "intValue=40"))
     private int enchanttweaker$notTooExpensive$modifyTooExpensive(int orig) {
         return AnvilCost.tooExpensiveThreshold(orig);
     }

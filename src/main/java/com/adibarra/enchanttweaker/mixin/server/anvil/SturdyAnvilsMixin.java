@@ -1,9 +1,9 @@
 package com.adibarra.enchanttweaker.mixin.server.anvil;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.screen.AnvilScreenHandler;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.enchanttweaker.ETConfig;
 
@@ -15,11 +15,12 @@ import com.adibarra.enchanttweaker.ETConfig;
     value = AnvilScreenHandler.class)
 public abstract class SturdyAnvilsMixin {
 
-    @ModifyConstant(
+    @ModifyExpressionValue(
         method = "method_24922(Lnet/minecraft/entity/player/PlayerEntity;Lnet/minecraft/world/World;Lnet/minecraft/util/math/BlockPos;)V",
-        constant = @Constant(
-            floatValue = 0.12f,
-            ordinal = 0))
+        at = @At(
+            ordinal = 0,
+            value = "CONSTANT",
+            args = "floatValue=0.12"))
     private static float enchanttweaker$sturdyAnvils$modifyDamageChance(float orig) {
         if (!ETConfig.enabled("sturdy_anvils"))
             return orig;
