@@ -158,6 +158,15 @@ final class ETConfigOptions {
                     label("template.max_level.description", enchantment.vanillaMax(), scaling), -1.0, 255.0,
                     "enchantment levels", Scope.SERVER, false, "capmod_enabled", "disable_enchantments_enabled"));
         }
+
+        category = "enchantment_rarity";
+        flag(options, "enchant_weights_enabled", false, category, "mod_enabled", null);
+        for (EnchantmentOption enchantment : ENCHANTMENTS) {
+            Label name = enchantmentName(enchantment.path());
+            add(options, new Option("weight_" + enchantment.path(), ValueType.INTEGER, "-1", category,
+                label("template.weight", name), label("template.weight.description", name, enchantment.vanillaWeight()),
+                -1.0, 100.0, "weight", Scope.SERVER, false, "enchant_weights_enabled", "disable_enchantments_enabled"));
+        }
         return Collections.unmodifiableMap(options);
     }
 

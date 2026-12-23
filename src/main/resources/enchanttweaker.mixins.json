@@ -36,6 +36,7 @@
     "server.tweak.EnforceExistingMixin",
     "server.tweak.DisableEnchantmentsLootMixin",
     "server.tweak.GodArmorMixin",
+    "server.tweak.EnchantWeightsMixin",
     "server.tweak.GodWeaponsMixin",
     "server.tweak.InfiniteMendingMixin",
     "server.tweak.LoyalVoidTridentsMixin",
