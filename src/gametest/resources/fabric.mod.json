@@ -27,6 +27,7 @@
       "com.adibarra.enchanttweaker.test.GrindstoneDisenchantGameTest",
       "com.adibarra.enchanttweaker.test.GrindstoneKeepItemGameTest",
       "com.adibarra.enchanttweaker.test.GrindstoneStaleResultGameTest",
+      "com.adibarra.enchanttweaker.test.GrindstoneRemoveCursesGameTest",
       "com.adibarra.enchanttweaker.test.ConfigSchemaGameTest",
       "com.adibarra.enchanttweaker.test.CommandsGameTest",
       "com.adibarra.enchanttweaker.test.PluginConfigGameTest",

@@ -1,5 +1,9 @@
 package com.adibarra.enchanttweaker.mixin.server.grindstone;
 
+import java.util.function.Consumer;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
@@ -9,7 +13,10 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.entry.RegistryEntryList;
+import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.screen.GrindstoneScreenHandler;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,7 +31,8 @@ import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
 /**
- * @description extract enchantments into books using a grindstone
+ * @description extract enchantments into books and remove curses using a
+ *              grindstone
  * @environment server
  */
 @Mixin(
@@ -48,6 +56,12 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
     @Unique
     private long enchanttweaker$previewRevision = -1;
 
+    @Unique
+    private int enchanttweaker$curses;
+
+    @Unique
+    private int enchanttweaker$moved;
+
     @Inject(
         method = "updateResult()V",
         at = @At("HEAD"),
@@ -55,6 +69,8 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
     private void enchanttweaker$grindstoneDisenchant$updateResult(CallbackInfo ci) {
         enchanttweaker$previewRevision = ETConfig.gameplayRevision();
         enchanttweaker$bookSlot = -1;
+        enchanttweaker$curses = 0;
+        enchanttweaker$moved = 0;
         if (!ETConfig.enabled("grindstone_disenchant"))
             return;
 
@@ -72,15 +88,14 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
 
         ItemStack source = input.getStack(1 - bookSlot);
         boolean splitBook = source.isOf(Items.ENCHANTED_BOOK);
+        ItemEnchantmentsComponent enchantments = EnchantmentHelper.getEnchantments(source);
+        Enchantment split = splitBook ? enchanttweaker$topOfTooltip(enchantments) : null;
         ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(
             ItemEnchantmentsComponent.DEFAULT);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : EnchantmentHelper.getEnchantments(source)
-            .getEnchantmentsMap()) {
-            if (entry.getKey().value().isCursed())
-                continue;
-            builder.add(entry.getKey().value(), entry.getIntValue());
-            if (splitBook)
-                break;
+        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentsMap()) {
+            Enchantment enchantment = entry.getKey().value();
+            if (splitBook ? enchantment == split : !enchantment.isCursed())
+                builder.add(enchantment, entry.getIntValue());
         }
         ItemEnchantmentsComponent moved = builder.build();
         if (moved.isEmpty())
@@ -89,19 +104,32 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
         ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
         EnchantmentHelper.set(book, moved);
         enchanttweaker$bookSlot = bookSlot;
-        enchanttweaker$keptItem = ETConfig.getOrDefault("grindstone_disenchant_keep_item", true)
-            ? enchanttweaker$strip(source, moved)
-            : ItemStack.EMPTY;
+        enchanttweaker$moved = moved.getSize();
+        boolean keep = ETConfig.getOrDefault("grindstone_disenchant_keep_item", true);
+        boolean removeCurses = keep && !splitBook && ETConfig.enabled("grindstone_remove_curses");
+        if (removeCurses)
+            enchanttweaker$curses = enchanttweaker$countCurses(source);
+        enchanttweaker$keptItem = keep ? enchanttweaker$strip(source, moved, removeCurses) : ItemStack.EMPTY;
         result.setStack(0, book);
         ((GrindstoneScreenHandler) (Object) this).sendContentUpdates();
         ci.cancel();
     }
 
+    /** the enchantment the game lists first in the tooltip */
     @Unique
-    private static ItemStack enchanttweaker$strip(ItemStack source, ItemEnchantmentsComponent moved) {
+    private static Enchantment enchanttweaker$topOfTooltip(ItemEnchantmentsComponent enchantments) {
+        return Registries.ENCHANTMENT.getEntryList(EnchantmentTags.TOOLTIP_ORDER).stream()
+            .flatMap(RegistryEntryList::stream).filter(enchantments.getEnchantments()::contains).findFirst()
+            .orElseGet(() -> enchantments.getEnchantments().iterator().next()).value();
+    }
+
+    @Unique
+    private static ItemStack enchanttweaker$strip(ItemStack source, ItemEnchantmentsComponent moved,
+        boolean removeCurses) {
         ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(
             EnchantmentHelper.getEnchantments(source));
-        builder.remove(enchantment -> moved.getLevel(enchantment.value()) > 0);
+        builder.remove(
+            enchantment -> moved.getLevel(enchantment.value()) > 0 || removeCurses && enchantment.value().isCursed());
         ItemEnchantmentsComponent remaining = builder.build();
         boolean book = source.isOf(Items.ENCHANTED_BOOK);
         if (book && remaining.isEmpty()) {
@@ -118,13 +146,34 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
         return kept;
     }
 
+    @Unique
+    private static int enchanttweaker$countCurses(ItemStack stack) {
+        return (int) EnchantmentHelper.getEnchantments(stack).getEnchantments().stream()
+            .filter(enchantment -> enchantment.value().isCursed()).count();
+    }
+
+    @WrapOperation(
+        method = "grind(Lnet/minecraft/item/ItemStack;)Lnet/minecraft/item/ItemStack;",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/enchantment/EnchantmentHelper;apply(Lnet/minecraft/item/ItemStack;Ljava/util/function/Consumer;)Lnet/minecraft/component/type/ItemEnchantmentsComponent;"))
+    private ItemEnchantmentsComponent enchanttweaker$grindstoneRemoveCurses$grind(ItemStack stack,
+        Consumer<ItemEnchantmentsComponent.Builder> applier, Operation<ItemEnchantmentsComponent> original) {
+        if (!ETConfig.enabled("grindstone_remove_curses"))
+            return original.call(stack, applier);
+        enchanttweaker$curses = enchanttweaker$countCurses(stack);
+        return original.call(stack,
+            applier.andThen(builder -> builder.remove(enchantment -> enchantment.value().isCursed())));
+    }
+
     @Inject(
         method = "quickMove(Lnet/minecraft/entity/player/PlayerEntity;I)Lnet/minecraft/item/ItemStack;",
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$grindstoneDisenchant$guardQuickMove(PlayerEntity player, int slot,
         CallbackInfoReturnable<ItemStack> cir) {
-        if (slot == GrindstoneScreenHandler.OUTPUT_ID && !enchanttweaker$canTakeResult())
+        if (slot == GrindstoneScreenHandler.OUTPUT_ID
+            && !((GrindstoneScreenHandler) (Object) this).getSlot(slot).canTakeItems(player))
             cir.setReturnValue(ItemStack.EMPTY);
     }
 
@@ -144,6 +193,19 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
             return true;
         enchanttweaker$refreshResult();
         return false;
+    }
+
+    @Override
+    public int enchanttweaker$cursesRemoved() {
+        return enchanttweaker$curses;
+    }
+
+    @Override
+    public int enchanttweaker$levelCost(PlayerEntity player) {
+        return player.isInCreativeMode()
+            ? 0
+            : enchanttweaker$curses * ETConfig.getOrDefault("grindstone_curse_cost", 5)
+                + enchanttweaker$moved * ETConfig.getOrDefault("grindstone_disenchant_cost", 0);
     }
 
     @Override

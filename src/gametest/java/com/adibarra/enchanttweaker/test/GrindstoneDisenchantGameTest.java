@@ -283,4 +283,51 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
             "A single book should still engage disenchant after the invalid transition");
         helper.complete();
     }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void disenchantCostChargesPerMovedEnchantment(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_cost", "3",
+            "grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
+        player.experienceLevel = 10;
+        GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchantments.UNBREAKING, 2);
+        sword.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        ETTestHelper.placeAndUpdate(handler, sword, new ItemStack(Items.BOOK));
+
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.QUICK_MOVE, player);
+        helper.assertTrue(
+            handler.getCursorStack().isEmpty() && player.getInventory().isEmpty() && player.experienceLevel == 10,
+            "Two enchantments at 3 levels and one curse at 5 must refuse a player with 10 levels");
+
+        player.experienceLevel = 12;
+        ETTestHelper.pickupResult(helper, handler, player);
+        helper.assertTrue(player.experienceLevel == 1,
+            "The disenchant and curse costs must add up to 11 levels (left " + player.experienceLevel + ")");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void splittingBookCostsOneEnchantment(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_cost", "3"));
+        for (GameMode mode : new GameMode[]{GameMode.SURVIVAL, GameMode.CREATIVE}) {
+            ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, mode);
+            player.experienceLevel = 4;
+            GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
+            ItemStack source = new ItemStack(Items.ENCHANTED_BOOK);
+            source.addEnchantment(Enchantments.SHARPNESS, 3);
+            source.addEnchantment(Enchantments.UNBREAKING, 2);
+            ETTestHelper.placeAndUpdate(handler, source, new ItemStack(Items.BOOK));
+            ETTestHelper.pickupResult(helper, handler, player);
+            int expected = mode == GameMode.CREATIVE ? 4 : 1;
+            helper.assertTrue(player.experienceLevel == expected,
+                mode + " must be left with " + expected + " levels (got " + player.experienceLevel + ")");
+        }
+        helper.complete();
+    }
 }

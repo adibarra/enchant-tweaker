@@ -49,6 +49,7 @@
   ],
   "client": [
     "client.anvil.NotTooExpensiveMixin",
+    "client.grindstone.GrindstoneLevelCostMixin",
     "client.lang.RomanNumeralMixin",
     "client.tweak.CreativeTabsMixin",
     "client.tweak.MaxLevelTooltipMixin",
