@@ -1,9 +1,9 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.enchanttweaker.ETConfig;
 
@@ -14,11 +14,12 @@ import com.adibarra.enchanttweaker.ETConfig;
 @Mixin(
     value = LivingEntity.class)
 public abstract class NoSoulSpeedBacklashMixin {
-    @ModifyConstant(
+    @ModifyExpressionValue(
         method = "addSoulSpeedBoostIfNeeded()V",
-        constant = @Constant(
-            intValue = 1,
-            ordinal = 0))
+        at = @At(
+            ordinal = 0,
+            value = "CONSTANT",
+            args = "intValue=1"))
     private int enchanttweaker$noSoulSpeedBacklash$noBacklash(int orig) {
         if (!ETConfig.enabled("no_soul_speed_backlash"))
             return orig;

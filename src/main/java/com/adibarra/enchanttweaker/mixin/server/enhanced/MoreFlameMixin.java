@@ -1,5 +1,6 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.LivingEntity;
@@ -8,9 +9,7 @@ import net.minecraft.nbt.NbtCompound;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
@@ -69,7 +68,7 @@ public abstract class MoreFlameMixin implements FlameLevelAccess {
         enchanttweaker$flameLevel = nbt.getInt(FLAME_LEVEL_NBT_KEY);
     }
 
-    @ModifyConstant(
+    @ModifyExpressionValue(
         method = "onEntityHit(Lnet/minecraft/util/hit/EntityHitResult;)V",
         slice = @Slice(
             from = @At(
@@ -78,9 +77,10 @@ public abstract class MoreFlameMixin implements FlameLevelAccess {
             to = @At(
                 value = "INVOKE",
                 target = "Lnet/minecraft/entity/Entity;setOnFireFor(I)V")),
-        constant = @Constant(
-            intValue = 5,
-            ordinal = 0))
+        at = @At(
+            ordinal = 0,
+            value = "CONSTANT",
+            args = "intValue=5"))
     private int enchanttweaker$moreFlame$modifyBurnTime(int orig) {
         if (!ETConfig.enabled("more_flame"))
             return orig;
