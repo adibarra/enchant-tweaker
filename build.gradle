@@ -96,6 +96,12 @@ sourceSets {
         compileClasspath += main.output
         runtimeClasspath += main.output
     }
+    clienttest {
+        compileClasspath += main.compileClasspath
+        runtimeClasspath += main.runtimeClasspath
+        compileClasspath += main.output
+        runtimeClasspath += main.output
+    }
 }
 
 loom {
@@ -107,6 +113,37 @@ loom {
             property "fabric-api.gametest"
             property "fabric-api.gametest.report-file", "${layout.buildDirectory.get().asFile}/junit.xml"
             runDir "run/gametest"
+        }
+        clientTest {
+            client()
+            name "Client Tests"
+            source sourceSets.clienttest
+            vmArgs "-Xmx2G"
+            programArgs "--width", "1920", "--height", "1080"
+            runDir "run/clienttest"
+        }
+    }
+}
+
+def clientTestDir = layout.projectDirectory.dir("run/clienttest")
+tasks.named("runClientTest") {
+    description = "Runs the client tests in a game window and fails on any FAIL in run/clienttest/results.txt."
+    useXvfb = false
+    def results = clientTestDir.file("results.txt").asFile
+    def config = clientTestDir.file("config/enchant-tweaker.properties").asFile
+    def saves = clientTestDir.dir("saves").asFile
+    def screenshots = clientTestDir.dir("screenshots").asFile
+    doFirst {
+        results.delete()
+        config.delete()
+        saves.deleteDir()
+        screenshots.deleteDir()
+    }
+    doLast {
+        def lines = results.exists() ? results.readLines("UTF-8") : []
+        def failed = lines.findAll { it.startsWith("FAIL") }
+        if (!lines.any { it.startsWith("DONE") } || !failed.isEmpty()) {
+            throw new GradleException("Client tests failed, see ${results}\n${failed.join('\n')}")
         }
     }
 }
