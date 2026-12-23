@@ -14,6 +14,7 @@ import net.minecraft.screen.MerchantScreenHandler;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Language;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -405,12 +406,13 @@ public final class ETConfig {
         if (option.overriddenBy() != null && Boolean.parseBoolean(current.values().get(option.overriddenBy()))) {
             if (option.overriddenBy().equals("disable_enchantments_enabled"))
                 return "Disabled enchantment IDs take precedence when they match";
-            return "Overridden by " + ETConfigSchema.option(option.overriddenBy()).name();
+            return "Overridden by "
+                + ETConfigSchema.option(option.overriddenBy()).name().resolve(Language.getInstance()::get);
         }
         if (option.parentKey() != null
             && !(ETConfigSchema.isClientLocal(key) && option.parentKey().equals("mod_enabled"))
             && !Boolean.parseBoolean(current.values().get(option.parentKey())))
-            return "Requires " + ETConfigSchema.option(option.parentKey()).name();
+            return "Requires " + ETConfigSchema.option(option.parentKey()).name().resolve(Language.getInstance()::get);
         if (!Objects.equals(current.saved().get(key), current.values().get(key)))
             return "The saved value is normalized to its supported range";
         return "";

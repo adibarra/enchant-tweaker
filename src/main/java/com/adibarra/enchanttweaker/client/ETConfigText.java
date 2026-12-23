@@ -9,6 +9,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Language;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
 
@@ -34,9 +35,14 @@ final class ETConfigText {
         return Text.translatable("config.enchanttweaker." + key, arguments);
     }
 
-    /** option name from the schema */
+    /** option name from the schema in the current language */
     static MutableText optionName(String key) {
-        return Text.literal(ETConfigSchema.option(key).name());
+        return Text.literal(translated(ETConfigSchema.option(key).name()));
+    }
+
+    /** schema label in the current language */
+    static String translated(ETConfigSchema.Label label) {
+        return label.resolve(Language.getInstance()::get);
     }
 
     /** translated category name, or all categories when empty */

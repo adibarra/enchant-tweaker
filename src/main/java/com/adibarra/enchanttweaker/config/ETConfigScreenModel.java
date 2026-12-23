@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,6 +13,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
+
+import net.minecraft.util.Language;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.ETConfigSchema.Option;
@@ -44,6 +47,7 @@ public final class ETConfigScreenModel {
     private final Map<String, String> savedValues = new LinkedHashMap<>();
     private final Map<String, String> pendingValues = new LinkedHashMap<>();
     private final Deque<Map<String, String>> undo = new ArrayDeque<>();
+    private final Map<String, Typed> typed = new HashMap<>();
     private String lastEdited;
     private final boolean remote;
     private Map<String, String> effectiveValues;
@@ -219,6 +223,44 @@ public final class ETConfigScreenModel {
         return canEdit(key) ? value(key) : effectiveValue(key);
     }
 
+    /**
+     * the text for a setting's text field, keeping invalid text the player is still
+     * typing until the displayed value changes
+     *
+     * @param key
+     *            a setting key
+     * @return the typed text, or the displayed value
+     */
+    public String typedText(String key) {
+        String value = displayedValue(key);
+        Typed entry = typed.get(key);
+        if (entry == null)
+            return value;
+        if (entry.draft().equals(value))
+            return entry.text();
+        typed.remove(key);
+        return value;
+    }
+
+    /**
+     * remember text typed into a setting's text field
+     *
+     * @param key
+     *            a setting key
+     * @param text
+     *            the invalid text, or null once the text is valid
+     */
+    public void setTyped(String key, String text) {
+        if (text == null)
+            typed.remove(key);
+        else
+            typed.put(key, new Typed(displayedValue(key), text));
+    }
+
+    /** invalid text typed over a displayed value */
+    private record Typed(String draft, String text) {
+    }
+
     /** whether the draft differs from the saved value */
     public boolean isPending(String key) {
         return !equivalent(key, value(key), savedValue(key));
@@ -301,7 +343,10 @@ public final class ETConfigScreenModel {
      * @return false when the key cannot be edited
      */
     public boolean resetKey(String key) {
-        return setValue(key, ETConfigSchema.defaultOf(key));
+        lastEdited = null;
+        boolean reset = setValue(key, ETConfigSchema.defaultOf(key));
+        lastEdited = null;
+        return reset;
     }
 
     /**
@@ -446,11 +491,15 @@ public final class ETConfigScreenModel {
         return normalized != null && normalized.equals(ETConfigSchema.normalizeValue(key, right));
     }
 
-    /** lowercase text that search words are matched against */
+    /**
+     * lowercase text that search words are matched against, in the current language
+     */
     private static String searchText(String key) {
         Option option = ETConfigSchema.option(key);
-        return (key + " " + key.replace('_', ' ') + " " + option.name() + " " + option.description() + " "
-            + option.category().replace('_', ' ')).toLowerCase(Locale.ROOT);
+        Language language = Language.getInstance();
+        return (key + " " + key.replace('_', ' ') + " " + option.name().resolve(language::get) + " "
+            + option.description().resolve(language::get) + " " + option.category().replace('_', ' '))
+            .toLowerCase(Locale.ROOT);
     }
 
     /** parse a boolean after applying schema defaults to bad input */

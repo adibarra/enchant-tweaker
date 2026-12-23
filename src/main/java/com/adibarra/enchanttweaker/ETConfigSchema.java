@@ -7,11 +7,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * looks up and validates config options for gameplay, commands and the client
- * ui. the options themselves are listed in ETConfigOptions
+ * ui. the options themselves are listed in ETConfigOptions, and their names and
+ * descriptions are translation labels resolved by the caller
  */
 public final class ETConfigSchema {
 
@@ -25,13 +28,43 @@ public final class ETConfigSchema {
 
     /**
      * metadata for one config option, null bounds, unit, parent and override mean
-     * the field does not apply
+     * the field does not apply. name and description are translation labels
      */
-    public record Option(String key, ValueType type, String defaultValue, String category, String name,
-        String description, Double minimum, Double maximum, String unit, Scope scope, boolean restartRequired,
+    public record Option(String key, ValueType type, String defaultValue, String category, Label name,
+        Label description, Double minimum, Double maximum, String unit, Scope scope, boolean restartRequired,
         String parentKey, String overriddenBy) {
     }
 
+    /**
+     * a translation key with its format arguments, each another label, a string or
+     * a number
+     */
+    public record Label(String key, List<Object> arguments) {
+
+        /**
+         * fills in the translated text the way the game formats translatable text
+         *
+         * @param translations
+         *            gets the text for a translation key
+         * @return the text with %s and %1$s replaced by the arguments and %% by a
+         *         percent sign
+         */
+        public String resolve(Function<String, String> translations) {
+            int[] next = {0};
+            return FORMAT.matcher(translations.apply(key)).replaceAll(match -> {
+                if (match.group().equals("%%"))
+                    return "%";
+                int index = match.group(1) == null ? next[0]++ : Integer.parseInt(match.group(1)) - 1;
+                if (index < 0 || index >= arguments.size())
+                    return Matcher.quoteReplacement(match.group());
+                Object argument = arguments.get(index);
+                return Matcher.quoteReplacement(
+                    argument instanceof Label label ? label.resolve(translations) : argument.toString());
+            });
+        }
+    }
+
+    private static final Pattern FORMAT = Pattern.compile("%(?:(\\d+)\\$)?s|%%");
     private static final Pattern IDENTIFIER = Pattern.compile("(?:[a-z0-9_.-]+:)?[a-z0-9/._-]+");
     private static final Pattern DYNAMIC_TRADE = Pattern.compile("trade_[a-z0-9_.-]+:[a-z0-9/._-]+");
     private static final Pattern INTEGER = Pattern.compile("[+-]?[0-9]+");
@@ -141,10 +174,10 @@ public final class ETConfigSchema {
         return DEFAULTS;
     }
 
-    /** gets the bundled description associated with a config key */
-    public static String descriptionOf(String key) {
+    /** gets the description label of a config key */
+    public static Label descriptionOf(String key) {
         Option option = option(key);
-        return option == null ? "" : option.description();
+        return option == null ? null : option.description();
     }
 
     /** gets the category slug a key belongs to */

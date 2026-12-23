@@ -2,6 +2,7 @@ package com.adibarra.enchanttweaker.client;
 
 import static com.adibarra.enchanttweaker.client.ETConfigText.highlighted;
 import static com.adibarra.enchanttweaker.client.ETConfigText.optionName;
+import static com.adibarra.enchanttweaker.client.ETConfigText.translated;
 import static com.adibarra.enchanttweaker.client.ETConfigText.uiText;
 import static com.adibarra.enchanttweaker.client.ETConfigText.valueText;
 
@@ -114,7 +115,7 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
         if (option.type() == ValueType.LIST) {
             Text text = value.isBlank()
                 ? uiText("list.none").formatted(Formatting.GRAY)
-                : Text.literal(String.join(", ", ETConfigListScreen.ids(value)));
+                : ETConfigListScreen.summary(key, value);
             return ButtonWidget
                 .builder(text, button -> MinecraftClient.getInstance().setScreen(new ETConfigListScreen(screen, key)))
                 .size(width, 20).narrationSupplier(supplier -> optionName(key).append(": ").append(supplier.get()))
@@ -124,12 +125,19 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
             return new OptionSlider(option, value, width);
         TextFieldWidget field = new TextFieldWidget(textRenderer, 0, 0, width, 20, optionName(key));
         field.setMaxLength(4096);
-        field.setText(value);
+        String typed = model.typedText(key);
+        field.setText(typed);
         field.setEditable(available);
-        field.setCursorToStart(false);
+        if (typed.equals(value)) {
+            field.setCursorToStart(false);
+        } else {
+            field.setEditableColor(0xFF5555);
+            field.setCursorToEnd(false);
+        }
         field.setChangedListener(text -> {
             boolean valid = ETConfigSchema.normalizeValue(key, text) != null;
             field.setEditableColor(valid ? TextFieldWidget.DEFAULT_EDITABLE_COLOR : 0xFF5555);
+            model.setTyped(key, valid ? null : text);
             if (valid && model.setValue(key, text))
                 changed();
         });
@@ -149,7 +157,7 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
     private void updateState() {
         List<String> words = screen.searchWords();
         boolean held = ETConfig.compatOverrides().containsKey(key) || screen.restartRequired(key);
-        MutableText name = highlighted(ETConfigSchema.option(key).name(), words);
+        MutableText name = highlighted(translated(ETConfigSchema.option(key).name()), words);
         if (model.isPending(key))
             label = Text.literal("* ").append(name).formatted(Formatting.YELLOW);
         else if (held)
@@ -171,7 +179,7 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
         Option option = ETConfigSchema.option(key);
         List<Text> lines = new ArrayList<>();
         lines.add(optionName(key).formatted(Formatting.YELLOW));
-        lines.add(highlighted(option.description(), words));
+        lines.add(highlighted(translated(option.description()), words));
         ETConfigPreview.Hint preview = ETConfigPreview.effect(key, model::displayedValue);
         if (preview != null) {
             lines.add(Text.empty());

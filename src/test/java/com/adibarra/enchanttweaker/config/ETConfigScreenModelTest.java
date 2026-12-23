@@ -378,6 +378,35 @@ class ETConfigScreenModelTest {
     }
 
     @Test
+    void resetIsItsOwnUndoStepAfterTyping() {
+        ETConfigScreenModel model = defaults();
+        model.setValue("nte_max_cost", "70");
+        model.setValue("nte_max_cost", "700");
+        assertTrue(model.resetKey("nte_max_cost"));
+        model.setValue("nte_max_cost", "5");
+
+        assertTrue(model.undo());
+        assertEquals(ETConfigSchema.defaultOf("nte_max_cost"), model.value("nte_max_cost"));
+        assertTrue(model.undo());
+        assertEquals("700", model.value("nte_max_cost"));
+        assertTrue(model.undo());
+        assertFalse(model.isDirty());
+    }
+
+    @Test
+    void typedTextLastsUntilTheDraftChanges() {
+        ETConfigScreenModel model = defaults();
+        model.setValue("nte_max_cost", "500");
+        model.setTyped("nte_max_cost", "500x");
+        assertEquals("500x", model.typedText("nte_max_cost"));
+
+        model.resetKey("nte_max_cost");
+        assertEquals(ETConfigSchema.defaultOf("nte_max_cost"), model.typedText("nte_max_cost"));
+        model.undo();
+        assertEquals("500", model.typedText("nte_max_cost"));
+    }
+
+    @Test
     void worldResetAllOnlyChangesLocalCosmetics() {
         Map<String, String> local = new LinkedHashMap<>(ETConfigSchema.defaults());
         local.put("shiny_name", "true");
