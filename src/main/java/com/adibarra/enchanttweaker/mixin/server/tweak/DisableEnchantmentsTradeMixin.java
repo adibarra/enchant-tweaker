@@ -36,7 +36,7 @@ public abstract class DisableEnchantmentsTradeMixin {
         Optional<RegistryEntry<Enchantment>> picked = original.call(registry, tag, random);
         if (picked.isEmpty() || !ADUtils.isDisabled(picked.get().value()))
             return picked;
-        return Util.getRandomOrEmpty(registry.getEntryList(tag).stream().flatMap(RegistryEntryList::stream)
+        return Util.getRandomOrEmpty(registry.getOptional(tag).stream().flatMap(RegistryEntryList::stream)
             .filter(entry -> !ADUtils.isDisabled(entry.value())).toList(), random);
     }
 }

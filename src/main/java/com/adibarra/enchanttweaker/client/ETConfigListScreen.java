@@ -111,15 +111,13 @@ final class ETConfigListScreen extends Screen {
     /** vanilla enchantments for the title screen, where no world is loaded */
     private static final class Vanilla {
         static final RegistryWrapper<Enchantment> ENCHANTMENTS = BuiltinRegistries.createWrapperLookup()
-            .getWrapperOrThrow(RegistryKeys.ENCHANTMENT);
+            .getOrThrow(RegistryKeys.ENCHANTMENT);
     }
 
     /** the enchantments of the current world, or the vanilla ones without one */
     private static RegistryWrapper<Enchantment> registry() {
         ClientWorld world = MinecraftClient.getInstance().world;
-        return world == null
-            ? Vanilla.ENCHANTMENTS
-            : world.getRegistryManager().getWrapperOrThrow(RegistryKeys.ENCHANTMENT);
+        return world == null ? Vanilla.ENCHANTMENTS : world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT);
     }
 
     /** add the minecraft namespace to bare IDs */
@@ -158,9 +156,8 @@ final class ETConfigListScreen extends Screen {
     /** vanilla damage types, built once from the bundled registries */
     private static List<Choice> damageTypes() {
         if (damageTypes == null) {
-            damageTypes = BuiltinRegistries.createWrapperLookup().getWrapperOrThrow(RegistryKeys.DAMAGE_TYPE)
-                .streamKeys().map(RegistryKey::getValue)
-                .map(id -> new Choice(id.toString(), Text.literal(shortId(id.toString()))))
+            damageTypes = BuiltinRegistries.createWrapperLookup().getOrThrow(RegistryKeys.DAMAGE_TYPE).streamKeys()
+                .map(RegistryKey::getValue).map(id -> new Choice(id.toString(), Text.literal(shortId(id.toString()))))
                 .sorted(Comparator.comparing(Choice::id)).toList();
         }
         return damageTypes;

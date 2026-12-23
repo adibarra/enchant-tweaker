@@ -12,7 +12,7 @@ import net.minecraft.world.gen.WorldPresets;
 import net.minecraft.world.level.LevelInfo;
 
 /**
- * drives the client tests that GameTests can't reach on 1.21.1. it covers the
+ * drives the client tests that GameTests can't reach on 1.21.2. it covers the
  * config screen through real mouse and keyboard input in a wide and a narrow
  * window, item tooltips, creative search tab books and any installed recipe
  * viewer. run ./gradlew runClientTest, which opens a game window, makes a
@@ -70,7 +70,7 @@ public final class ClientTestDriver implements ClientModInitializer {
     /** make a peaceful creative world with cheats on */
     private void createWorld(MinecraftClient client) {
         String name = "clienttest-" + System.currentTimeMillis();
-        GameRules rules = new GameRules();
+        GameRules rules = new GameRules(DataConfiguration.SAFE_MODE.enabledFeatures());
         LevelInfo info = new LevelInfo(name, GameMode.CREATIVE, false, Difficulty.PEACEFUL, true, rules,
             DataConfiguration.SAFE_MODE);
         GeneratorOptions options = new GeneratorOptions(1L, false, false);

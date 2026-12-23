@@ -339,9 +339,9 @@ public class EnhancedExperienceGameTest implements ETGameTest {
             Box searchBox = zombie.getBoundingBox().expand(3.0);
             world.getEntitiesByClass(ExperienceOrbEntity.class, searchBox, e -> true).forEach(e -> e.discard());
 
-            Method dropXp = LivingEntity.class.getDeclaredMethod("dropXp", Entity.class);
+            Method dropXp = LivingEntity.class.getDeclaredMethod("dropXp", ServerWorld.class, Entity.class);
             dropXp.setAccessible(true);
-            dropXp.invoke(zombie, killer);
+            dropXp.invoke(zombie, world, killer);
 
             Field pickingCount = ExperienceOrbEntity.class.getDeclaredField("pickingCount");
             pickingCount.setAccessible(true);

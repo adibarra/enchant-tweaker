@@ -23,7 +23,7 @@
 - Add list of enchantment pairs that can be combined (`compatible_enchantments_enabled`)
 - Add enchantment disabling (`disable_enchantments_enabled`)
 - Add `#enchanttweaker:disabled` enchantment tag for datapacks
-- Show max levels and disabled enchantments in EMI, REI, and JEI
+- Show max levels and disabled enchantments in REI
 - Add multiplicative Protection, Fire Protection, and Blast Protection scaling
 - Add per-damage-type Protection bypass (`protection_bypass_enabled`)
 - Add configurable free-arrow rate for More Infinity (`more_infinity_pct`)
@@ -50,7 +50,7 @@
 
 ### Changed
 
-- Require Minecraft 1.21.1 and Java 21
+- Require Minecraft 1.21.2 and Java 21
 - New mod icon
 
 ## 1.5.0

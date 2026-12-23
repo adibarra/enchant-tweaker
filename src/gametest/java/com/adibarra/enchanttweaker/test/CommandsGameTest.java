@@ -483,7 +483,7 @@ public class CommandsGameTest implements FabricGameTest {
         }
         List<String> enchants = ValueSuggestion.candidatesFor("disable_enchantments", rm);
         helper.assertTrue(enchants.contains("sharpness"), "enchantment candidates should contain 'sharpness'");
-        List<String> expectedEnchantments = rm.get(RegistryKeys.ENCHANTMENT).getIds().stream()
+        List<String> expectedEnchantments = rm.getOrThrow(RegistryKeys.ENCHANTMENT).getIds().stream()
             .map(id -> Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()) ? id.getPath() : id.toString()).sorted()
             .toList();
         helper.assertTrue(enchants.equals(expectedEnchantments),

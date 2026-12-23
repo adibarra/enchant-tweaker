@@ -33,7 +33,7 @@ Editing settings from the title screen changes the config for all worlds. In a s
 
 Turning the entire mod on or off (`mod_enabled`) requires a restart. Everything else applies right away.
 
-With EMI, REI, or JEI installed, enchanted books in their item lists follow your max levels, leave out disabled enchantments, and update when the settings change.
+With REI installed, enchanted books in its item list follow your max levels, leave out disabled enchantments, and update when the settings change.
 
 ### Per-World Settings
 A world can have its own settings. In a singleplayer world, open the config screen and switch "All worlds" to "This world only", or run `/et world create`. This copies your current settings into `<world>/serverconfig/enchant-tweaker.properties`, and from then on that world uses its own copy. Changes to one don't affect the other.

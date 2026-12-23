@@ -21,7 +21,7 @@ import com.adibarra.utils.ADUtils;
 public abstract class BowInfinityFixMixin {
 
     @ModifyExpressionValue(
-        method = "use(Lnet/minecraft/world/World;Lnet/minecraft/entity/player/PlayerEntity;Lnet/minecraft/util/Hand;)Lnet/minecraft/util/TypedActionResult;",
+        method = "use(Lnet/minecraft/world/World;Lnet/minecraft/entity/player/PlayerEntity;Lnet/minecraft/util/Hand;)Lnet/minecraft/util/ActionResult;",
         at = @At(
             ordinal = 0,
             value = "INVOKE",
@@ -34,7 +34,7 @@ public abstract class BowInfinityFixMixin {
 
     /** the draw-gate fix above only allows `use()` to start drawing the bow */
     @ModifyExpressionValue(
-        method = "onStoppedUsing(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;Lnet/minecraft/entity/LivingEntity;I)V",
+        method = "onStoppedUsing(Lnet/minecraft/item/ItemStack;Lnet/minecraft/world/World;Lnet/minecraft/entity/LivingEntity;I)Z",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/entity/player/PlayerEntity;getProjectileType(Lnet/minecraft/item/ItemStack;)Lnet/minecraft/item/ItemStack;"))

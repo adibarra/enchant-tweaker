@@ -13,8 +13,8 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.context.LootContext;
-import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.loot.context.LootContextTypes;
+import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.loot.function.EnchantRandomlyLootFunction;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -95,8 +95,7 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsExplicitLootList(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "swift_sneak");
-        LootContextParameterSet parameters = new LootContextParameterSet.Builder(helper.getWorld())
-            .build(LootContextTypes.EMPTY);
+        LootWorldContext parameters = new LootWorldContext.Builder(helper.getWorld()).build(LootContextTypes.EMPTY);
         LootContext context = new LootContext.Builder(parameters).random(1).build(Optional.empty());
         LootFunction function = EnchantRandomlyLootFunction.create().option(Enchants.SWIFT_SNEAK).build();
         ItemStack result = function.apply(new ItemStack(Items.BOOK), context);

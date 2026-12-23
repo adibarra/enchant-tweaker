@@ -49,8 +49,8 @@ final class ItemChecks {
 
     /** an enchantment as the open world has it */
     static RegistryEntry<Enchantment> entry(RegistryKey<Enchantment> enchantment) {
-        return MinecraftClient.getInstance().world.getRegistryManager().get(RegistryKeys.ENCHANTMENT)
-            .entryOf(enchantment);
+        return MinecraftClient.getInstance().world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT)
+            .getOrThrow(enchantment);
     }
 
     /** the stored book levels of an enchantment among some stacks */

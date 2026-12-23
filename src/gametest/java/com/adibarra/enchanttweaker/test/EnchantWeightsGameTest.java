@@ -11,8 +11,8 @@ import net.minecraft.enchantment.EnchantmentLevelEntry;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.context.LootContext;
-import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.loot.context.LootContextTypes;
+import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.loot.function.EnchantRandomlyLootFunction;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -29,7 +29,7 @@ public class EnchantWeightsGameTest implements ETGameTest {
         List<List<EnchantmentLevelEntry>> rolls = new ArrayList<>();
         for (int seed = 0; seed < ROLLS; seed++)
             rolls.add(EnchantmentHelper.generateEnchantments(Random.create(seed), new ItemStack(Items.DIAMOND_SWORD),
-                30, Enchants.registry().getEntryList(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow().stream()));
+                30, Enchants.registry().getOptional(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow().stream()));
         return rolls;
     }
 
@@ -110,8 +110,7 @@ public class EnchantWeightsGameTest implements ETGameTest {
     public void zeroWeightStillComesFromEvenLoot(TestContext helper) {
         ETTestHelper.setConfig(Map.of("enchant_weights_enabled", "true", "weight_unbreaking", "0",
             "disable_enchantments_enabled", "false", "capmod_enabled", "false"));
-        LootContextParameterSet parameters = new LootContextParameterSet.Builder(helper.getWorld())
-            .build(LootContextTypes.EMPTY);
+        LootWorldContext parameters = new LootWorldContext.Builder(helper.getWorld()).build(LootContextTypes.EMPTY);
         LootFunction function = EnchantRandomlyLootFunction.create().build();
         int unbreaking = 0;
         for (int seed = 0; seed < ROLLS; seed++) {

@@ -56,10 +56,10 @@ final class Enchants {
     static final RegistryEntry<Enchantment> VANISHING_CURSE = of(Enchantments.VANISHING_CURSE);
 
     static Registry<Enchantment> registry() {
-        return ETTestHelper.server.getRegistryManager().get(RegistryKeys.ENCHANTMENT);
+        return ETTestHelper.server.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT);
     }
 
     static RegistryEntry<Enchantment> of(RegistryKey<Enchantment> key) {
-        return registry().entryOf(key);
+        return registry().getOrThrow(key);
     }
 }

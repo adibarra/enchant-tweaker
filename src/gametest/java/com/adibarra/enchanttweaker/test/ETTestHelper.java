@@ -29,7 +29,6 @@ import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.TridentEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.CrossbowItem;
-import net.minecraft.item.EnchantedBookItem;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -184,7 +183,7 @@ class ETTestHelper {
 
     /** creates an enchanted book with one stored enchantment */
     static ItemStack enchantedBook(RegistryEntry<Enchantment> enchantment, int level) {
-        return EnchantedBookItem.forEnchantment(new EnchantmentLevelEntry(enchantment, level));
+        return EnchantmentHelper.getEnchantedBookWith(new EnchantmentLevelEntry(enchantment, level));
     }
 
     /** combines two stacks through a real anvil and gets its output */
@@ -404,7 +403,7 @@ class ETTestHelper {
     /** what an enchanting table can offer on an item at a power */
     static List<EnchantmentLevelEntry> tableEntries(ItemStack stack, int power) {
         return EnchantmentHelper.getPossibleEntries(power, stack,
-            Enchants.registry().getEntryList(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow().stream());
+            Enchants.registry().getOptional(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow().stream());
     }
 
     /** whether random enchanting can still pick an enchantment for a book */

@@ -24,6 +24,7 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
@@ -84,7 +85,8 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
             @Override
             protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
                 super.renderWidget(context, mouseX, mouseY, delta);
-                context.drawGuiTexture(active ? RESET : RESET_DISABLED, getX() + 4, getY() + 3, 12, 14);
+                context.drawGuiTexture(RenderLayer::getGuiTextured, active ? RESET : RESET_DISABLED, getX() + 4,
+                    getY() + 3, 12, 14);
             }
         };
         reset.setTooltip(Tooltip.of(resetHint));
