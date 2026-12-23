@@ -66,7 +66,8 @@ final class ETConfigText {
             String normalized = ETConfigSchema.normalizeValue(key, value);
             if (normalized != null)
                 return uiText(Boolean.parseBoolean(normalized) ? "value.on" : "value.off");
-        } else if (type == ETConfigSchema.ValueType.LIST && value.isBlank()) {
+        } else if ((type == ETConfigSchema.ValueType.LIST || type == ETConfigSchema.ValueType.PAIRS)
+            && value.isBlank()) {
             return uiText("value.empty");
         } else if (!value.isEmpty()) {
             return Text.literal(value);

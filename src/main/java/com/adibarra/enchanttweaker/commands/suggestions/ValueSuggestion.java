@@ -24,7 +24,8 @@ public final class ValueSuggestion {
     }
 
     /**
-     * suggests values for a key, completing only the last entry of a list value
+     * suggests values for a key, completing only the last entry of a list value or
+     * the last id of a pair list
      *
      * @param key
      *            the config key
@@ -39,8 +40,10 @@ public final class ValueSuggestion {
         List<String> candidates = candidatesFor(key, registryManager);
         String remaining = builder.getRemaining();
         String prefix = "";
-        if (ETConfigSchema.typeOf(key) == ETConfigSchema.ValueType.LIST) {
-            int segmentStart = remaining.lastIndexOf(',') + 1;
+        ETConfigSchema.ValueType type = ETConfigSchema.typeOf(key);
+        if (type == ETConfigSchema.ValueType.LIST || type == ETConfigSchema.ValueType.PAIRS) {
+            int segmentStart = Math.max(remaining.lastIndexOf(','),
+                type == ETConfigSchema.ValueType.PAIRS ? remaining.lastIndexOf('+') : -1) + 1;
             if (segmentStart > 0) {
                 while (segmentStart < remaining.length() && Character.isWhitespace(remaining.charAt(segmentStart)))
                     segmentStart++;
@@ -79,6 +82,7 @@ public final class ValueSuggestion {
                 case "protection_bypass_types" -> registryPaths(registryManager, RegistryKeys.DAMAGE_TYPE);
                 default -> currentAndDefault(key);
             };
+            case PAIRS -> registryPaths(registryManager, RegistryKeys.ENCHANTMENT);
         };
     }
 
