@@ -46,8 +46,8 @@ public abstract class LoyalVoidTridentsMixin extends ProjectileEntity {
         if (this.getOwner() == null)
             return;
 
-        if (this.getY() <= this.getWorld().getBottomY()) {
-            this.setPosition(this.getX(), this.getWorld().getBottomY(), this.getZ());
+        if (this.getY() <= this.getEntityWorld().getBottomY()) {
+            this.setPosition(this.getX(), this.getEntityWorld().getBottomY(), this.getZ());
             this.dealtDamage = true;
             this.setVelocity(0, 0, 0);
         }

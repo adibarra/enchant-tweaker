@@ -50,7 +50,7 @@ public final class AnvilRepairHandler {
             return ActionResult.PASS;
         }
 
-        if (world.isClient)
+        if (world.isClient())
             return ActionResult.SUCCESS;
 
         Block repaired = state.isOf(Blocks.DAMAGED_ANVIL) ? Blocks.CHIPPED_ANVIL : Blocks.ANVIL;

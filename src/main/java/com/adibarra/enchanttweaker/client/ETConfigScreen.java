@@ -21,6 +21,7 @@ import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.TabButtonWidget;
 import net.minecraft.client.gui.widget.TabNavigationWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.text.MutableText;
@@ -394,9 +395,9 @@ public final class ETConfigScreen extends Screen {
      * ctrl+z undoes the last edit
      */
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (hasControlDown() && !hasShiftDown() && !hasAltDown()) {
-            switch (keyCode) {
+    public boolean keyPressed(KeyInput input) {
+        if (input.hasCtrl() && !input.hasShift() && !input.hasAlt()) {
+            switch (input.key()) {
                 case GLFW.GLFW_KEY_F -> {
                     setFocused(search);
                     return true;
@@ -414,7 +415,7 @@ public final class ETConfigScreen extends Screen {
                 }
             }
         }
-        return tabs.trySwitchTabsWithKey(keyCode) || super.keyPressed(keyCode, scanCode, modifiers);
+        return tabs.keyPressed(input) || super.keyPressed(input);
     }
 
     /** reload on config or connection changes and apply queued row refreshes */

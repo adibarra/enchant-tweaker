@@ -1,6 +1,7 @@
 package com.adibarra.clienttest.mixin;
 
 import net.minecraft.client.Mouse;
+import net.minecraft.client.input.MouseInput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
@@ -14,7 +15,7 @@ public interface MouseInvoker {
 
     /** press or release a mouse button */
     @Invoker("onMouseButton")
-    void clienttest$button(long window, int button, int action, int modifiers);
+    void clienttest$button(long window, MouseInput input, int action);
 
     /** turn the mouse wheel */
     @Invoker("onMouseScroll")

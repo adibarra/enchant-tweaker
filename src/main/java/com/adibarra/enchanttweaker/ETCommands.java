@@ -70,7 +70,7 @@ public class ETCommands {
         ServerLifecycleEvents.START_DATA_PACK_RELOAD.register((server, manager) -> {
             Text msg = CommandFeedback.message(List.of(reloadResult(ETConfig.reload(server))));
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-                if (server.getPlayerManager().isOperator(player.getGameProfile()))
+                if (server.getPlayerManager().isOperator(player.getPlayerConfigEntry()))
                     player.sendMessage(msg);
             }
         });

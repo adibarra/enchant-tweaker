@@ -522,7 +522,7 @@ public class EnhancedArmorGameTest implements ETGameTest {
     private static double explosionKnockback(TestContext helper, LivingEntity entity) {
         ETTestHelper.applyEquipment(entity);
         ZombieEntity plain = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
-        plain.setPosition(entity.getPos());
+        plain.setPosition(entity.getEntityPos());
         entity.setVelocity(Vec3d.ZERO);
         plain.setVelocity(Vec3d.ZERO);
         ExplosionBehavior harmless = new ExplosionBehavior() {

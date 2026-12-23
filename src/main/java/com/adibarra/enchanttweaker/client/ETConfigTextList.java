@@ -5,10 +5,12 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
 /** scrollable, narrated text for long details and confirmations */
 @Environment(EnvType.CLIENT)
@@ -52,7 +54,7 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
                 lines.forEach(line -> addEntry(new Line(line)));
         }
         if (!children().isEmpty())
-            setSelected(getEntry(Math.min(selected, children().size() - 1)));
+            setSelected(children().get(Math.min(selected, children().size() - 1)));
         setScrollY(scroll);
     }
 
@@ -76,8 +78,7 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
 
     /** lines are read-only, so selection only drives scrolling and narration */
     @Override
-    protected void drawSelectionHighlight(DrawContext context, int y, int entryWidth, int entryHeight, int borderColor,
-        int fillColor) {
+    protected void drawSelectionHighlight(DrawContext context, Line entry, int color) {
     }
 
     /** outline the whole list while it has keyboard focus */
@@ -85,7 +86,7 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
     public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
         super.renderWidget(context, mouseX, mouseY, delta);
         if (isFocused() && client.getNavigationType().isKeyboard())
-            context.drawBorder(getX(), getY(), getWidth(), getHeight(), 0xFFFFFFFF);
+            context.drawStrokedRectangle(getX(), getY(), getWidth(), getHeight(), 0xFFFFFFFF);
     }
 
     /** one wrapped line with plain-text narration */
@@ -106,9 +107,8 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
 
         /** draw the line with a shadow */
         @Override
-        public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX,
-            int mouseY, boolean hovered, float delta) {
-            context.drawTextWithShadow(client.textRenderer, line, x, y + 1, 0xFFFFFFFF);
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float delta) {
+            context.drawTextWithShadow(client.textRenderer, line, getX(), getContentY() + 1, 0xFFFFFFFF);
         }
 
         /** plain text of the line */
@@ -119,8 +119,8 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
 
         /** select the line on left click */
         @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button != 0)
+        public boolean mouseClicked(Click click, boolean doubled) {
+            if (click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT)
                 return false;
             setSelected(this);
             return true;

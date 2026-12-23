@@ -301,8 +301,10 @@ final class ETConfigListScreen extends Screen {
 
         /** position and draw the checkbox */
         @Override
-        public void render(DrawContext context, int index, int y, int x, int rowWidth, int rowHeight, int mouseX,
-            int mouseY, boolean hovered, float delta) {
+        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float delta) {
+            int x = getX();
+            int y = getContentY();
+            int rowWidth = getWidth();
             checkbox.setPosition(x, y);
             checkbox.render(context, mouseX, mouseY, delta);
             context.drawTextWithShadow(textRenderer, id, x + rowWidth - textRenderer.getWidth(id) - 4, y + 6,

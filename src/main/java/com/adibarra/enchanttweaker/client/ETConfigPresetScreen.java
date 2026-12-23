@@ -16,6 +16,7 @@ import net.minecraft.client.gui.tab.TabManager;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.TabNavigationWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 
 import com.adibarra.enchanttweaker.config.ETConfigPreset;
@@ -113,8 +114,8 @@ final class ETConfigPresetScreen extends Screen {
 
     /** ctrl+tab and ctrl+number switch presets */
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return tabs.trySwitchTabsWithKey(keyCode) || super.keyPressed(keyCode, scanCode, modifiers);
+    public boolean keyPressed(KeyInput input) {
+        return tabs.keyPressed(input) || super.keyPressed(input);
     }
 
     /** refresh the preview when the config changes */

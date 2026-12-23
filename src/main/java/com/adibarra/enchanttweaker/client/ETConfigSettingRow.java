@@ -25,6 +25,7 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
@@ -218,8 +219,10 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
      * tooltip
      */
     @Override
-    public void render(DrawContext context, int index, int y, int x, int rowWidth, int rowHeight, int mouseX,
-        int mouseY, boolean hovered, float delta) {
+    public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float delta) {
+        int x = getX();
+        int y = getContentY();
+        int rowWidth = getWidth();
         int indent = linked ? 12 : 0;
         int labelWidth = rowWidth - editor.getWidth() - RESET_WIDTH - 8;
         if (linked) {
@@ -297,10 +300,10 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
 
         /** arrow keys move exactly one step */
         @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (keyCode != GLFW.GLFW_KEY_LEFT && keyCode != GLFW.GLFW_KEY_RIGHT)
-                return super.keyPressed(keyCode, scanCode, modifiers);
-            long steps = Math.round(value * span / unit) + (keyCode == GLFW.GLFW_KEY_LEFT ? -1 : 1);
+        public boolean keyPressed(KeyInput input) {
+            if (!input.isLeft() && !input.isRight())
+                return super.keyPressed(input);
+            long steps = Math.round(value * span / unit) + (input.isLeft() ? -1 : 1);
             value = Math.clamp(steps * unit / span, 0, 1);
             updateMessage();
             applyValue();
