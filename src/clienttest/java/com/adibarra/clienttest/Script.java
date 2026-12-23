@@ -79,7 +79,7 @@ final class Script {
     /** save the last drawn frame as a numbered screenshot */
     void shot(String name) {
         String file = String.format("%02d-%s-%s.png", ++shots, section, name);
-        ScreenshotRecorder.saveScreenshot(client.runDirectory, file, client.getFramebuffer(), message -> {
+        ScreenshotRecorder.saveScreenshot(client.runDirectory, file, client.getFramebuffer(), 1, message -> {
         });
     }
 

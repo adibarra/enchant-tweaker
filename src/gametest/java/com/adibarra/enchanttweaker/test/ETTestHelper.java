@@ -152,7 +152,7 @@ public class ETTestHelper {
             if (playerManager.getPlayer(player.getUuid()) == player) {
                 playerManager.remove(player);
             } else {
-                ServerWorld world = player.getServerWorld();
+                ServerWorld world = player.getWorld();
                 if (!player.isRemoved() && !world.getPlayers(entity -> entity == player).isEmpty()) {
                     world.removePlayer(player, Entity.RemovalReason.DISCARDED);
                 }

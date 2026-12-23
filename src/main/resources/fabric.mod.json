@@ -21,13 +21,13 @@
   },
   "mixins": ["enchanttweaker.mixins.json"],
   "depends": {
-    "fabricloader": ">=0.16.10",
+    "fabricloader": ">=0.16.13",
     "fabric-api": "*",
     "minecraft": "${minecraft_version}",
     "java": ">=21"
   },
   "suggests": {
-    "modmenu": ">=14.0.0",
-    "roughlyenoughitems": ">=19.0.805"
+    "modmenu": ">=15.0.0",
+    "roughlyenoughitems": ">=20.0.810"
   }
 }

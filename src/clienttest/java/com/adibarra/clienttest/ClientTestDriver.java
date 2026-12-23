@@ -12,7 +12,7 @@ import net.minecraft.world.gen.WorldPresets;
 import net.minecraft.world.level.LevelInfo;
 
 /**
- * drives the client tests that GameTests can't reach on 1.21.5. it covers the
+ * drives the client tests that GameTests can't reach on 1.21.6. it covers the
  * config screen through real mouse and keyboard input in a wide and a narrow
  * window, item tooltips, creative search tab books and any installed recipe
  * viewer. run ./gradlew runClientTest, which opens a game window, makes a
@@ -96,6 +96,7 @@ public final class ClientTestDriver implements ClientModInitializer {
 
     private void stop(MinecraftClient client) {
         phase = Phase.DONE;
+        script.check("the mod's screens draw no invisible text", Input.INVISIBLE.isEmpty(), "" + Input.INVISIBLE);
         script.finish();
         client.scheduleStop();
     }

@@ -38,6 +38,12 @@ final class ETConfigPresetScreen extends Screen {
             return uiText("preset." + preset.id() + ".name");
         }
 
+        /** narrators need no hint beyond the title */
+        @Override
+        public Text getNarratedHint() {
+            return Text.empty();
+        }
+
         /** the preview list is shared by every tab */
         @Override
         public void forEachChild(Consumer<ClickableWidget> consumer) {

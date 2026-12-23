@@ -108,7 +108,7 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
         @Override
         public void render(DrawContext context, int index, int y, int x, int entryWidth, int entryHeight, int mouseX,
             int mouseY, boolean hovered, float delta) {
-            context.drawTextWithShadow(client.textRenderer, line, x, y + 1, 0xFFFFFF);
+            context.drawTextWithShadow(client.textRenderer, line, x, y + 1, 0xFFFFFFFF);
         }
 
         /** plain text of the line */

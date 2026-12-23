@@ -117,7 +117,7 @@ final class ETConfigPatchScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, countLabel, width / 2, 22, 0xA0A0A0);
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, countLabel, width / 2, 22, 0xFFA0A0A0);
     }
 }

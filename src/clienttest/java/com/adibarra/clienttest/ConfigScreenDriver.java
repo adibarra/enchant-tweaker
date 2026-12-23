@@ -22,6 +22,7 @@ import net.minecraft.client.gui.widget.TabButtonWidget;
 import net.minecraft.client.gui.widget.TabNavigationWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.util.Window;
+import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Language;
 
@@ -37,7 +38,7 @@ import com.adibarra.enchanttweaker.config.ETConfigScreenModel;
  */
 final class ConfigScreenDriver {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("enchant-tweaker.properties");
-    private static final int RED = 0xFF5555;
+    private static final int RED = 0xFFFF5555;
 
     private final MinecraftClient client;
     private final Script script;
@@ -74,6 +75,11 @@ final class ConfigScreenDriver {
     /** a setting's name in the current language */
     static String name(String key) {
         return ETConfigSchema.option(key).name().resolve(Language.getInstance()::get);
+    }
+
+    /** the english text of one of the mod's screen labels */
+    static String text(String key) {
+        return Text.translatable("config.enchanttweaker." + key).getString();
     }
 
     /** a value in the saved config file, or null when the key is missing */
