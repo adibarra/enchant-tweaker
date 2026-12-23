@@ -306,6 +306,21 @@ public class CapmodGameTest implements ETGameTest {
         helper.complete();
     }
 
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void capmodEnchantCommandAppliesHighestCap(TestContext helper) {
+        ETTestHelper.setCapmod(true);
+        ETTestHelper.setEnchantCap("sharpness", 255);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
+        player.getInventory().setStack(0, new ItemStack(Items.NETHERITE_SWORD));
+        player.getInventory().selectedSlot = 0;
+        helper.getWorld().getServer().getCommandManager().executeWithPrefix(player.getCommandSource().withLevel(4),
+            "enchant @s minecraft:sharpness 255");
+        int level = EnchantmentHelper.getLevel(Enchantments.SHARPNESS, player.getInventory().getStack(0));
+        helper.assertTrue(level == 255, "Sharpness 255 must apply at the highest cap (got " + level + ")");
+        helper.complete();
+    }
+
     private static int maxOfferedLevel(TestContext helper, Enchantment target, ItemStack stack) {
         FeatureSet features = helper.getWorld().getEnabledFeatures();
         int best = 0;
