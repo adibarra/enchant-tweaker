@@ -146,6 +146,9 @@ final class ETConfigOptions {
         for (EnchantmentOption enchantment : ENCHANTMENTS)
             add(options, tradeOption("trade_" + enchantment.path(), "minecraft:" + enchantment.path(),
                 enchantmentName(enchantment.path())));
+        flag(options, "book_price_enabled", false, category, "mod_enabled", null);
+        decimal(options, "book_price_multiplier", 1.0, category, 0, 10, "multiplier", "book_price_enabled", null);
+        integer(options, "book_price_max", 64, category, 1, 64, "emeralds", "book_price_enabled", null);
 
         category = "modify_max_enchantment_levels";
         flag(options, "capmod_enabled", false, category, "mod_enabled", null);
