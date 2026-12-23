@@ -45,6 +45,26 @@ import com.adibarra.enchanttweaker.config.ETConfigScreenModel;
  */
 @Environment(EnvType.CLIENT)
 final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRow> {
+    private static final int RESET_WIDTH = 20;
+    private static final Identifier RESET = new Identifier("enchanttweaker", "reset");
+    private static final Identifier RESET_DISABLED = new Identifier("enchanttweaker", "reset_disabled");
+
+    final String key;
+    final String parent;
+    final boolean child;
+    final List<ClickableWidget> widgets;
+    boolean linked;
+    boolean last;
+    private final ETConfigScreen screen;
+    private final ETConfigScreenModel model;
+    private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+    private final boolean available;
+    private final ClickableWidget editor;
+    private final ButtonWidget reset;
+    private Text label;
+    private List<Text> details;
+    private List<OrderedText> tooltip;
+
     ETConfigSettingRow(ETConfigScreen screen, String key) {
         this.screen = screen;
         this.key = key;
@@ -70,26 +90,6 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
         widgets = List.of(editor, reset);
         updateState();
     }
-
-    private static final int RESET_WIDTH = 20;
-    private static final Identifier RESET = new Identifier("enchanttweaker", "reset");
-    private static final Identifier RESET_DISABLED = new Identifier("enchanttweaker", "reset_disabled");
-
-    final String key;
-    final String parent;
-    final boolean child;
-    final List<ClickableWidget> widgets;
-    boolean linked;
-    boolean last;
-    private final ETConfigScreen screen;
-    private final ETConfigScreenModel model;
-    private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-    private final boolean available;
-    private final ClickableWidget editor;
-    private final ButtonWidget reset;
-    private Text label;
-    private List<Text> details;
-    private List<OrderedText> tooltip;
 
     /** build the editor and reset button */
 

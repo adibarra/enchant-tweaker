@@ -17,6 +17,10 @@ import com.adibarra.enchanttweaker.ETConfig;
  */
 @Environment(EnvType.CLIENT)
 public final class ETViewerSync {
+    private final BooleanSupplier idle;
+    private final Runnable refresh;
+    private volatile long revision = -1;
+
     /**
      * watches the settings for one viewer from join to disconnect
      *
@@ -31,10 +35,6 @@ public final class ETViewerSync {
         ClientPlayConnectionEvents.INIT.register((handler, client) -> revision = -1);
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
-
-    private final BooleanSupplier idle;
-    private final Runnable refresh;
-    private volatile long revision = -1;
 
     /** records the settings the viewer is about to read */
     public void indexing() {
