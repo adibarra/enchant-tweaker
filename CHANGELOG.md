@@ -14,8 +14,13 @@
 - Keep `/et` commands available when the mod is disabled at startup
 - Add anvil repair with iron (`anvil_repair`)
 - Add grindstone disenchanting into books (`grindstone_disenchant`)
+- Add grindstone curse removal for a level cost (`grindstone_remove_curses`)
 - Add linear XP scaling (`xp_scaling`)
 - Add per-enchantment villager trade limits (`villager_trade_limits`)
+- Add librarian book price multiplier and maximum (`book_price_enabled`)
+- Add option for enchanting tables to roll raised max levels (`capmod_table_levels`)
+- Add per-enchantment rarity for enchanting tables and enchanted loot (`enchant_weights_enabled`)
+- Add list of enchantment pairs that can be combined (`compatible_enchantments_enabled`)
 - Add enchantment disabling (`disable_enchantments_enabled`)
 - Add `#enchanttweaker:disabled` enchantment tag for datapacks
 - Show max levels and disabled enchantments in EMI, REI, and JEI
@@ -28,6 +33,7 @@
 - Show Roman numerals above level X (`roman_numerals`)
 - Make enhanced enchantment formulas configurable
 - Support namespaced enchantment IDs for modded enchantments
+- Make setting names and descriptions translatable
 
 ### Fixed
 
