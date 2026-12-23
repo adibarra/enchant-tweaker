@@ -11,6 +11,7 @@
     "server.anvil.PriorWorkFreeMixin",
     "server.anvil.SturdyAnvilsMixin",
     "server.capmod.CapmodMixin",
+    "server.capmod.CapmodTableLevelsMixin",
     "server.grindstone.GrindstoneDisenchantMixin",
     "server.grindstone.GrindstoneInputSlotMixin",
     "server.grindstone.GrindstoneOutputSlotMixin",

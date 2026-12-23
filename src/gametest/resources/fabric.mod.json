@@ -7,6 +7,7 @@
   "entrypoints": {
     "fabric-gametest": [
       "com.adibarra.enchanttweaker.test.CapmodGameTest",
+      "com.adibarra.enchanttweaker.test.CapmodTableLevelsGameTest",
       "com.adibarra.enchanttweaker.test.AnvilStaleResultGameTest",
       "com.adibarra.enchanttweaker.test.CheapNamesGameTest",
       "com.adibarra.enchanttweaker.test.NotTooExpensiveGameTest",
