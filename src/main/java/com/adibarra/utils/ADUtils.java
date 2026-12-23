@@ -1,6 +1,7 @@
 package com.adibarra.utils;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import net.minecraft.enchantment.Enchantment;
@@ -17,12 +18,16 @@ public class ADUtils {
         new Identifier("enchanttweaker", "disabled"));
 
     private static volatile ParsedIds disabledCache = new ParsedIds("", Set.of());
+    private static volatile ParsedPairs compatibleCache = new ParsedPairs("", Set.of());
 
     private ADUtils() {
         throw new IllegalStateException("Utility class. Do not instantiate.");
     }
 
     private record ParsedIds(String raw, Set<Identifier> ids) {
+    }
+
+    private record ParsedPairs(String raw, Set<List<Identifier>> pairs) {
     }
 
     /**
@@ -58,6 +63,55 @@ public class ADUtils {
             disabledCache = cached;
         }
         return cached.ids();
+    }
+
+    /**
+     * parses comma-separated a+b pairs where bare names mean the minecraft
+     * namespace, storing each pair in both orders
+     *
+     * @param raw
+     *            the comma-separated pairs
+     * @return the parsed pairs, skipping malformed entries and pairs of one id
+     */
+    private static Set<List<Identifier>> parsePairs(String raw) {
+        Set<List<Identifier>> pairs = new HashSet<>();
+        for (String entry : raw.split(",")) {
+            String[] ids = entry.split("\\+");
+            if (ids.length != 2)
+                continue;
+            Identifier first = Identifier.tryParse(ids[0].trim());
+            Identifier second = Identifier.tryParse(ids[1].trim());
+            if (first != null && second != null && !first.equals(second)) {
+                pairs.add(List.of(first, second));
+                pairs.add(List.of(second, first));
+            }
+        }
+        return Set.copyOf(pairs);
+    }
+
+    /**
+     * checks whether the config lists two enchantments as a compatible pair
+     *
+     * @param first
+     *            one enchantment
+     * @param second
+     *            the other enchantment
+     * @return true if the pair is listed in either order and the feature is on
+     */
+    public static boolean areCompatible(Enchantment first, Enchantment second) {
+        if (!ETConfig.enabled("compatible_enchantments_enabled"))
+            return false;
+        String raw = ETConfig.getOrDefault("compatible_enchantments", "");
+        ParsedPairs cached = compatibleCache;
+        if (!cached.raw().equals(raw)) {
+            cached = new ParsedPairs(raw, parsePairs(raw));
+            compatibleCache = cached;
+        }
+        if (cached.pairs().isEmpty())
+            return false;
+        Identifier firstId = Registries.ENCHANTMENT.getId(first);
+        Identifier secondId = Registries.ENCHANTMENT.getId(second);
+        return firstId != null && secondId != null && cached.pairs().contains(List.of(firstId, secondId));
     }
 
     /**

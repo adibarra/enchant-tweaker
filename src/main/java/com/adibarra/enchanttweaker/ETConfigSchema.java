@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 public final class ETConfigSchema {
 
     public enum ValueType {
-        BOOLEAN, INTEGER, DECIMAL, LIST
+        BOOLEAN, INTEGER, DECIMAL, LIST, PAIRS
     }
 
     public enum Scope {
@@ -206,7 +206,7 @@ public final class ETConfigSchema {
 
     /**
      * canonicalizes typed input, valid identifier-list text is returned without
-     * rewriting its content
+     * rewriting its content and pair lists get trimmed spacing
      */
     public static String normalizeValue(String key, String value) {
         Option option = option(key);
@@ -253,6 +253,7 @@ public final class ETConfigSchema {
                     yield Double.toString(number == 0 ? 0 : number);
                 }
                 case LIST -> validIdentifiers(value) ? raw : clamp ? salvageIdentifiers(raw) : null;
+                case PAIRS -> pairs(value, clamp);
             };
         } catch (NumberFormatException e) {
             return null;
@@ -267,6 +268,25 @@ public final class ETConfigSchema {
                 return false;
         }
         return true;
+    }
+
+    /**
+     * tidies comma-separated a+b pairs, dropping bad pairs when salvaging and
+     * rejecting the whole text otherwise
+     */
+    private static String pairs(String value, boolean salvage) {
+        if (value.isEmpty())
+            return "";
+        List<String> valid = new ArrayList<>();
+        for (String entry : value.split(",", -1)) {
+            String[] ids = entry.split("\\+", -1);
+            if (ids.length == 2 && IDENTIFIER.matcher(ids[0].trim()).matches()
+                && IDENTIFIER.matcher(ids[1].trim()).matches())
+                valid.add(ids[0].trim() + "+" + ids[1].trim());
+            else if (!salvage)
+                return null;
+        }
+        return String.join(", ", valid);
     }
 
     private static String salvageIdentifiers(String raw) {
@@ -293,6 +313,8 @@ public final class ETConfigSchema {
                 "a whole number from " + option.minimum().longValue() + " to " + option.maximum().longValue() + unit;
             case DECIMAL -> decimalRange(option.minimum(), option.maximum()) + unit;
             case LIST -> "lowercase IDs separated by commas, such as mending or example:frost, or leave it empty";
+            case PAIRS -> "pairs of lowercase IDs joined by + and separated by commas, such as sharpness+smite, "
+                + "or leave it empty";
         };
     }
 

@@ -117,6 +117,8 @@ final class ETConfigOptions {
             null);
         flag(options, "god_armor", false, category, "mod_enabled", null);
         flag(options, "god_weapons", false, category, "mod_enabled", null);
+        flag(options, "compatible_enchantments_enabled", false, category, "mod_enabled", null);
+        pairs(options, "compatible_enchantments", category, "compatible_enchantments_enabled");
         flag(options, "infinite_mending", false, category, "mod_enabled", null);
         flag(options, "no_mending_unbreaking", false, category, "mod_enabled", null);
         flag(options, "loyal_void_tridents", false, category, "mod_enabled", null);
@@ -226,6 +228,11 @@ final class ETConfigOptions {
 
     private static void list(Map<String, Option> options, String key, String category, String parent) {
         add(options, new Option(key, ValueType.LIST, "", category, name(key), description(key), null, null, null,
+            Scope.SERVER, false, parent, null));
+    }
+
+    private static void pairs(Map<String, Option> options, String key, String category, String parent) {
+        add(options, new Option(key, ValueType.PAIRS, "", category, name(key), description(key), null, null, null,
             Scope.SERVER, false, parent, null));
     }
 }

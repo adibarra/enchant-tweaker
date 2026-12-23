@@ -18,6 +18,7 @@
       "com.adibarra.enchanttweaker.test.TweakGameTest",
       "com.adibarra.enchanttweaker.test.XpScalingGameTest",
       "com.adibarra.enchanttweaker.test.DisableEnchantmentsGameTest",
+      "com.adibarra.enchanttweaker.test.CompatibleEnchantmentsGameTest",
       "com.adibarra.enchanttweaker.test.EnforceExistingGameTest",
       "com.adibarra.enchanttweaker.test.TradeLimitsGameTest",
       "com.adibarra.enchanttweaker.test.EnchantCompatibilityGameTest",

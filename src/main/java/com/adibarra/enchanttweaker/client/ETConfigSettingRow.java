@@ -96,7 +96,8 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
 
     /**
      * a coloured toggle for booleans, a picker for ID lists, a slider for short
-     * number ranges and a validated text field for everything else
+     * number ranges and a validated text field for everything else, including
+     * enchantment pairs
      */
     private ClickableWidget editor() {
         Option option = ETConfigSchema.option(key);
@@ -121,7 +122,8 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
                 .size(width, 20).narrationSupplier(supplier -> optionName(key).append(": ").append(supplier.get()))
                 .build();
         }
-        if (option.maximum() - option.minimum() <= (option.type() == ValueType.INTEGER ? 1000 : 1))
+        if (option.type() != ValueType.PAIRS
+            && option.maximum() - option.minimum() <= (option.type() == ValueType.INTEGER ? 1000 : 1))
             return new OptionSlider(option, value, width);
         TextFieldWidget field = new TextFieldWidget(textRenderer, 0, 0, width, 20, optionName(key));
         field.setMaxLength(4096);

@@ -30,6 +30,7 @@
     "server.tweak.AxeWeaponsMixin",
     "server.tweak.BetterMendingMixin",
     "server.tweak.BowLootingMixin",
+    "server.tweak.CompatibleEnchantmentsMixin",
     "server.tweak.BowInfinityFixMixin",
     "server.tweak.DisableEnchantmentsMixin",
     "server.tweak.EnforceExistingMixin",
