@@ -10,14 +10,17 @@ import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
+import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.screen.GrindstoneScreenHandler;
+import net.minecraft.screen.ScreenHandlerContext;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -48,6 +51,9 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
     Inventory input;
 
     @Unique
+    private DynamicRegistryManager enchanttweaker$registries;
+
+    @Unique
     private int enchanttweaker$bookSlot = -1;
 
     @Unique
@@ -61,6 +67,14 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
 
     @Unique
     private int enchanttweaker$moved;
+
+    @Inject(
+        method = "<init>(ILnet/minecraft/entity/player/PlayerInventory;Lnet/minecraft/screen/ScreenHandlerContext;)V",
+        at = @At("TAIL"))
+    private void enchanttweaker$grindstoneDisenchant$rememberRegistries(int syncId, PlayerInventory inventory,
+        ScreenHandlerContext context, CallbackInfo ci) {
+        enchanttweaker$registries = inventory.player.getRegistryManager();
+    }
 
     @Inject(
         method = "updateResult()V",
@@ -89,12 +103,12 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
         ItemStack source = input.getStack(1 - bookSlot);
         boolean splitBook = source.isOf(Items.ENCHANTED_BOOK);
         ItemEnchantmentsComponent enchantments = EnchantmentHelper.getEnchantments(source);
-        Enchantment split = splitBook ? enchanttweaker$topOfTooltip(enchantments) : null;
+        RegistryEntry<Enchantment> split = splitBook ? enchanttweaker$topOfTooltip(enchantments) : null;
         ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(
             ItemEnchantmentsComponent.DEFAULT);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentsMap()) {
-            Enchantment enchantment = entry.getKey().value();
-            if (splitBook ? enchantment == split : !enchantment.isCursed())
+        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentEntries()) {
+            RegistryEntry<Enchantment> enchantment = entry.getKey();
+            if (splitBook ? enchantment.equals(split) : !enchantment.isIn(EnchantmentTags.CURSE))
                 builder.add(enchantment, entry.getIntValue());
         }
         ItemEnchantmentsComponent moved = builder.build();
@@ -117,10 +131,10 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
 
     /** the enchantment the game lists first in the tooltip */
     @Unique
-    private static Enchantment enchanttweaker$topOfTooltip(ItemEnchantmentsComponent enchantments) {
-        return Registries.ENCHANTMENT.getEntryList(EnchantmentTags.TOOLTIP_ORDER).stream()
-            .flatMap(RegistryEntryList::stream).filter(enchantments.getEnchantments()::contains).findFirst()
-            .orElseGet(() -> enchantments.getEnchantments().iterator().next()).value();
+    private RegistryEntry<Enchantment> enchanttweaker$topOfTooltip(ItemEnchantmentsComponent enchantments) {
+        return enchanttweaker$registries.get(RegistryKeys.ENCHANTMENT).getEntryList(EnchantmentTags.TOOLTIP_ORDER)
+            .stream().flatMap(RegistryEntryList::stream).filter(enchantments.getEnchantments()::contains).findFirst()
+            .orElseGet(() -> enchantments.getEnchantments().iterator().next());
     }
 
     @Unique
@@ -129,7 +143,7 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
         ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(
             EnchantmentHelper.getEnchantments(source));
         builder.remove(
-            enchantment -> moved.getLevel(enchantment.value()) > 0 || removeCurses && enchantment.value().isCursed());
+            enchantment -> moved.getLevel(enchantment) > 0 || removeCurses && enchantment.isIn(EnchantmentTags.CURSE));
         ItemEnchantmentsComponent remaining = builder.build();
         boolean book = source.isOf(Items.ENCHANTED_BOOK);
         if (book && remaining.isEmpty()) {
@@ -149,7 +163,7 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
     @Unique
     private static int enchanttweaker$countCurses(ItemStack stack) {
         return (int) EnchantmentHelper.getEnchantments(stack).getEnchantments().stream()
-            .filter(enchantment -> enchantment.value().isCursed()).count();
+            .filter(enchantment -> enchantment.isIn(EnchantmentTags.CURSE)).count();
     }
 
     @WrapOperation(
@@ -163,7 +177,7 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
             return original.call(stack, applier);
         enchanttweaker$curses = enchanttweaker$countCurses(stack);
         return original.call(stack,
-            applier.andThen(builder -> builder.remove(enchantment -> enchantment.value().isCursed())));
+            applier.andThen(builder -> builder.remove(enchantment -> enchantment.isIn(EnchantmentTags.CURSE))));
     }
 
     @Inject(

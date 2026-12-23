@@ -12,7 +12,7 @@ import net.minecraft.world.gen.WorldPresets;
 import net.minecraft.world.level.LevelInfo;
 
 /**
- * drives the client tests that GameTests can't reach on 1.20.6. it covers the
+ * drives the client tests that GameTests can't reach on 1.21. it covers the
  * config screen through real mouse and keyboard input in a wide and a narrow
  * window, item tooltips, creative search tab books and any installed recipe
  * viewer. run ./gradlew runClientTest, which opens a game window, makes a
@@ -26,12 +26,12 @@ public final class ClientTestDriver implements ClientModInitializer {
     private static final int SETUP_TICKS = 20 * 180;
 
     private Script script;
-    private Phase phase = Phase.TITLE;
+    private Phase phase = Phase.LOADING;
     private int waited;
 
     /** how far the run has got */
     private enum Phase {
-        TITLE, JOINING, RUNNING, DONE
+        LOADING, TITLE, JOINING, RUNNING, DONE
     }
 
     /** start watching client ticks */
@@ -43,13 +43,15 @@ public final class ClientTestDriver implements ClientModInitializer {
     private void tick(MinecraftClient client) {
         if (script == null)
             script = new Script(client);
-        if (phase == Phase.TITLE && client.getOverlay() == null && client.currentScreen != null)
+        if (phase == Phase.LOADING && client.getOverlay() == null && client.currentScreen != null)
+            checkTitle(client);
+        else if (phase == Phase.TITLE && script.tick())
             createWorld(client);
         else if (phase == Phase.JOINING && inWorld(client))
             start(client);
         else if (phase == Phase.RUNNING && script.tick())
             stop(client);
-        else if ((phase == Phase.TITLE || phase == Phase.JOINING) && ++waited > SETUP_TICKS)
+        else if ((phase == Phase.LOADING || phase == Phase.JOINING) && ++waited > SETUP_TICKS)
             giveUp(client);
     }
 
@@ -57,9 +59,16 @@ public final class ClientTestDriver implements ClientModInitializer {
         return client.world != null && client.player != null && client.currentScreen == null;
     }
 
+    /** queue the checks that need no world */
+    private void checkTitle(MinecraftClient client) {
+        phase = Phase.TITLE;
+        client.options.pauseOnLostFocus = false;
+        Input input = new Input(client);
+        new PickerChecks(client, script, input, new ConfigScreenDriver(client, script, input)).plan("title");
+    }
+
     /** make a peaceful creative world with cheats on */
     private void createWorld(MinecraftClient client) {
-        client.options.pauseOnLostFocus = false;
         String name = "clienttest-" + System.currentTimeMillis();
         GameRules rules = new GameRules();
         LevelInfo info = new LevelInfo(name, GameMode.CREATIVE, false, Difficulty.PEACEFUL, true, rules,
@@ -81,6 +90,7 @@ public final class ClientTestDriver implements ClientModInitializer {
             "world " + client.world.getRegistryKey().getValue()));
         screen.plan(Layout.WIDE);
         screen.plan(Layout.NARROW);
+        new PickerChecks(client, script, input, config).plan("world");
         new ItemChecks(client, script, input, config).plan();
     }
 

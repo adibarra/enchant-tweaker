@@ -1,6 +1,5 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
-import net.minecraft.enchantment.DamageEnchantment;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.ItemStack;
@@ -11,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description allow tridents to be enchanted with fire aspect, knockback, and
@@ -22,7 +22,8 @@ import com.adibarra.enchanttweaker.ETConfig;
 public abstract class TridentWeaponsMixin {
 
     @Inject(
-        method = "isAcceptableItem(Lnet/minecraft/item/ItemStack;)Z",
+        method = {"isAcceptableItem(Lnet/minecraft/item/ItemStack;)Z",
+                "isPrimaryItem(Lnet/minecraft/item/ItemStack;)Z"},
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$tridentWeapons$allowFireAspectKnockbackLooting(ItemStack stack,
@@ -34,21 +35,8 @@ public abstract class TridentWeaponsMixin {
             return;
 
         Enchantment enchantment = (Enchantment) (Object) this;
-        if (enchantment instanceof DamageEnchantment || enchantment == Enchantments.FIRE_ASPECT
-            || enchantment == Enchantments.KNOCKBACK || enchantment == Enchantments.LOOTING) {
-            cir.setReturnValue(true);
-        }
-    }
-
-    @Inject(
-        method = "isPrimaryItem(Lnet/minecraft/item/ItemStack;)Z",
-        at = @At("HEAD"),
-        cancellable = true)
-    private void enchanttweaker$tridentWeapons$allowDamageEnchantmentsAtEnchantingTable(ItemStack stack,
-        CallbackInfoReturnable<Boolean> cir) {
-        if (!ETConfig.enabled("trident_weapons"))
-            return;
-        if (stack.getItem() instanceof TridentItem && (Enchantment) (Object) this instanceof DamageEnchantment) {
+        if (ADUtils.isWeaponDamage(enchantment) || ADUtils.is(enchantment, Enchantments.FIRE_ASPECT)
+            || ADUtils.is(enchantment, Enchantments.KNOCKBACK) || ADUtils.is(enchantment, Enchantments.LOOTING)) {
             cir.setReturnValue(true);
         }
     }

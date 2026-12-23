@@ -2,6 +2,7 @@ package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.registry.entry.RegistryEntry;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -17,9 +18,10 @@ import com.adibarra.utils.ADUtils;
 public abstract class CompatibleEnchantmentsMixin {
 
     @ModifyReturnValue(
-        method = "canCombine(Lnet/minecraft/enchantment/Enchantment;)Z",
+        method = "canBeCombined(Lnet/minecraft/registry/entry/RegistryEntry;Lnet/minecraft/registry/entry/RegistryEntry;)Z",
         at = @At("RETURN"))
-    private boolean enchanttweaker$compatibleEnchantments$allowListedPair(boolean original, Enchantment other) {
-        return original || ADUtils.areCompatible((Enchantment) (Object) this, other);
+    private static boolean enchanttweaker$compatibleEnchantments$allowListedPair(boolean original,
+        RegistryEntry<Enchantment> first, RegistryEntry<Enchantment> second) {
+        return original || ADUtils.areCompatible(first.value(), second.value());
     }
 }

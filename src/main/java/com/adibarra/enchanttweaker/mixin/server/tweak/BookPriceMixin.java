@@ -23,7 +23,7 @@ public abstract class BookPriceMixin {
         at = @At(
             value = "LOAD",
             ordinal = 1),
-        index = 8)
+        index = 4)
     private int enchanttweaker$bookPrice$scale(int price) {
         if (!ETConfig.enabled("book_price_enabled"))
             return price;

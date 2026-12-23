@@ -4,7 +4,6 @@ import java.util.Map;
 
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -31,8 +30,8 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
 
         ItemEnchantmentsComponent result = EnchantmentHelper.getEnchantments(ETTestHelper.resultStack(handler));
         helper.assertTrue(
-            result.getLevel(Enchantments.BINDING_CURSE) == 1 && result.getLevel(Enchantments.VANISHING_CURSE) == 1
-                && result.getLevel(Enchantments.SHARPNESS) == 0,
+            result.getLevel(Enchants.BINDING_CURSE) == 1 && result.getLevel(Enchants.VANISHING_CURSE) == 1
+                && result.getLevel(Enchants.SHARPNESS) == 0,
             "With curse removal off the grindstone must keep both curses and strip only Sharpness");
         ETTestHelper.pickupResult(helper, handler, player);
         helper.assertTrue(player.experienceLevel == 10, "Vanilla grinding must not charge levels");
@@ -135,8 +134,7 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         player.experienceLevel = 5;
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
-        ETTestHelper.placeAndUpdate(handler, ETTestHelper.enchantedBook(Enchantments.VANISHING_CURSE, 1),
-            ItemStack.EMPTY);
+        ETTestHelper.placeAndUpdate(handler, ETTestHelper.enchantedBook(Enchants.VANISHING_CURSE, 1), ItemStack.EMPTY);
 
         helper.assertTrue(ETTestHelper.resultStack(handler).isOf(Items.BOOK),
             "A book holding only a curse must grind into a plain book");
@@ -157,8 +155,7 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
 
         ItemEnchantmentsComponent book = EnchantmentHelper.getEnchantments(ETTestHelper.resultStack(handler));
         helper.assertTrue(
-            book.getLevel(Enchantments.SHARPNESS) == 3
-                && ETTestHelper.enchantCount(ETTestHelper.resultStack(handler)) == 1,
+            book.getLevel(Enchants.SHARPNESS) == 3 && ETTestHelper.enchantCount(ETTestHelper.resultStack(handler)) == 1,
             "The book must carry only Sharpness 3");
         ETTestHelper.pickupResult(helper, handler, player);
         ItemStack kept = ETTestHelper.findInInventory(player, Items.DIAMOND_SWORD);
@@ -209,9 +206,9 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
     /** builds a sword with Sharpness 3, Curse of Binding and Curse of Vanishing */
     private static ItemStack cursedSword() {
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
-        sword.addEnchantment(Enchantments.BINDING_CURSE, 1);
-        sword.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.BINDING_CURSE, 1);
+        sword.addEnchantment(Enchants.VANISHING_CURSE, 1);
         return sword;
     }
 }

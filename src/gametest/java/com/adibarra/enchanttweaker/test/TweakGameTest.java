@@ -5,10 +5,10 @@ import java.util.Map;
 
 import net.minecraft.block.Blocks;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ExperienceOrbEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -16,6 +16,7 @@ import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.TridentEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
@@ -23,7 +24,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
-import net.minecraft.util.math.random.Random;
 import net.minecraft.world.GameMode;
 
 public class TweakGameTest implements ETGameTest {
@@ -31,14 +31,14 @@ public class TweakGameTest implements ETGameTest {
         templateName = EMPTY_STRUCTURE)
     public void betterMendingPreservesInventoryTierPriority(TestContext helper) {
         ETTestHelper.setConfig(Map.of("better_mending", "true", "more_mending", "false"));
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack offhand = new ItemStack(Items.DIAMOND_SWORD);
         ItemStack armor = new ItemStack(Items.DIAMOND_BOOTS);
         ItemStack hotbar = new ItemStack(Items.DIAMOND_PICKAXE);
         ItemStack inventory = new ItemStack(Items.DIAMOND_AXE);
         List<ItemStack> tiers = List.of(offhand, armor, hotbar, inventory);
         for (ItemStack item : tiers) {
-            item.addEnchantment(Enchantments.MENDING, 1);
+            item.addEnchantment(Enchants.MENDING, 1);
             item.setDamage(2);
         }
         player.getInventory().offHand.set(0, offhand);
@@ -65,7 +65,7 @@ public class TweakGameTest implements ETGameTest {
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         ZombieEntity target = EntityType.ZOMBIE.create(world);
         ZombieEntity attacker = EntityType.ZOMBIE.create(world);
-        axe.getItem().postHit(axe, target, attacker);
+        axe.getItem().postDamageEntity(axe, target, attacker);
         helper.assertTrue(axe.getDamage() == 1,
             "Axe should take 1 durability with axes_not_tools enabled (got " + axe.getDamage() + ")");
         helper.complete();
@@ -79,7 +79,7 @@ public class TweakGameTest implements ETGameTest {
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         ZombieEntity target = EntityType.ZOMBIE.create(world);
         ZombieEntity attacker = EntityType.ZOMBIE.create(world);
-        axe.getItem().postHit(axe, target, attacker);
+        axe.getItem().postDamageEntity(axe, target, attacker);
         helper.assertTrue(axe.getDamage() == 2,
             "Axe should take 2 durability with axes_not_tools disabled (got " + axe.getDamage() + ")");
         helper.complete();
@@ -92,10 +92,11 @@ public class TweakGameTest implements ETGameTest {
         ZombieEntity user = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ZombieEntity attacker = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(1, 2, 0));
         ItemStack chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
-        chest.addEnchantment(Enchantments.THORNS, 7);
+        chest.addEnchantment(Enchants.THORNS, 7);
         user.equipStack(EquipmentSlot.CHEST, chest);
         float attackerHealth = attacker.getHealth();
-        EnchantmentHelper.onUserDamaged(user, attacker);
+        EnchantmentHelper.onTargetDamaged(helper.getWorld(), user,
+            helper.getWorld().getDamageSources().mobAttack(attacker));
         helper.assertTrue(attacker.getHealth() < attackerHealth,
             "NoThornsBacklash must still let Thorns hurt the attacker");
         helper.assertTrue(user.getEquippedStack(EquipmentSlot.CHEST).getDamage() == 0,
@@ -110,11 +111,12 @@ public class TweakGameTest implements ETGameTest {
         ZombieEntity user = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ZombieEntity attacker = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(1, 2, 0));
         ItemStack chest = new ItemStack(Items.DIAMOND_CHESTPLATE);
-        chest.addEnchantment(Enchantments.THORNS, 7);
+        chest.addEnchantment(Enchants.THORNS, 7);
         user.equipStack(EquipmentSlot.CHEST, chest);
         int armorDamage = 0;
         for (int attempt = 0; attempt < 100 && armorDamage == 0; attempt++) {
-            EnchantmentHelper.onUserDamaged(user, attacker);
+            EnchantmentHelper.onTargetDamaged(helper.getWorld(), user,
+                helper.getWorld().getDamageSources().mobAttack(attacker));
             armorDamage = user.getEquippedStack(EquipmentSlot.CHEST).getDamage();
         }
         helper.assertTrue(armorDamage > 0, "Vanilla Thorns should damage armor when backlash is enabled");
@@ -158,10 +160,9 @@ public class TweakGameTest implements ETGameTest {
         helper.setBlockState(new BlockPos(0, 1, 0), Blocks.SOUL_SAND.getDefaultState());
         ZombieEntity zombie = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack boots = new ItemStack(Items.GOLDEN_BOOTS);
-        boots.addEnchantment(Enchantments.SOUL_SPEED, 1);
+        boots.addEnchantment(Enchants.SOUL_SPEED, 1);
         zombie.equipStack(EquipmentSlot.FEET, boots);
-        zombie.tick();
-        ETTestHelper.refreshSoulSpeedBoost(zombie);
+        walkOnSoulSand(helper.getWorld(), zombie);
         helper.assertTrue(zombie.getEquippedStack(EquipmentSlot.FEET).getDamage() == 0,
             "Soul Speed boots should not take damage when no_soul_speed_backlash enabled (got "
                 + zombie.getEquippedStack(EquipmentSlot.FEET).getDamage() + ")");
@@ -172,36 +173,30 @@ public class TweakGameTest implements ETGameTest {
         templateName = EMPTY_STRUCTURE)
     public void noSoulSpeedBacklashDisabled(TestContext helper) {
         ETTestHelper.setFeature("no_soul_speed_backlash", false);
-        ServerWorld world = helper.getWorld();
         helper.setBlockState(new BlockPos(0, 1, 0), Blocks.SOUL_SAND.getDefaultState());
-        ZombieEntity zombie = new ZombieEntity(world) {
-            private final Random soulSpeedRandom = Random.create(5120L);
-
-            @Override
-            public Random getRandom() {
-                return soulSpeedRandom;
-            }
-        };
-        BlockPos pos = helper.getAbsolutePos(new BlockPos(0, 2, 0));
-        zombie.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
-        world.spawnEntity(zombie);
+        ZombieEntity zombie = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack boots = new ItemStack(Items.GOLDEN_BOOTS);
-        boots.addEnchantment(Enchantments.SOUL_SPEED, 1);
+        boots.addEnchantment(Enchants.SOUL_SPEED, 1);
         zombie.equipStack(EquipmentSlot.FEET, boots);
-
-        ETTestHelper.refreshSoulSpeedBoost(zombie);
-        helper.assertTrue(zombie.getEquippedStack(EquipmentSlot.FEET).getDamage() == 1,
-            "Yarn Random seed 5120 must trigger one Soul Speed durability loss");
+        walkOnSoulSand(helper.getWorld(), zombie);
+        helper.assertTrue(boots.getDamage() > 0, "Vanilla Soul Speed should wear down boots on soul sand");
         helper.complete();
+    }
+
+    /** repeats the 4% wear chance of soul speed often enough to always hit it */
+    private static void walkOnSoulSand(ServerWorld world, LivingEntity entity) {
+        entity.setOnGround(true);
+        for (int i = 0; i < 500 && entity.getEquippedStack(EquipmentSlot.FEET).getDamage() == 0; i++)
+            EnchantmentHelper.applyLocationBasedEffects(world, entity);
     }
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void betterMendingEnabled(TestContext helper) {
         ETTestHelper.setFeature("better_mending", true);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack mendingSword = new ItemStack(Items.DIAMOND_SWORD);
-        mendingSword.addEnchantment(Enchantments.MENDING, 1);
+        mendingSword.addEnchantment(Enchants.MENDING, 1);
         mendingSword.setDamage(100);
         player.getInventory().setStack(20, mendingSword);
 
@@ -217,9 +212,9 @@ public class TweakGameTest implements ETGameTest {
         templateName = EMPTY_STRUCTURE)
     public void betterMendingDisabled(TestContext helper) {
         ETTestHelper.setFeature("better_mending", false);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack mendingSword = new ItemStack(Items.DIAMOND_SWORD);
-        mendingSword.addEnchantment(Enchantments.MENDING, 1);
+        mendingSword.addEnchantment(Enchants.MENDING, 1);
         mendingSword.setDamage(100);
         player.getInventory().setStack(20, mendingSword);
 
@@ -234,13 +229,13 @@ public class TweakGameTest implements ETGameTest {
         templateName = EMPTY_STRUCTURE)
     public void betterMendingMainHandPriority(TestContext helper) {
         ETTestHelper.setFeature("better_mending", true);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack mainhandSword = new ItemStack(Items.DIAMOND_SWORD);
-        mainhandSword.addEnchantment(Enchantments.MENDING, 1);
+        mainhandSword.addEnchantment(Enchants.MENDING, 1);
         mainhandSword.setDamage(100);
         player.getInventory().setStack(0, mainhandSword);
         ItemStack inventorySword = new ItemStack(Items.DIAMOND_SWORD);
-        inventorySword.addEnchantment(Enchantments.MENDING, 1);
+        inventorySword.addEnchantment(Enchants.MENDING, 1);
         inventorySword.setDamage(100);
         player.getInventory().setStack(20, inventorySword);
 
@@ -261,7 +256,7 @@ public class TweakGameTest implements ETGameTest {
         ServerWorld world = helper.getWorld();
         PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         TypedActionResult<ItemStack> result = bow.getItem().use(world, player, Hand.MAIN_HAND);
         helper.assertTrue(result.getResult().isAccepted(),
@@ -276,7 +271,7 @@ public class TweakGameTest implements ETGameTest {
         ServerWorld world = helper.getWorld();
         PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         TypedActionResult<ItemStack> result = bow.getItem().use(world, player, Hand.MAIN_HAND);
         helper.assertTrue(result.getResult().isAccepted() == false,
@@ -306,7 +301,7 @@ public class TweakGameTest implements ETGameTest {
         ServerWorld world = helper.getWorld();
         PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         TypedActionResult<ItemStack> result = bow.getItem().use(world, player, Hand.MAIN_HAND);
         helper.assertFalse(result.getResult().isAccepted(),
@@ -324,7 +319,7 @@ public class TweakGameTest implements ETGameTest {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
         player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         Box search = player.getBoundingBox().expand(64.0);
         int arrowsBefore = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
@@ -353,7 +348,7 @@ public class TweakGameTest implements ETGameTest {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
         player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         Box search = player.getBoundingBox().expand(64.0);
         int arrowsBefore = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
@@ -389,7 +384,7 @@ public class TweakGameTest implements ETGameTest {
             ETTestHelper.setFeature("loyal_void_tridents", true);
             ServerWorld world = helper.getWorld();
             ItemStack tridentStack = new ItemStack(Items.TRIDENT);
-            tridentStack.addEnchantment(Enchantments.LOYALTY, 1);
+            tridentStack.addEnchantment(Enchants.LOYALTY, 1);
             BlockPos abs = helper.getAbsolutePos(new BlockPos(0, 0, 0));
             double startY = world.getBottomY() - 5.0;
             trident = new TridentEntity(world, abs.getX(), startY, abs.getZ(), tridentStack);
@@ -431,9 +426,9 @@ public class TweakGameTest implements ETGameTest {
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         ZombieEntity target = EntityType.ZOMBIE.create(world);
         ZombieEntity attacker = EntityType.ZOMBIE.create(world);
-        axe.getItem().postHit(axe, target, attacker);
-        axe.getItem().postHit(axe, target, attacker);
-        axe.getItem().postHit(axe, target, attacker);
+        axe.getItem().postDamageEntity(axe, target, attacker);
+        axe.getItem().postDamageEntity(axe, target, attacker);
+        axe.getItem().postDamageEntity(axe, target, attacker);
         helper.assertTrue(axe.getDamage() == 3,
             "3 axe hits with axes_not_tools should cause 3 durability damage (got " + axe.getDamage() + ")");
         helper.complete();
@@ -630,12 +625,12 @@ public class TweakGameTest implements ETGameTest {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
         player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         Box search = player.getBoundingBox().expand(64.0);
         int arrowsBefore = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
         bow.getItem().use(world, player, Hand.MAIN_HAND);
-        bow.getItem().onStoppedUsing(bow, world, player, bow.getMaxUseTime());
+        bow.getItem().onStoppedUsing(bow, world, player, bow.getMaxUseTime(player));
         int arrowsAfter = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
         helper.assertTrue(arrowsAfter == arrowsBefore,
             "A barely-drawn Infinity bow must NOT fire (before=" + arrowsBefore + ", after=" + arrowsAfter + ")");
@@ -649,13 +644,13 @@ public class TweakGameTest implements ETGameTest {
     public void betterMendingLeftoverXpNoOverRepair(TestContext helper) {
         ETTestHelper.setFeature("better_mending", true);
         ETTestHelper.setFeature("more_mending", false);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack mainhand = new ItemStack(Items.DIAMOND_SWORD);
-        mainhand.addEnchantment(Enchantments.MENDING, 1);
+        mainhand.addEnchantment(Enchants.MENDING, 1);
         mainhand.setDamage(4);
         player.getInventory().setStack(0, mainhand);
         ItemStack inv = new ItemStack(Items.DIAMOND_SWORD);
-        inv.addEnchantment(Enchantments.MENDING, 1);
+        inv.addEnchantment(Enchants.MENDING, 1);
         inv.setDamage(100);
         player.getInventory().setStack(20, inv);
 
@@ -701,7 +696,7 @@ public class TweakGameTest implements ETGameTest {
         ServerWorld world = helper.getWorld();
         ItemStack stack = new ItemStack(Items.TRIDENT);
         if (loyalty > 0)
-            stack.addEnchantment(Enchantments.LOYALTY, loyalty);
+            stack.addEnchantment(Enchants.LOYALTY, loyalty);
         ZombieEntity owner = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         TridentEntity trident = new TridentEntity(world, owner, stack);
         BlockPos abs = helper.getAbsolutePos(new BlockPos(0, 0, 0));
@@ -715,7 +710,7 @@ public class TweakGameTest implements ETGameTest {
      */
     private static ZombieEntity spawnProtectedZombie(TestContext helper) {
         ZombieEntity entity = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
-        ETTestHelper.equipArmorSet(entity, Enchantments.PROTECTION, 4);
+        ETTestHelper.equipArmorSet(entity, Enchants.PROTECTION, 4);
         entity.setHealth(entity.getMaxHealth());
         return entity;
     }

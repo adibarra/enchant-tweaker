@@ -9,7 +9,6 @@ import net.minecraft.block.EnchantingTableBlock;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -34,7 +33,7 @@ public class CapmodTableLevelsGameTest implements ETGameTest {
             "disable_enchantments_enabled", "false"));
         int best = 0;
         for (ItemStack sword : enchantSwords(helper)) {
-            int level = EnchantmentHelper.getLevel(Enchantments.SHARPNESS, sword);
+            int level = EnchantmentHelper.getLevel(Enchants.SHARPNESS, sword);
             helper.assertTrue(level <= 10, "A table roll must never pass the Sharpness cap of 10 (got " + level + ")");
             best = Math.max(best, level);
         }
@@ -67,10 +66,11 @@ public class CapmodTableLevelsGameTest implements ETGameTest {
             helper.assertTrue(after.getEnchantments().equals(before.getEnchantments()),
                 "Raised levels must keep the same enchantments for seed " + seed);
             for (RegistryEntry<Enchantment> entry : before.getEnchantments()) {
-                Enchantment enchantment = entry.value();
-                int expected = before.getLevel(enchantment) * (enchantment == Enchantments.SHARPNESS ? 2 : 1);
-                helper.assertTrue(after.getLevel(enchantment) == expected, "Seed " + seed + " should give "
-                    + enchantment.getName(expected).getString() + " (got " + after.getLevel(enchantment) + ")");
+                RegistryEntry<Enchantment> enchantment = entry;
+                int expected = before.getLevel(enchantment) * (enchantment == Enchants.SHARPNESS ? 2 : 1);
+                helper.assertTrue(after.getLevel(enchantment) == expected,
+                    "Seed " + seed + " should give " + Enchantment.getName(enchantment, expected).getString() + " (got "
+                        + after.getLevel(enchantment) + ")");
             }
         }
         helper.complete();
@@ -100,9 +100,9 @@ public class CapmodTableLevelsGameTest implements ETGameTest {
             "disable_enchantments_enabled", "true", "disable_enchantments", "sharpness"));
         boolean sawSmite = false;
         for (ItemStack sword : enchantSwords(helper)) {
-            helper.assertTrue(EnchantmentHelper.getLevel(Enchantments.SHARPNESS, sword) == 0,
+            helper.assertTrue(EnchantmentHelper.getLevel(Enchants.SHARPNESS, sword) == 0,
                 "A disabled enchantment must never come from the table, even with a raised cap");
-            sawSmite |= EnchantmentHelper.getLevel(Enchantments.SMITE, sword) > 0;
+            sawSmite |= EnchantmentHelper.getLevel(Enchants.SMITE, sword) > 0;
         }
         helper.assertTrue(sawSmite, "Other sword enchantments should still come from the table");
         helper.complete();
@@ -115,7 +115,7 @@ public class CapmodTableLevelsGameTest implements ETGameTest {
     private static void assertVanillaSharpness(TestContext helper, List<ItemStack> swords, String when) {
         boolean sawSharpness = false;
         for (ItemStack sword : swords) {
-            int level = EnchantmentHelper.getLevel(Enchantments.SHARPNESS, sword);
+            int level = EnchantmentHelper.getLevel(Enchants.SHARPNESS, sword);
             helper.assertTrue(level <= 5, "The table must keep vanilla Sharpness " + when + " (got " + level + ")");
             sawSharpness |= level > 0;
         }
@@ -142,7 +142,7 @@ public class CapmodTableLevelsGameTest implements ETGameTest {
             handler.getSlot(0).setStack(new ItemStack(Items.DIAMOND_SWORD));
             helper.assertTrue(handler.enchantmentPower[2] == 30,
                 "Sixteen bookshelves should offer a level 30 roll (got " + handler.enchantmentPower[2] + ")");
-            Enchantment hinted = Enchantment.byRawId(handler.enchantmentId[2]);
+            RegistryEntry<Enchantment> hinted = Enchants.registry().getIndexedEntries().get(handler.enchantmentId[2]);
             int hintedLevel = handler.enchantmentLevel[2];
             helper.assertTrue(hinted != null, "The level 30 option should show a hint for seed " + seed);
             helper.assertTrue(handler.onButtonClick(player, 2), "The level 30 option should enchant the sword");

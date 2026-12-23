@@ -1,20 +1,16 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Slice;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.adibarra.enchanttweaker.ETConfig;
-import com.adibarra.enchanttweaker.FlameLevelAccess;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description scales flame burn time by enchantment level adds two seconds per
@@ -23,69 +19,22 @@ import com.adibarra.enchanttweaker.FlameLevelAccess;
  */
 @Mixin(
     value = PersistentProjectileEntity.class)
-public abstract class MoreFlameMixin implements FlameLevelAccess {
+public abstract class MoreFlameMixin {
 
-    @Unique
-    private static final String FLAME_LEVEL_NBT_KEY = "EnchantTweakerFlameLevel";
-
-    @Unique
-    private int enchanttweaker$flameLevel = 0;
-
-    @Inject(
-        method = "applyEnchantmentEffects(Lnet/minecraft/entity/LivingEntity;F)V",
-        at = @At("HEAD"))
-    private void enchanttweaker$moreFlame$captureMobWeaponLevel(LivingEntity shooter, float damageModifier,
-        CallbackInfo ci) {
-        if (!ETConfig.enabled("more_flame"))
-            return;
-        enchanttweaker$flameLevel = EnchantmentHelper.getEquipmentLevel(Enchantments.FLAME, shooter);
-    }
-
-    @Override
-    @Unique
-    public int enchanttweaker$getFlameLevel() {
-        return enchanttweaker$flameLevel;
-    }
-
-    @Override
-    @Unique
-    public void enchanttweaker$setFlameLevel(int level) {
-        enchanttweaker$flameLevel = level;
-    }
-
-    @Inject(
-        method = "writeCustomDataToNbt(Lnet/minecraft/nbt/NbtCompound;)V",
-        at = @At("TAIL"))
-    private void enchanttweaker$moreFlame$writeLevel(NbtCompound nbt, CallbackInfo ci) {
-        if (enchanttweaker$flameLevel > 0)
-            nbt.putInt(FLAME_LEVEL_NBT_KEY, enchanttweaker$flameLevel);
-    }
-
-    @Inject(
-        method = "readCustomDataFromNbt(Lnet/minecraft/nbt/NbtCompound;)V",
-        at = @At("TAIL"))
-    private void enchanttweaker$moreFlame$readLevel(NbtCompound nbt, CallbackInfo ci) {
-        enchanttweaker$flameLevel = nbt.getInt(FLAME_LEVEL_NBT_KEY);
-    }
+    @Shadow
+    public abstract @Nullable ItemStack getWeaponStack();
 
     @ModifyExpressionValue(
         method = "onEntityHit(Lnet/minecraft/util/hit/EntityHitResult;)V",
-        slice = @Slice(
-            from = @At(
-                value = "INVOKE",
-                target = "Lnet/minecraft/entity/Entity;getFireTicks()I"),
-            to = @At(
-                value = "INVOKE",
-                target = "Lnet/minecraft/entity/Entity;setOnFireFor(I)V")),
         at = @At(
-            ordinal = 0,
             value = "CONSTANT",
-            args = "intValue=5"))
-    private int enchanttweaker$moreFlame$modifyBurnTime(int orig) {
-        if (!ETConfig.enabled("more_flame"))
+            args = "floatValue=5.0"))
+    private float enchanttweaker$moreFlame$modifyBurnTime(float orig) {
+        ItemStack weapon = getWeaponStack();
+        if (weapon == null || !ETConfig.enabled("more_flame"))
             return orig;
-        long extraLevels = Math.max(0L, (long) enchanttweaker$flameLevel - 1);
-        long seconds = orig + ETConfig.getOrDefault("more_flame_per_level", 2) * extraLevels;
-        return (int) Math.min(seconds, Integer.MAX_VALUE / 20);
+        long extraLevels = Math.max(0L, (long) ADUtils.level(Enchantments.FLAME, weapon) - 1);
+        double seconds = orig + (double) ETConfig.getOrDefault("more_flame_per_level", 2) * extraLevels;
+        return (float) seconds;
     }
 }

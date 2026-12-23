@@ -9,7 +9,6 @@ import java.util.Map;
 
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
@@ -353,13 +352,13 @@ public class PayloadGameTest implements ETGameTest {
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "sharpness", "9"));
         try {
             ETConfig.beginConnection(false);
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5,
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 5,
                 "an unknown server must use the vanilla enchantment maximum");
             ETConfig.syncConfigFrom(Map.of("mod_enabled", "true", "capmod_enabled", "true", "sharpness", "3"));
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 3, "Minecraft must observe the server's cap");
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 3, "Minecraft must observe the server's cap");
             ETConfig.beginConnection(false);
             ETConfig.markUnsupported();
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5,
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 5,
                 "connecting to another unsupported server must discard the previous server's cap");
         } finally {
             ETConfig.restoreLocalConfig();

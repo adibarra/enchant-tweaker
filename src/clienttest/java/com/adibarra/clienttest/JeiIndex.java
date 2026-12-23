@@ -21,7 +21,7 @@ public final class JeiIndex implements IModPlugin {
     /** the plugin id */
     @Override
     public Identifier getPluginUid() {
-        return new Identifier("enchanttweaker-clienttest", "index");
+        return Identifier.of("enchanttweaker-clienttest", "index");
     }
 
     /** keep the runtime once jei has indexed the world */

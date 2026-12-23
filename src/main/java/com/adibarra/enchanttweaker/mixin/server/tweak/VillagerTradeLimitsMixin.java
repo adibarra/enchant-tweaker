@@ -7,7 +7,6 @@ import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.village.TradeOffer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -84,7 +83,7 @@ public abstract class VillagerTradeLimitsMixin {
         int globalMax = ETConfig.getOrDefault("enchant_trade_max_uses", -1);
         int effectiveMax = -1;
         for (var entry : enchants.getEnchantments()) {
-            Identifier id = Registries.ENCHANTMENT.getId(entry.value());
+            Identifier id = ADUtils.id(entry.value());
             int candidate = id == null ? globalMax : enchanttweaker$getPerEnchantMax(id, globalMax);
             if (candidate >= 0)
                 effectiveMax = effectiveMax < 0 ? candidate : Math.min(effectiveMax, candidate);

@@ -7,7 +7,6 @@ import java.util.Arrays;
 import java.util.Map;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
@@ -133,22 +132,24 @@ public class WorldSettingsGameTest implements ETGameTest {
             helper.assertTrue(ETConfig.apply(Map.of("capmod_enabled", "true", "sharpness", "3",
                 "disable_enchantments_enabled", "true", "disable_enchantments", "minecraft:mending"), server),
                 "the world tweaks should save");
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 3, "the cap should apply");
-            helper.assertTrue(ADUtils.isDisabled(Enchantments.MENDING), "the listed enchantment should be disabled");
-            helper.assertTrue(ADUtils.isDisabled(Enchantments.DENSITY), "the tagged enchantment should be disabled");
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 3, "the cap should apply");
+            helper.assertTrue(ADUtils.isDisabled(Enchants.MENDING.value()),
+                "the listed enchantment should be disabled");
+            helper.assertTrue(ADUtils.isDisabled(Enchants.DENSITY.value()),
+                "the tagged enchantment should be disabled");
 
             helper.assertTrue(dispatch(server, "et config mod_enabled false") == 1, "mod_enabled should save");
             helper.assertFalse(ETConfig.enabled("mod_enabled"), "the mod should be off in this world");
             helper.assertFalse(ETConfig.needsRestart("mod_enabled", "true"), "a world switch needs no restart");
             helper.assertTrue(ETConfig.reason("mod_enabled").isEmpty(), "a world switch is not a restart change");
             helper.assertFalse(ETConfig.reason("sharpness").isEmpty(), "the reason should explain the world switch");
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5, "the vanilla max should be back");
-            helper.assertFalse(ADUtils.isDisabled(Enchantments.MENDING), "the listed enchantment should be back");
-            helper.assertFalse(ADUtils.isDisabled(Enchantments.DENSITY), "the tagged enchantment should be back");
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 5, "the vanilla max should be back");
+            helper.assertFalse(ADUtils.isDisabled(Enchants.MENDING.value()), "the listed enchantment should be back");
+            helper.assertFalse(ADUtils.isDisabled(Enchants.DENSITY.value()), "the tagged enchantment should be back");
 
             helper.assertTrue(dispatch(server, "et config mod_enabled true") == 1, "mod_enabled should save");
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 3, "the cap should apply again");
-            helper.assertTrue(ADUtils.isDisabled(Enchantments.MENDING), "the enchantment should be disabled again");
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 3, "the cap should apply again");
+            helper.assertTrue(ADUtils.isDisabled(Enchants.MENDING.value()), "the enchantment should be disabled again");
         } finally {
             cleanUp(server);
         }

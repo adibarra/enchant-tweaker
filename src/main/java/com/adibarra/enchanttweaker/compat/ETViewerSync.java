@@ -1,5 +1,6 @@
 package com.adibarra.enchanttweaker.compat;
 
+import java.util.List;
 import java.util.function.BooleanSupplier;
 
 import net.fabricmc.api.EnvType;
@@ -7,7 +8,10 @@ import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.item.ItemGroups;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.DynamicRegistryManager;
 
 import com.adibarra.enchanttweaker.ETConfig;
 
@@ -46,9 +50,19 @@ public final class ETViewerSync {
         if (client.world == null || revision == -1 || revision == current || !idle.getAsBoolean())
             return;
         revision = current;
-        ItemGroups.updateDisplayContext(client.player.networkHandler.getEnabledFeatures(),
-            client.player.isCreativeLevelTwoOp() && client.options.getOperatorItemsTab().getValue(),
-            client.world.getRegistryManager());
+        refreshCreativeTabs(client);
         refresh.run();
+    }
+
+    /** rebuilds the tabs and their search index, which the game does together */
+    private static void refreshCreativeTabs(MinecraftClient client) {
+        ClientPlayNetworkHandler handler = client.player.networkHandler;
+        DynamicRegistryManager registries = client.world.getRegistryManager();
+        if (!ItemGroups.updateDisplayContext(handler.getEnabledFeatures(),
+            client.player.isCreativeLevelTwoOp() && client.options.getOperatorItemsTab().getValue(), registries))
+            return;
+        List<ItemStack> stacks = List.copyOf(ItemGroups.getSearchGroup().getDisplayStacks());
+        handler.getSearchManager().addItemTooltipReloader(registries, stacks);
+        handler.getSearchManager().addItemTagReloader(stacks);
     }
 }

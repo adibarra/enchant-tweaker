@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description allow bows and crossbows to be enchanted with looting
@@ -21,7 +22,8 @@ import com.adibarra.enchanttweaker.ETConfig;
 public abstract class BowLootingMixin {
 
     @Inject(
-        method = "isAcceptableItem(Lnet/minecraft/item/ItemStack;)Z",
+        method = {"isAcceptableItem(Lnet/minecraft/item/ItemStack;)Z",
+                "isPrimaryItem(Lnet/minecraft/item/ItemStack;)Z"},
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$bowLooting$allowLooting(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
@@ -32,7 +34,7 @@ public abstract class BowLootingMixin {
             return;
 
         Enchantment enchantment = (Enchantment) (Object) this;
-        if (enchantment == Enchantments.LOOTING) {
+        if (ADUtils.is(enchantment, Enchantments.LOOTING)) {
             cir.setReturnValue(true);
         }
     }

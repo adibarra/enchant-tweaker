@@ -10,7 +10,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.Items;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
@@ -37,9 +36,9 @@ public class PluginConfigGameTest implements ETGameTest {
         templateName = EMPTY_STRUCTURE)
     public void masterSwitchWaitsForRestart(TestContext helper) {
         ETTestHelper.setConfig(Map.of("mod_enabled", "true", "capmod_enabled", "true", "sharpness", "10"));
-        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 10, "the configured cap should be active");
+        helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 10, "the configured cap should be active");
         ETTestHelper.setConfigValue("mod_enabled", "false");
-        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 10,
+        helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 10,
             "a saved master switch change must not partially disable already-installed gameplay");
         helper.assertTrue("false".equals(ETConfig.savedValues().get("mod_enabled")),
             "the saved preference should retain the requested next-startup value");
@@ -92,7 +91,7 @@ public class PluginConfigGameTest implements ETGameTest {
                 };
                 TradeOfferList offers = new TradeOfferList();
                 offers.add(new TradeOffer(new TradedItem(Items.EMERALD, 1),
-                    ETTestHelper.enchantedBook(Enchantments.MENDING, 1), 4, 1, 0.0f));
+                    ETTestHelper.enchantedBook(Enchants.MENDING, 1), 4, 1, 0.0f));
                 merchant.setOffersFromServer(offers);
                 merchant.setExperienceFromServer(37);
                 merchant.sendOffers(player, net.minecraft.text.Text.literal("Boundary Merchant"), 4);
@@ -203,11 +202,11 @@ public class PluginConfigGameTest implements ETGameTest {
         String disk = Files.readString(path);
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "sharpness", "5"));
         try {
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 5, "initial cap should apply");
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 5, "initial cap should apply");
             helper.assertTrue(ETConfig.storage().setAllAndPersist(Map.of("capmod_enabled", "true", "sharpness", "9")),
                 "fixture changes should reach disk");
             helper.assertTrue(ETConfig.reload(helper.getWorld().getServer()), "reload should succeed");
-            helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 9,
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 9,
                 "Minecraft consumers must observe the newly loaded cap");
         } finally {
             Files.writeString(path, disk);

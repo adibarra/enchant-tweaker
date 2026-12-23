@@ -4,7 +4,6 @@ import java.util.Map;
 
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -33,7 +32,7 @@ public class GrindstoneStaleResultGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory(),
             ScreenHandlerContext.create(helper.getWorld(), pos));
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack original = sword.copy();
         ETTestHelper.placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
         helper.assertFalse(ETTestHelper.resultStack(handler).isEmpty(),
@@ -60,7 +59,7 @@ public class GrindstoneStaleResultGameTest implements ETGameTest {
         handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
         helper.assertTrue(
             handler.getCursorStack().isOf(Items.ENCHANTED_BOOK)
-                && EnchantmentHelper.getEnchantments(handler.getCursorStack()).getLevel(Enchantments.SHARPNESS) == 3,
+                && EnchantmentHelper.getEnchantments(handler.getCursorStack()).getLevel(Enchants.SHARPNESS) == 3,
             "Re-enabling and refreshing should make the original inputs usable without reinsertion");
         ItemStack returned = ETTestHelper.findInInventory(player, Items.DIAMOND_SWORD);
         helper.assertTrue(
@@ -111,16 +110,16 @@ public class GrindstoneStaleResultGameTest implements ETGameTest {
         };
         ItemStack expectedSword = new ItemStack(Items.DIAMOND_SWORD);
         expectedSword.setDamage(100);
-        expectedSword.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        expectedSword.addEnchantment(Enchants.VANISHING_CURSE, 1);
         expectedSword.remove(DataComponentTypes.REPAIR_COST);
         ItemStack sword = expectedSword.copy();
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         sword.set(DataComponentTypes.REPAIR_COST, 7);
         ETTestHelper.placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
         ItemStack expectedBook = ETTestHelper.resultStack(handler).copy();
         helper.assertTrue(
             expectedBook.isOf(Items.ENCHANTED_BOOK)
-                && EnchantmentHelper.getEnchantments(expectedBook).getLevel(Enchantments.SHARPNESS) == 3,
+                && EnchantmentHelper.getEnchantments(expectedBook).getLevel(Enchants.SHARPNESS) == 3,
             "The extraction must prepare the input's Sharpness enchantment");
         Box search = new Box(pos).expand(8);
         int orbCount = helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size();
@@ -165,7 +164,7 @@ public class GrindstoneStaleResultGameTest implements ETGameTest {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack original = sword.copy();
         ETTestHelper.placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
 
@@ -190,7 +189,7 @@ public class GrindstoneStaleResultGameTest implements ETGameTest {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack original = sword.copy();
         ETTestHelper.placeAndUpdate(handler, new ItemStack(Items.BOOK), sword);
 

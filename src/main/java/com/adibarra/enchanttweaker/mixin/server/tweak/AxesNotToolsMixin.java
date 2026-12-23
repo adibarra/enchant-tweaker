@@ -19,7 +19,7 @@ import com.adibarra.enchanttweaker.ETConfig;
 public abstract class AxesNotToolsMixin {
 
     @ModifyExpressionValue(
-        method = "postHit(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/entity/LivingEntity;)Z",
+        method = "postDamageEntity(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/entity/LivingEntity;)V",
         at = @At(
             ordinal = 0,
             value = "CONSTANT",

@@ -4,9 +4,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.RangedWeaponItem;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,19 +24,17 @@ public abstract class MoreInfinityMixin {
     @ModifyExpressionValue(
         method = "getProjectile(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/LivingEntity;Z)Lnet/minecraft/item/ItemStack;",
         at = @At(
-            ordinal = 0,
             value = "INVOKE",
-            target = "Lnet/minecraft/item/RangedWeaponItem;isInfinity(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;Z)Z"))
-    private static boolean enchanttweaker$moreInfinity$freeArrow(boolean orig, @Local(
+            target = "Lnet/minecraft/enchantment/EnchantmentHelper;getAmmoUse(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;I)I"))
+    private static int enchanttweaker$moreInfinity$freeArrow(int orig, @Local(
         argsOnly = true,
-        ordinal = 0) ItemStack weaponStack,
-        @Local(
-            argsOnly = true,
-            ordinal = 0) LivingEntity shooter) {
-        if (!orig || !ETConfig.enabled("more_infinity") || shooter.isInCreativeMode())
+        ordinal = 0) ItemStack weaponStack) {
+        if (orig != 0 || !ETConfig.enabled("more_infinity"))
             return orig;
-        int infinityLevel = EnchantmentHelper.getLevel(Enchantments.INFINITY, weaponStack);
+        int level = ADUtils.level(Enchantments.INFINITY, weaponStack);
+        if (level == 0)
+            return orig;
         double pct = ETConfig.getOrDefault("more_infinity_pct", 0.03);
-        return ADUtils.infinityPreservesArrow(infinityLevel, pct, ThreadLocalRandom.current().nextFloat());
+        return ADUtils.infinityPreservesArrow(level, pct, ThreadLocalRandom.current().nextFloat()) ? 0 : 1;
     }
 }

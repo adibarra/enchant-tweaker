@@ -1,42 +1,42 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.enchantment.EnchantmentHelper;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentEffectContext;
 import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.TridentEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.world.World;
+import net.minecraft.enchantment.effect.EnchantmentEntityEffect;
+import net.minecraft.enchantment.effect.TargetedEnchantmentEffect;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.server.world.ServerWorld;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
+import com.adibarra.enchanttweaker.ChannelingWeather;
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description enables channeling during rain at level 2
  * @environment server
  */
 @Mixin(
-    value = TridentEntity.class)
-public abstract class MoreChannelingMixin extends PersistentProjectileEntity {
+    value = Enchantment.class)
+public abstract class MoreChannelingMixin {
 
-    @SuppressWarnings("unused")
-    protected MoreChannelingMixin(EntityType<? extends PersistentProjectileEntity> entityType, World world,
-        ItemStack stack) {
-        super(entityType, world, stack);
-    }
-
-    @ModifyExpressionValue(
-        method = "onEntityHit(Lnet/minecraft/util/hit/EntityHitResult;)V",
+    @WrapOperation(
+        method = "onTargetDamaged",
         at = @At(
-            ordinal = 0,
             value = "INVOKE",
-            target = "Lnet/minecraft/world/World;isThundering()Z"))
-    private boolean enchanttweaker$moreChanneling$modifyOnHit(boolean orig) {
-        if (!ETConfig.enabled("more_channeling"))
-            return orig;
-        boolean isChannelingII = EnchantmentHelper.getLevel(Enchantments.CHANNELING, this.getItemStack()) > 1;
-        return orig || (isChannelingII && this.getWorld().hasRain(this.getBlockPos()));
+            target = "Lnet/minecraft/enchantment/Enchantment;applyTargetedEffect(Lnet/minecraft/enchantment/effect/TargetedEnchantmentEffect;Lnet/minecraft/server/world/ServerWorld;ILnet/minecraft/enchantment/EnchantmentEffectContext;Lnet/minecraft/entity/Entity;Lnet/minecraft/entity/damage/DamageSource;)V"))
+    private void enchanttweaker$moreChanneling$allowRain(TargetedEnchantmentEffect<EnchantmentEntityEffect> effect,
+        ServerWorld world, int level, EnchantmentEffectContext context, Entity user, DamageSource source,
+        Operation<Void> original) {
+        if (level > 1 && ETConfig.enabled("more_channeling")
+            && ADUtils.is((Enchantment) (Object) this, Enchantments.CHANNELING))
+            ChannelingWeather.withRain(() -> original.call(effect, world, level, context, user, source));
+        else
+            original.call(effect, world, level, context, user, source);
     }
 }

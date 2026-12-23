@@ -66,6 +66,11 @@ final class ConfigScreenDriver {
         return ETConfigSchema.categories().indexOf(category) + 1;
     }
 
+    /** the category a setting is in */
+    static String categoryOf(String key) {
+        return ETConfigSchema.option(key).category();
+    }
+
     /** a setting's name in the current language */
     static String name(String key) {
         return ETConfigSchema.option(key).name().resolve(Language.getInstance()::get);
@@ -314,7 +319,7 @@ final class ConfigScreenDriver {
         input.scroll(list.getX() + list.getWidth() / 2.0, list.getY() + list.getHeight() / 2.0, amount);
     }
 
-    private static Object read(Object target, String name) {
+    static Object read(Object target, String name) {
         for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) {
             for (Field field : type.getDeclaredFields()) {
                 if (field.getName().equals(name))
