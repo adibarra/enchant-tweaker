@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import net.fabricmc.api.EnvType;
@@ -34,6 +35,7 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
 
@@ -83,6 +85,25 @@ final class ETConfigListScreen extends Screen {
      */
     static List<String> ids(String value) {
         return Arrays.stream(value.split(",")).map(String::trim).filter(id -> !id.isEmpty()).toList();
+    }
+
+    /**
+     * a list value as enchantment names where the game knows them, and as IDs
+     * otherwise
+     *
+     * @param key
+     *            a list option key
+     * @param value
+     *            comma separated IDs
+     * @return the names joined with commas
+     */
+    static Text summary(String key, String value) {
+        if (key.equals("protection_bypass_types"))
+            return Text.literal(String.join(", ", ids(value)));
+        return Text.literal(ids(value).stream().map(id -> {
+            Enchantment enchantment = Registries.ENCHANTMENT.get(new Identifier(canonical(id)));
+            return enchantment == null ? id : Text.translatable(enchantment.getTranslationKey()).getString();
+        }).collect(Collectors.joining(", ")));
     }
 
     /** add the minecraft namespace to bare IDs */

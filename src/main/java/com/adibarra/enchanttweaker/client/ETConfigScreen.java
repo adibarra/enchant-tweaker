@@ -7,23 +7,17 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.function.Consumer;
-import java.util.stream.Stream;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tab.Tab;
-import net.minecraft.client.gui.tab.TabManager;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.CyclingButtonWidget;
-import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.TabButtonWidget;
 import net.minecraft.client.gui.widget.TabNavigationWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -45,7 +39,6 @@ import com.adibarra.enchanttweaker.config.ETConfigScreenModel.Filter;
  */
 @Environment(EnvType.CLIENT)
 public final class ETConfigScreen extends Screen {
-    private static final int ROW_HEIGHT = 24;
     private static final int TOP = 52;
 
     final ETConfigScreenModel model;
@@ -53,7 +46,7 @@ public final class ETConfigScreen extends Screen {
     private final Text emptyLabel = uiText("search.empty");
     private final List<Text> panelHint = List.of(uiText("details.empty").formatted(Formatting.GRAY));
     private TabNavigationWidget tabs;
-    private SettingsList settings;
+    private ETConfigSettingsList settings;
     private ETConfigTextList panel;
     private TextFieldWidget search;
     private CyclingButtonWidget<Filter> filter;
@@ -79,25 +72,6 @@ public final class ETConfigScreen extends Screen {
      * meaning nothing focused
      */
     private record View(int child, String row, int slot, double scroll) {
-    }
-
-    /** a category tab without widgets of its own, empty meaning all categories */
-    private record CategoryTab(String category) implements Tab {
-        /** short tab label */
-        @Override
-        public Text getTitle() {
-            return uiText((category.isEmpty() ? "category.all" : "category." + category) + ".tab");
-        }
-
-        /** the settings list is shared by every tab */
-        @Override
-        public void forEachChild(Consumer<ClickableWidget> consumer) {
-        }
-
-        /** nothing to lay out */
-        @Override
-        public void refreshGrid(ScreenRect tabArea) {
-        }
     }
 
     /**
@@ -135,27 +109,16 @@ public final class ETConfigScreen extends Screen {
         int contentWidth = wide ? Math.min(760, width - 16) : boundedContentWidth(width);
         int left = (width - contentWidth) / 2;
         int listWidth = wide ? contentWidth * 3 / 5 : contentWidth;
-        int listHeight = Math.max(ROW_HEIGHT, height - TOP - 72);
+        int listHeight = Math.max(ETConfigSettingsList.ROW_HEIGHT, height - TOP - 72);
         int buttonWidth = (contentWidth - 12) / 4;
         int step = buttonWidth + 4;
 
-        List<CategoryTab> categoryTabs = Stream.concat(Stream.of(""), ETConfigSchema.categories().stream())
-            .map(CategoryTab::new).toList();
-        TabManager tabManager = new TabManager(widget -> {
-        }, widget -> {
-        }) {
-            @Override
-            public void setCurrentTab(Tab tab, boolean clickSound) {
-                super.setCurrentTab(tab, clickSound);
-                String category = ((CategoryTab) tab).category();
-                if (!category.equals(model.currentCategory())) {
-                    model.selectCategory(category);
-                    refreshRows(true);
-                }
+        tabs = addDrawableChild(ETConfigCategoryTab.navigation(width, model.currentCategory(), category -> {
+            if (!category.equals(model.currentCategory())) {
+                model.selectCategory(category);
+                refreshRows(true);
             }
-        };
-        tabs = addDrawableChild(
-            TabNavigationWidget.builder(tabManager, width).tabs(categoryTabs.toArray(Tab[]::new)).build());
+        }));
 
         int searchWidth = contentWidth * 3 / 5 - 4;
         search = addDrawableChild(
@@ -176,7 +139,7 @@ public final class ETConfigScreen extends Screen {
                     refreshRows(true);
                 }));
 
-        settings = addDrawableChild(new SettingsList(left, TOP, listWidth, listHeight));
+        settings = addDrawableChild(new ETConfigSettingsList(client, left, TOP, listWidth, listHeight));
         editorWidth = Math.clamp(settings.getRowWidth() * 2 / 5, 60, 160);
         panel = null;
         panelKey = "";
@@ -215,8 +178,6 @@ public final class ETConfigScreen extends Screen {
         save = button("save_done", x + bottomWidth + 4, height - 28, bottomWidth, this::save);
         save.setTooltip(Tooltip.of(uiText("save.hint")));
         refreshRows(true);
-        tabs.selectTab(categoryTabs.indexOf(new CategoryTab(model.currentCategory())), false);
-        tabs.init();
     }
 
     /**
@@ -291,11 +252,12 @@ public final class ETConfigScreen extends Screen {
 
     /**
      * whether every parent feature switch above a key is on in the displayed values
+     * and not turned off for compatibility with another mod
      */
     boolean parentsOn(String key) {
         String parent = ETConfigSchema.option(key).parentKey();
-        return parent == null || parent.equals("mod_enabled")
-            || Boolean.parseBoolean(model.displayedValue(parent)) && parentsOn(parent);
+        return parent == null || parent.equals("mod_enabled") || Boolean.parseBoolean(model.displayedValue(parent))
+            && !ETConfig.compatOverrides().containsKey(parent) && parentsOn(parent);
     }
 
     /** refresh button labels and states and the status line */
@@ -303,7 +265,7 @@ public final class ETConfigScreen extends Screen {
         String category = model.currentCategory();
         filter.setValue(model.filter());
         for (Element child : tabs.children()) {
-            if (child instanceof TabButtonWidget button && button.getTab() instanceof CategoryTab tab) {
+            if (child instanceof TabButtonWidget button && button.getTab() instanceof ETConfigCategoryTab tab) {
                 MutableText label = tab.getTitle().copy();
                 if (model.count(tab.category(), Filter.PENDING) > 0)
                     label.append(Text.literal(" •").formatted(Formatting.YELLOW));
@@ -534,43 +496,5 @@ public final class ETConfigScreen extends Screen {
     @Override
     public Text getNarratedTitle() {
         return statusText.getString().isEmpty() ? title : title.copy().append(". ").append(statusText);
-    }
-
-    /** scrollable list of setting rows with a scrollbar along the right edge */
-    private final class SettingsList extends ElementListWidget<ETConfigSettingRow> {
-        /** create an empty list */
-        SettingsList(int x, int y, int width, int height) {
-            super(ETConfigScreen.this.client, width, height, y, ROW_HEIGHT);
-            setX(x);
-        }
-
-        /** replace all rows, dropping focus from the old ones */
-        void setRows(List<ETConfigSettingRow> rows) {
-            setFocused((Element) null);
-            replaceEntries(rows);
-        }
-
-        /** row under the mouse, or null */
-        ETConfigSettingRow hovered() {
-            return getHoveredEntry();
-        }
-
-        /** list width minus room for the scrollbar */
-        @Override
-        public int getRowWidth() {
-            return Math.max(30, getWidth() - 16);
-        }
-
-        /** small inset from the left edge */
-        @Override
-        public int getRowLeft() {
-            return getX() + 4;
-        }
-
-        /** scrollbar along the right edge */
-        @Override
-        protected int getScrollbarX() {
-            return getRight() - 6;
-        }
     }
 }
