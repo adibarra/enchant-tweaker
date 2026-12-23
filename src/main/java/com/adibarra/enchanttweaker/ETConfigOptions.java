@@ -147,6 +147,7 @@ final class ETConfigOptions {
 
         category = "modify_max_enchantment_levels";
         flag(options, "capmod_enabled", false, category, "mod_enabled", null);
+        flag(options, "capmod_table_levels", false, category, "capmod_enabled", null);
         for (EnchantmentOption enchantment : ENCHANTMENTS) {
             Label scaling = label("scaling." + enchantment.path());
             add(options,
