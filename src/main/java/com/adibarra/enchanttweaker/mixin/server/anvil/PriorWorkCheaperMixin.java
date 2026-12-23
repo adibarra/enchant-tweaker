@@ -6,7 +6,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description enchanting/repairing cost is cheaper with prior work
@@ -22,11 +22,9 @@ public abstract class PriorWorkCheaperMixin {
         cancellable = true)
     private static void enchanttweaker$priorWorkCheaper$modifyRepairCost(int cost,
         CallbackInfoReturnable<Integer> cir) {
-        if (!ETMixinPlugin.getMixinConfig("PriorWorkCheaperMixin"))
+        if (!ETConfig.enabled("prior_work_cheaper"))
             return;
-        double coefficient = ETMixinPlugin.getConfig().getOrDefault("pw_cost_multiplier", 2.0);
-        double newCost = Math.clamp(coefficient, 0, Double.MAX_VALUE) * cost + 1;
-        // clamp the scaled cost to vanilla's integer range
-        cir.setReturnValue((int) Math.clamp(Math.round(newCost), 0L, Integer.MAX_VALUE));
+        double newCost = ETConfig.getOrDefault("pw_cost_multiplier", 2.0) * cost + 1;
+        cir.setReturnValue(Math.clamp(Math.round(newCost), 0, Integer.MAX_VALUE));
     }
 }

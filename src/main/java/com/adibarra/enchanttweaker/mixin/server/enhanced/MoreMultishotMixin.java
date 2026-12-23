@@ -1,16 +1,15 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.RangedWeaponItem;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.At;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description scales multishot arrows fired according to enchantment level
@@ -19,24 +18,19 @@ import com.adibarra.enchanttweaker.ETMixinPlugin;
 @Mixin(
     value = RangedWeaponItem.class)
 public abstract class MoreMultishotMixin {
-
-    @Unique
-    private static int enchanttweaker$moreMultishot$projectileCount(int level, int perLevel) {
-        long projectileCount = (long) level * Math.max(0, perLevel) + 1;
-        return (int) Math.clamp(projectileCount, 1, 256);
-    }
-
-    @ModifyConstant(
+    @ModifyExpressionValue(
         method = "load(Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/LivingEntity;)Ljava/util/List;",
-        constant = @Constant(
-            intValue = 3,
-            ordinal = 0))
-    private static int enchanttweaker$moreMultishot$modifyNumProjectiles(int orig, ItemStack weaponStack,
-        ItemStack projectileStack, LivingEntity shooter) {
-        if (!ETMixinPlugin.getMixinConfig("MoreMultishotMixin"))
+        at = @At(
+            ordinal = 0,
+            value = "CONSTANT",
+            args = "intValue=3"))
+    private static int enchanttweaker$moreMultishot$modifyNumProjectiles(int orig, @Local(
+        argsOnly = true,
+        ordinal = 0) ItemStack weaponStack) {
+        if (!ETConfig.enabled("more_multishot"))
             return orig;
-        int perLevel = ETMixinPlugin.getConfig().getOrDefault("more_multishot_per_level", 2);
+        int perLevel = ETConfig.getOrDefault("more_multishot_per_level", 2);
         int multishotLevel = EnchantmentHelper.getLevel(Enchantments.MULTISHOT, weaponStack);
-        return enchanttweaker$moreMultishot$projectileCount(multishotLevel, perLevel);
+        return (int) Math.min((long) multishotLevel * perLevel + 1, 256);
     }
 }

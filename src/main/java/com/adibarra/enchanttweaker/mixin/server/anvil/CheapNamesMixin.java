@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description renaming items in anvils costs 1 level
@@ -34,7 +34,7 @@ public abstract class CheapNamesMixin extends ForgingScreenHandler {
         method = "updateResult()V",
         at = @At("TAIL"))
     private void enchanttweaker$cheapNames$modifyLevelCost(CallbackInfo ci) {
-        if (!ETMixinPlugin.getMixinConfig("CheapNamesMixin"))
+        if (!ETConfig.enabled("cheap_names"))
             return;
         if (this.input.getStack(1).isEmpty() && !this.output.getStack(0).isEmpty()) {
             levelCost.set(1);

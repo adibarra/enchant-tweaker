@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description allow bows and crossbows to be enchanted with looting
@@ -25,7 +25,7 @@ public abstract class BowLootingMixin {
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$bowLooting$allowLooting(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getMixinConfig("BowLootingMixin"))
+        if (!ETConfig.enabled("bow_looting"))
             return;
         boolean isBowOrCrossbow = stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem;
         if (!isBowOrCrossbow)

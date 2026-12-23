@@ -1,0 +1,17 @@
+{
+  "compatibilityLevel": "JAVA_21",
+  "package": "com.adibarra.clienttest.mixin",
+  "required": true,
+  "client": [
+    "CreativeInventoryScreenInvoker",
+    "EntryListWidgetInvoker",
+    "InputUtilMixin",
+    "KeyboardInvoker",
+    "MouseInvoker",
+    "ScreenMixin",
+    "TextFieldWidgetAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

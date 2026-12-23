@@ -7,7 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description replace vanilla's tiered xp-per-level formula with a
@@ -26,12 +26,10 @@ public abstract class XpScalingMixin {
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$xpScaling$linearize(CallbackInfoReturnable<Integer> cir) {
-        if (!ETMixinPlugin.getMixinConfig("XpScalingMixin"))
+        if (!ETConfig.enabled("xp_scaling"))
             return;
-        int base = ETMixinPlugin.getConfig().getOrDefault("xp_scaling_base", 7);
-        int step = ETMixinPlugin.getConfig().getOrDefault("xp_scaling_step", 2);
-        // long math avoids int overflow
-        // clamp the result to the valid range
-        cir.setReturnValue((int) Math.clamp((long) base + (long) step * experienceLevel, 1, Integer.MAX_VALUE));
+        int base = ETConfig.getOrDefault("xp_scaling_base", 7);
+        int step = ETConfig.getOrDefault("xp_scaling_step", 2);
+        cir.setReturnValue(Math.clamp((long) base + (long) step * experienceLevel, 1, Integer.MAX_VALUE));
     }
 }

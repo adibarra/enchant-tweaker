@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description scale blast protection knockback multiplicatively
@@ -25,12 +25,11 @@ public abstract class MoreBlastProtectionMixin {
         cancellable = true)
     private static void enchanttweaker$moreBlastProtection$multiplicative(LivingEntity entity, double knockback,
         CallbackInfoReturnable<Double> cir) {
-        if (!ETMixinPlugin.getMixinConfig("MoreBlastProtectionMixin"))
+        if (!ETConfig.enabled("more_blast_protection"))
             return;
         int level = EnchantmentHelper.getEquipmentLevel(Enchantments.BLAST_PROTECTION, entity);
         if (level > 0) {
-            double base = Math.clamp(ETMixinPlugin.getConfig().getOrDefault("more_blast_protection_base", 0.85), 0.0,
-                1.0);
+            double base = ETConfig.getOrDefault("more_blast_protection_base", 0.85);
             cir.setReturnValue(knockback * Math.pow(base, level));
         }
     }

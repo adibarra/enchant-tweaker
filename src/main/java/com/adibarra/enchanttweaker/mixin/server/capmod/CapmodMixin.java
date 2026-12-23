@@ -1,13 +1,16 @@
 package com.adibarra.enchanttweaker.mixin.server.capmod;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.registry.Registries;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
-import com.adibarra.utils.ADUtils;
+import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.VanillaMaxLevelAccess;
 
 /**
  * @description modify enchantment level cap
@@ -15,18 +18,23 @@ import com.adibarra.utils.ADUtils;
  */
 @Mixin(
     value = Enchantment.class)
-public abstract class CapmodMixin {
+public abstract class CapmodMixin implements VanillaMaxLevelAccess {
+    @Shadow
+    @Final
+    private Enchantment.Properties properties;
 
-    @Inject(
+    @Override
+    @Unique
+    public int enchanttweaker$getVanillaMaxLevel() {
+        return properties.maxLevel();
+    }
+
+    @ModifyReturnValue(
         method = "getMaxLevel()I",
-        at = @At("RETURN"),
-        cancellable = true)
-    private void enchanttweaker$capmod$modifyMaxLevel(CallbackInfoReturnable<Integer> cir) {
-        if (!ETMixinPlugin.getMixinConfig("CapmodMixin"))
-            return;
-        String key = ADUtils.getEnchantmentPath((Enchantment) (Object) this);
-        if (key == null)
-            return;
-        cir.setReturnValue(ETMixinPlugin.getCapmodLevel(key, cir.getReturnValue()));
+        at = @At("RETURN"))
+    private int enchanttweaker$capmod$modifyMaxLevel(int orig) {
+        if (!ETConfig.enabled("capmod_enabled"))
+            return orig;
+        return ETConfig.getCapmodLevel(Registries.ENCHANTMENT.getId((Enchantment) (Object) this), orig);
     }
 }
