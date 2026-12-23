@@ -1,5 +1,6 @@
 package com.adibarra.enchanttweaker.mixin.server.grindstone;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
@@ -15,7 +16,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
 /**
- * @description handle grindstone output for disenchanting into books
+ * @description handle grindstone output for disenchanting into books and paying
+ *              its level cost
  * @environment server
  */
 @Mixin(
@@ -32,7 +34,9 @@ public abstract class GrindstoneOutputSlotMixin extends Slot {
 
     @Override
     public boolean canTakeItems(PlayerEntity player) {
-        return ((GrindstoneDisenchantAccess) field_16780).enchanttweaker$canTakeResult() && super.canTakeItems(player);
+        GrindstoneDisenchantAccess grindstone = (GrindstoneDisenchantAccess) field_16780;
+        return grindstone.enchanttweaker$canTakeResult()
+            && player.experienceLevel >= grindstone.enchanttweaker$levelCost(player) && super.canTakeItems(player);
     }
 
     @Inject(
@@ -40,7 +44,18 @@ public abstract class GrindstoneOutputSlotMixin extends Slot {
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$grindstoneDisenchant$onTakeItem(PlayerEntity player, ItemStack stack, CallbackInfo ci) {
-        if (((GrindstoneDisenchantAccess) field_16780).enchanttweaker$finishDisenchant(player))
+        GrindstoneDisenchantAccess grindstone = (GrindstoneDisenchantAccess) field_16780;
+        int cost = grindstone.enchanttweaker$levelCost(player);
+        if (cost > 0)
+            player.addExperienceLevels(-cost);
+        if (grindstone.enchanttweaker$finishDisenchant(player))
             ci.cancel();
+    }
+
+    @ModifyReturnValue(
+        method = "getExperience(Lnet/minecraft/world/World;)I",
+        at = @At("RETURN"))
+    private int enchanttweaker$grindstoneRemoveCurses$getExperience(int orig) {
+        return ((GrindstoneDisenchantAccess) field_16780).enchanttweaker$cursesRemoved() > 0 ? 0 : orig;
     }
 }

@@ -5,7 +5,7 @@ import net.minecraft.inventory.Inventory;
 
 /**
  * lets the grindstone output slot and config refresh reach the handler's
- * disenchant state without naming the mixin class
+ * disenchant and curse removal state without naming the mixin class
  */
 public interface GrindstoneDisenchantAccess {
     /** gets the two-slot input inventory */
@@ -21,6 +21,19 @@ public interface GrindstoneDisenchantAccess {
      * @return false if the preview was stale and has been rebuilt
      */
     boolean enchanttweaker$canTakeResult();
+
+    /** gets how many curses the current preview removes */
+    int enchanttweaker$cursesRemoved();
+
+    /**
+     * gets the levels the current preview costs for moved enchantments and removed
+     * curses, nothing in creative mode
+     *
+     * @param player
+     *            the player who would take the result
+     * @return the level cost
+     */
+    int enchanttweaker$levelCost(PlayerEntity player);
 
     /**
      * commits a taken disenchant preview by returning the stripped item when kept

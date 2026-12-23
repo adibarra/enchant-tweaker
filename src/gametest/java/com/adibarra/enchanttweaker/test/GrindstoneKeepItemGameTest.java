@@ -1,14 +1,17 @@
 package com.adibarra.enchanttweaker.test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.client.item.TooltipType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.screen.GrindstoneScreenHandler;
@@ -18,6 +21,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.GameMode;
@@ -208,53 +212,37 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void grindstoneDisenchantSplitBookWithCurse(TestContext helper) {
-        ETTestHelper.setFeature("grindstone_disenchant", true);
-        ETTestHelper.setConfigValue("grindstone_disenchant_keep_item", "true");
-        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
-        GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
+    public void splittingBookTakesTooltipOrderAndKeepsCurses(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_keep_item", "true",
+            "grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
+        ItemStack source = new ItemStack(Items.ENCHANTED_BOOK);
+        source.addEnchantment(Enchantments.MENDING, 1);
+        source.addEnchantment(Enchantments.SHARPNESS, 3);
+        source.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        source.addEnchantment(Enchantments.UNBREAKING, 2);
+        source.addEnchantment(Enchantments.BINDING_CURSE, 1);
+        ItemEnchantmentsComponent original = EnchantmentHelper.getEnchantments(source);
+        ItemEnchantmentsComponent.Builder split = new ItemEnchantmentsComponent.Builder(
+            ItemEnchantmentsComponent.DEFAULT);
 
-        ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
-        enchantedBook.addEnchantment(Enchantments.SHARPNESS, 3);
-        enchantedBook.addEnchantment(Enchantments.UNBREAKING, 2);
-        enchantedBook.addEnchantment(Enchantments.VANISHING_CURSE, 1);
-        ItemStack book = new ItemStack(Items.BOOK);
-
-        ETTestHelper.placeAndUpdate(handler, enchantedBook, book);
-        ItemStack result = ETTestHelper.resultStack(handler);
-
-        helper.assertFalse(result.isEmpty(), "Split-with-curse should produce an output book");
-        helper.assertTrue(ETTestHelper.enchantCount(result) == 1,
-            "Output book should carry exactly 1 (non-curse) enchant (got " + ETTestHelper.enchantCount(result) + ")");
-        ItemEnchantmentsComponent out = EnchantmentHelper.getEnchantments(result);
-        helper.assertTrue(out.getLevel(Enchantments.VANISHING_CURSE) == 0, "Output book must not carry the curse");
-        int outSharp = out.getLevel(Enchantments.SHARPNESS);
-        int outUnbreak = out.getLevel(Enchantments.UNBREAKING);
-        boolean extractedSharp = outSharp == 3 && outUnbreak == 0;
-        boolean extractedUnbreak = outSharp == 0 && outUnbreak == 2;
-        helper.assertTrue(extractedSharp || extractedUnbreak,
-            "Output book must be exactly one source enchant at full level (Sharp=" + outSharp + ", Unbreak="
-                + outUnbreak + ")");
-
-        ETTestHelper.pickupResult(helper, handler, player);
-
-        ItemStack kept = ETTestHelper.findInInventory(player, Items.ENCHANTED_BOOK);
-        helper.assertFalse(kept.isEmpty(), "Leftover enchanted book should be returned to the player");
-        ItemEnchantmentsComponent keptE = EnchantmentHelper.getEnchantments(kept);
-        helper.assertTrue(keptE.getLevel(Enchantments.VANISHING_CURSE) == 1,
-            "Leftover book must retain the curse (got " + keptE.getLevel(Enchantments.VANISHING_CURSE) + ")");
-        helper.assertTrue(ETTestHelper.enchantCount(kept) == 2,
-            "Leftover book should keep the other enchant + the curse = 2 (got " + ETTestHelper.enchantCount(kept)
-                + ")");
-        if (extractedSharp) {
-            helper.assertTrue(
-                keptE.getLevel(Enchantments.UNBREAKING) == 2 && keptE.getLevel(Enchantments.SHARPNESS) == 0,
-                "Extracted Sharpness => leftover keeps Unbreaking 2 + curse");
-        } else {
-            helper.assertTrue(
-                keptE.getLevel(Enchantments.SHARPNESS) == 3 && keptE.getLevel(Enchantments.UNBREAKING) == 0,
-                "Extracted Unbreaking => leftover keeps Sharpness 3 + curse");
+        for (int left = 5; left > 0; left--) {
+            ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
+            GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
+            Text top = enchantmentLines(helper, source).get(0);
+            ETTestHelper.placeAndUpdate(handler, source, new ItemStack(Items.BOOK));
+            ETTestHelper.pickupResult(helper, handler, player);
+            ItemStack moved = handler.getCursorStack();
+            helper.assertTrue(ETTestHelper.enchantCount(moved) == 1, "Each split must move exactly one enchantment");
+            helper.assertTrue(enchantmentLines(helper, moved).get(0).equals(top),
+                "Each split must move the enchantment at the top of the tooltip, " + top.getString());
+            EnchantmentHelper.getEnchantments(moved).getEnchantmentsMap()
+                .forEach(entry -> split.add(entry.getKey().value(), entry.getIntValue()));
+            source = ETTestHelper.findInInventory(player, left > 1 ? Items.ENCHANTED_BOOK : Items.BOOK);
+            helper.assertTrue(!source.isEmpty() && ETTestHelper.enchantCount(source) == left - 1,
+                "The original book must keep every enchantment that was not moved, curses included");
         }
+        helper.assertTrue(split.build().equals(original),
+            "Splitting must put every enchantment and both curses on their own books for free");
         helper.complete();
     }
 
@@ -437,5 +425,13 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         helper.assertTrue(extractedCount == 1,
             "Exactly one enchant should have been extracted onto the output book (got " + extractedCount + ")");
         helper.complete();
+    }
+
+    /** the enchantment lines the game shows for a book, top to bottom */
+    private static List<Text> enchantmentLines(TestContext helper, ItemStack stack) {
+        List<Text> lines = new ArrayList<>();
+        EnchantmentHelper.getEnchantments(stack).appendTooltip(Item.TooltipContext.create(helper.getWorld()),
+            lines::add, TooltipType.BASIC);
+        return lines;
     }
 }

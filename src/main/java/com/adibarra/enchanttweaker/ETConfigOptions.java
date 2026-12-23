@@ -110,6 +110,11 @@ final class ETConfigOptions {
         flag(options, "bow_looting", false, category, "mod_enabled", null);
         flag(options, "grindstone_disenchant", false, category, "mod_enabled", null);
         flag(options, "grindstone_disenchant_keep_item", true, category, "grindstone_disenchant", null);
+        integer(options, "grindstone_disenchant_cost", 0, category, 0, 100, "levels per enchantment",
+            "grindstone_disenchant", null);
+        flag(options, "grindstone_remove_curses", false, category, "mod_enabled", null);
+        integer(options, "grindstone_curse_cost", 5, category, 0, 100, "levels per curse", "grindstone_remove_curses",
+            null);
         flag(options, "god_armor", false, category, "mod_enabled", null);
         flag(options, "god_weapons", false, category, "mod_enabled", null);
         flag(options, "infinite_mending", false, category, "mod_enabled", null);
