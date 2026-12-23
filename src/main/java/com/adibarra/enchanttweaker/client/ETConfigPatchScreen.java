@@ -1,11 +1,9 @@
 package com.adibarra.enchanttweaker.client;
 
-import static com.adibarra.enchanttweaker.client.ETConfigText.categoryName;
 import static com.adibarra.enchanttweaker.client.ETConfigText.optionName;
 import static com.adibarra.enchanttweaker.client.ETConfigText.uiText;
 import static com.adibarra.enchanttweaker.client.ETConfigText.valueText;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -17,7 +15,6 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
-import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel.Change;
 
 /** previews a reset patch and applies it to the draft on confirmation */
