@@ -169,6 +169,9 @@ Normally even though you have Infinity on a bow, you need to have arrows in your
 ### Bow Looting
 Normally Looting can only be applied to swords. Enabling this tweak allows Looting to be applied to bows and crossbows.
 
+### Compatible Enchantments
+Allow chosen pairs of enchantments to go on the same item even though they normally can not be added together. List each pair as two enchantment IDs joined by a plus sign, separated by commas (e.g. `sharpness+smite, silk_touch+fortune`). A pair works in either order.
+
 ### Disable Enchantments
 Prevent specific enchantments from appearing in enchanting tables, loot, villager trades, and anvils. Provide a comma-separated list of enchantment IDs to disable (e.g. `sharpness,mending,example:frost`). Disabled enchantments cannot be traded at all.
 
@@ -184,7 +187,10 @@ Allow the combination of damage negation enchantments that normally can not be a
 Allow the combination of damage enhancement enchantments that normally can not be added together. Enabling this tweak allows you to combine the following enchantments: Sharpness, Smite, and Bane of Arthropods.
 
 ### Grindstone Disenchanting
-Extract enchantments from items into books using a grindstone. Place an enchanted item and a regular book in the grindstone to transfer all non-curse enchantments to the book. Also supports splitting: place a multi-enchantment book and a regular book to split one enchantment off. Curses are never extracted and remain on the original item. Optionally keeps the clean item in your inventory (`grindstone_disenchant_keep_item`).
+Extract enchantments from items into books using a grindstone. Place an enchanted item and a regular book in the grindstone to transfer all non-curse enchantments to the book. Also supports splitting: place a multi-enchantment book and a regular book to split off the top enchantment. Curses can be split off books, but stay on other items unless Grindstone Curse Removal is on. You can set a level cost for each enchantment moved (`grindstone_disenchant_cost`, free by default). Optionally keeps the clean item in your inventory (`grindstone_disenchant_keep_item`).
+
+### Grindstone Curse Removal
+Normally curses can not be removed. Enabling this tweak lets the grindstone remove them for a level cost per curse (`grindstone_curse_cost`, 5 by default). The grindstone shows the cost. The levels are taken when you take the item, and you can't take it without enough levels. The grindstone gives no XP for that item.
 
 ### Infinite Mending
 Normally you need to choose between having either Mending or Infinity. Enabling this tweak allows both enchantments to coexist.
@@ -238,12 +244,22 @@ Set `enchant_trade_max_uses` to limit all enchantment trades globally (-1 = vani
 ### Per-Enchantment Overrides
 Override max uses for individual enchantment trades with `trade_<enchantment>` keys, such as `trade_sharpness` or `trade_example:frost` for modded enchantments. Accepted values: -1 (use global default), 0 (disable trade entirely), 1+ (custom max uses). When a trade sells multiple enchantments (e.g. enchanted tools), the most restrictive limit wins.
 
+### Book Prices
+Change what librarians charge for enchanted books with `book_price_enabled`. `book_price_multiplier` scales the vanilla price and `book_price_max` sets the most a book can cost, up to 64 emeralds. Only new trades are affected.
+
 </details>
+
+
+
+## Enchantment Rarity
+Change how often each vanilla enchantment is picked by enchanting tables, fishing, and mob gear. Enable `enchant_weights_enabled` and set `weight_<enchantment>`, such as `weight_silk_touch=5` or `weight_unbreaking=20`. Accepted values: -1 (vanilla), 0 (never picked there), 1-100 (higher is more common). Vanilla uses 10 for common, 5 for uncommon, 2 for rare, and 1 for very rare enchantments.
 
 
 
 ## Modify Max Enchantment Levels
 Tweak the max level for individual enchantments. Not all vanilla enchantments scale by default, some have capped effects at certain levels. For example: Protection 255 would still be affected by vanilla's 20 EPF cap despite going far above it. To avoid these limits you can enable a tweak from the 'Enhanced Enchantments' section (if available).
+
+Enchanting tables normally can't reach raised levels. Enable `capmod_table_levels` to scale their rolls up to your new max (e.g. with Sharpness set to 10, a roll of IV becomes VIII). Loot, mob gear, and villager trades keep their usual levels.
 
 <details>
 <summary> View Suggested Custom Enchantment Levels </summary>
