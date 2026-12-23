@@ -259,7 +259,7 @@ final class ETConfigListScreen extends Screen {
         void setRows(List<Row> rows) {
             setFocused((Element) null);
             replaceEntries(rows);
-            setScrollAmount(getScrollAmount());
+            setScrollY(getScrollY());
         }
 
         /** list width minus room for the scrollbar */

@@ -41,7 +41,7 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
      *            the paragraphs to show, an empty text adds a blank line
      */
     void setParagraphs(List<Text> paragraphs) {
-        double scroll = getScrollAmount();
+        double scroll = getScrollY();
         int selected = Math.max(0, children().indexOf(getSelectedOrNull()));
         clearEntries();
         for (Text paragraph : paragraphs) {
@@ -53,7 +53,7 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
         }
         if (!children().isEmpty())
             setSelected(getEntry(Math.min(selected, children().size() - 1)));
-        setScrollAmount(scroll);
+        setScrollY(scroll);
     }
 
     /** list width minus room for the scrollbar, at least 20 */

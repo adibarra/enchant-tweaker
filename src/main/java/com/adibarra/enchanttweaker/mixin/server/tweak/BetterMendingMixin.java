@@ -48,7 +48,7 @@ public abstract class BetterMendingMixin {
             return;
         }
 
-        int repairable = EnchantmentHelper.getRepairWithXp(player.getServerWorld(), repairItem, amount);
+        int repairable = EnchantmentHelper.getRepairWithExperience(player.getServerWorld(), repairItem, amount);
         int repaired = Math.min(repairable, repairItem.getDamage());
         if (repaired <= 0) {
             cir.setReturnValue(0);
