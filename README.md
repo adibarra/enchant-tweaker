@@ -12,7 +12,7 @@
 
 
 # Enchant Tweaker
-Tweak many enchantment related mechanics while keeping the vanilla feel. Currently, contains 139 configuration options.
+Tweak many enchantment related mechanics while keeping the vanilla feel. Currently contains 190 configuration options.
 
 
 
@@ -29,7 +29,7 @@ Client-side install is required for singleplayer (the integrated server runs in 
 ## Configuration
 Settings are stored in `config/enchant-tweaker.properties`. Install [Mod Menu](https://modrinth.com/mod/modmenu) to edit them from the Mods screen.
 
-Editing settings from the title screen, changes the config for all worlds. In a singleplayer world it only edits the settings that world uses. On a server, gameplay settings come from the server and are read-only, so use the `/et config` commands below instead )(or edit the properties config file directly). Roman numerals, shiny names, and maximum level tooltips are client preferences and can be changed anytime.
+Editing settings from the title screen changes the config for all worlds. In a singleplayer world it only edits the settings that world uses. On a server, gameplay settings come from the server and are read-only, so use the `/et config` commands below instead (or edit the properties config file directly). Roman numerals, shiny names, and maximum level tooltips are client preferences and can be changed anytime.
 
 Turning the entire mod on or off (`mod_enabled`) requires a restart. Everything else applies right away.
 
@@ -259,7 +259,7 @@ Change how often each vanilla enchantment is picked by enchanting tables, fishin
 ## Modify Max Enchantment Levels
 Tweak the max level for individual enchantments. Not all vanilla enchantments scale by default, some have capped effects at certain levels. For example: Protection 255 would still be affected by vanilla's 20 EPF cap despite going far above it. To avoid these limits you can enable a tweak from the 'Enhanced Enchantments' section (if available).
 
-Enchanting tables normally can't reach raised levels. Enable `capmod_table_levels` to scale their rolls up to your new max (e.g. with Sharpness set to 10, a roll of IV becomes VIII). Loot, mob gear, and villager trades keep their usual levels.
+Enchanting tables normally can't reach raised levels. Enable `capmod_table_levels` to scale their rolls up to your new max (e.g. with Sharpness set to 10, a roll of IV becomes VIII). Loot, mob gear, and villager trades aren't affected by this setting, but librarian books and some loot already use raised levels.
 
 <details>
 <summary> View Suggested Custom Enchantment Levels </summary>
