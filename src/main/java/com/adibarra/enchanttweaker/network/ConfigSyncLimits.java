@@ -14,7 +14,7 @@ import com.adibarra.enchanttweaker.EnchantTweaker;
 
 /** size limits shared by the saved config and the sync payload */
 public final class ConfigSyncLimits {
-    public static final int MAX_ENTRIES = 256;
+    public static final int MAX_ENTRIES = 512;
     public static final int MAX_STRING_LENGTH = 32767;
     public static final int MAX_ENCODED_BYTES = 1_000_000;
     private static final Logger LOGGER = LoggerFactory.getLogger(EnchantTweaker.MOD_NAME);
