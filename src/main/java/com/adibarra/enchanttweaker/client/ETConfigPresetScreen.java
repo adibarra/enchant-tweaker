@@ -17,7 +17,6 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.TabNavigationWidget;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
 import com.adibarra.enchanttweaker.config.ETConfigPreset;
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel.Change;
