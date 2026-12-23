@@ -293,7 +293,7 @@
   "config.enchanttweaker.option.capmod_enabled": "Modify Maximum Enchantment Levels",
   "config.enchanttweaker.option.capmod_enabled.description": "Change the maximum level of vanilla enchantments. These settings only affect minecraft enchantments. Some enchantments stop getting stronger past a point, even with a higher maximum.",
   "config.enchanttweaker.option.capmod_table_levels": "Enchanting Table Uses Raised Levels",
-  "config.enchanttweaker.option.capmod_table_levels.description": "Let enchanting tables reach your raised maximum levels. The table rolls as usual, then the level is scaled up to the new maximum. For example, with Sharpness at 10 a roll of IV becomes VIII. Enchantments that normally stop at I always get their new maximum. Only enchantments with a raised maximum change. Loot, mob gear and villager trades keep their usual levels.",
+  "config.enchanttweaker.option.capmod_table_levels.description": "Let enchanting tables reach your raised maximum levels. The table rolls as usual, then the level is scaled up to the new maximum. For example, with Sharpness at 10 a roll of IV becomes VIII. Enchantments that normally stop at I always get their new maximum. Only enchantments with a raised maximum change. Loot, mob gear and villager trades aren't affected by this setting, but librarian books and some loot already use raised levels.",
   "config.enchanttweaker.template.max_level": "%s Maximum Level",
   "config.enchanttweaker.template.max_level.description": "Set this to -1 to keep the usual maximum of %s, 0 to disable the enchantment, or anything from 1 to 255 for a new maximum. %s",
   "config.enchanttweaker.template.trade": "%s Trade Uses",
