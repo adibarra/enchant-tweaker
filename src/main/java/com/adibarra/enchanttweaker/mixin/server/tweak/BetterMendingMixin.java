@@ -1,6 +1,5 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
-import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -62,17 +61,18 @@ public abstract class BetterMendingMixin {
     /** picks a random damaged mending item from the first tier that has one */
     @Unique
     private static @Nullable ItemStack enchanttweaker$findDamagedMendingItem(PlayerInventory inventory) {
-        ItemStack mainHand = inventory.getMainHandStack();
+        ItemStack mainHand = inventory.getSelectedStack();
         if (enchanttweaker$needsMending(mainHand))
             return mainHand;
         int hotbar = PlayerInventory.getHotbarSize();
-        ItemStack selected = enchanttweaker$pickRandom(inventory.offHand, 0, inventory.offHand.size());
+        int offHand = PlayerInventory.OFF_HAND_SLOT;
+        ItemStack selected = enchanttweaker$pickRandom(inventory, offHand, offHand + 1);
         if (selected == null)
-            selected = enchanttweaker$pickRandom(inventory.armor, 0, inventory.armor.size());
+            selected = enchanttweaker$pickRandom(inventory, PlayerInventory.MAIN_SIZE, offHand);
         if (selected == null)
-            selected = enchanttweaker$pickRandom(inventory.main, 0, hotbar);
+            selected = enchanttweaker$pickRandom(inventory, 0, hotbar);
         if (selected == null)
-            selected = enchanttweaker$pickRandom(inventory.main, hotbar, inventory.main.size());
+            selected = enchanttweaker$pickRandom(inventory, hotbar, PlayerInventory.MAIN_SIZE);
         return selected;
     }
 
@@ -81,11 +81,11 @@ public abstract class BetterMendingMixin {
      * exclusive
      */
     @Unique
-    private static @Nullable ItemStack enchanttweaker$pickRandom(List<ItemStack> slots, int start, int end) {
+    private static @Nullable ItemStack enchanttweaker$pickRandom(PlayerInventory inventory, int start, int end) {
         ItemStack selected = null;
         int matches = 0;
         for (int slot = start; slot < end; slot++) {
-            ItemStack stack = slots.get(slot);
+            ItemStack stack = inventory.getStack(slot);
             if (enchanttweaker$needsMending(stack) && ThreadLocalRandom.current().nextInt(++matches) == 0)
                 selected = stack;
         }

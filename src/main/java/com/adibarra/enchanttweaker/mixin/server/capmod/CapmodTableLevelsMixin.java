@@ -41,11 +41,12 @@ public abstract class CapmodTableLevelsMixin {
      */
     @Unique
     private static EnchantmentLevelEntry enchanttweaker$scale(EnchantmentLevelEntry entry) {
-        int vanilla = ((VanillaMaxLevelAccess) (Object) entry.enchantment.value()).enchanttweaker$getVanillaMaxLevel();
-        int cap = ETConfig.getCapmodLevel(ADUtils.id(entry.enchantment.value()), vanilla);
+        int vanilla = ((VanillaMaxLevelAccess) (Object) entry.enchantment().value())
+            .enchanttweaker$getVanillaMaxLevel();
+        int cap = ETConfig.getCapmodLevel(ADUtils.id(entry.enchantment().value()), vanilla);
         if (cap <= vanilla)
             return entry;
-        int level = Math.round((float) entry.level * cap / vanilla);
-        return new EnchantmentLevelEntry(entry.enchantment, Math.min(cap, level));
+        int level = Math.round((float) entry.level() * cap / vanilla);
+        return new EnchantmentLevelEntry(entry.enchantment(), Math.min(cap, level));
     }
 }

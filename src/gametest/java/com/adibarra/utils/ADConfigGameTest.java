@@ -15,37 +15,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import org.slf4j.LoggerFactory;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
+import com.adibarra.enchanttweaker.test.ETTestHelper;
 
-public class ADConfigGameTest implements FabricGameTest {
+public class ADConfigGameTest {
 
     private static final String DEFAULTS = "enchanttweaker-test/defaults-value-migration.properties";
     private static final ADConfig.Migration TO_AFTER = new ADConfig.Migration(1,
         values -> values.put("transformed_value", "after"));
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void valueMigrationPersistsAcrossReload(TestContext helper) {
         Path configPath = createFixture("et-migvalue-test-");
         try {
             Files.writeString(configPath, "config_version=0\ntransformed_value=before\n");
             ADConfig migrated = load(configPath, TO_AFTER);
 
-            helper.assertTrue("after".equals(migrated.getOrDefault("transformed_value", "missing")),
+            ETTestHelper.assertTrue(helper, "after".equals(migrated.getOrDefault("transformed_value", "missing")),
                 "migration should transform the in-memory value");
             String persisted = Files.readString(configPath);
-            helper.assertTrue(persisted.contains("config_version=1"), "migration should persist the current version");
-            helper.assertTrue(persisted.contains("transformed_value=after"),
+            ETTestHelper.assertTrue(helper, persisted.contains("config_version=1"),
+                "migration should persist the current version");
+            ETTestHelper.assertTrue(helper, persisted.contains("transformed_value=after"),
                 "migration should persist transformed values");
 
             ADConfig reloaded = load(configPath);
-            helper.assertTrue("after".equals(reloaded.getOrDefault("transformed_value", "missing")),
+            ETTestHelper.assertTrue(helper, "after".equals(reloaded.getOrDefault("transformed_value", "missing")),
                 "transformed value should survive reload");
         } catch (IOException e) {
             throw new RuntimeException("value migration persistence test failed", e);
@@ -55,8 +55,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void namespacedOverridesSurviveMigrationAndReload(TestContext helper) {
         Path path = createFixture("et-dynamic-migration-");
         String cheapNames = "# My trading policy\n  cheap_names = TRUE  \n";
@@ -66,31 +65,32 @@ public class ADConfigGameTest implements FabricGameTest {
             Files.writeString(path, "config_version=0\n" + customized
                 + "trade_example:Sharpness=0\ntrade_:broken=0\nobsolete_key=remove\n");
             ADConfig config = schemaConfig(path);
-            helper.assertTrue(config.isLoaded(), "dynamic-key migration must complete successfully");
-            helper.assertTrue(config.getOrDefault("trade_example:sharpness", -1) == 7,
+            ETTestHelper.assertTrue(helper, config.isLoaded(), "dynamic-key migration must complete successfully");
+            ETTestHelper.assertTrue(helper, config.getOrDefault("trade_example:sharpness", -1) == 7,
                 "an invalid differently cased ID must not overwrite the legitimate namespaced limit");
-            helper.assertTrue("0007".equals(config.getOrDefault("trade_example:sharpness", "")),
+            ETTestHelper.assertTrue(helper, "0007".equals(config.getOrDefault("trade_example:sharpness", "")),
                 "migration must not canonicalize the user's saved number");
             String migrated = Files.readString(path);
-            helper.assertTrue(migrated.contains(cheapNames) && migrated.contains(tradeOverride),
+            ETTestHelper.assertTrue(helper, migrated.contains(cheapNames) && migrated.contains(tradeOverride),
                 "migration must preserve user comments, spacing, capitalization and unchanged value text");
-            helper.assertFalse(Files.readString(path).contains("trade_example:Sharpness="),
+            ETTestHelper.assertFalse(helper, Files.readString(path).contains("trade_example:Sharpness="),
                 "malformed extra-key spelling must not remain in a supported-schema file");
-            helper.assertFalse(config.getKeys().contains("trade_:broken"), "malformed namespaces must be rejected");
-            helper.assertTrue(config.set("trade_other:magic/frost", "0"),
+            ETTestHelper.assertFalse(helper, config.getKeys().contains("trade_:broken"),
+                "malformed namespaces must be rejected");
+            ETTestHelper.assertTrue(helper, config.set("trade_other:magic/frost", "0"),
                 "a valid dynamic key may be added without a bundled placeholder");
-            helper.assertTrue(config.setAllAndPersist(Map.of("trade_minecraft:mending", "4")),
+            ETTestHelper.assertTrue(helper, config.setAllAndPersist(Map.of("trade_minecraft:mending", "4")),
                 "explicit default-namespace overrides must be writable");
 
             ADConfig reloaded = schemaConfig(path);
-            helper.assertTrue(reloaded.isLoaded(), "reloading dynamic overrides must succeed");
-            helper.assertTrue(reloaded.getOrDefault("trade_example:sharpness", -1) == 7,
+            ETTestHelper.assertTrue(helper, reloaded.isLoaded(), "reloading dynamic overrides must succeed");
+            ETTestHelper.assertTrue(helper, reloaded.getOrDefault("trade_example:sharpness", -1) == 7,
                 "the migrated custom trade limit must survive reload");
-            helper.assertTrue(reloaded.getOrDefault("trade_other:magic/frost", -1) == 0,
+            ETTestHelper.assertTrue(helper, reloaded.getOrDefault("trade_other:magic/frost", -1) == 0,
                 "a newly added modded trade prohibition must survive reload");
-            helper.assertTrue(reloaded.getOrDefault("trade_minecraft:mending", -1) == 4,
+            ETTestHelper.assertTrue(helper, reloaded.getOrDefault("trade_minecraft:mending", -1) == 4,
                 "a namespaced vanilla trade override must survive reload");
-            helper.assertTrue(
+            ETTestHelper.assertTrue(helper,
                 ETConfigSchema.isKnown("trade_other:magic/frost") && ETConfigSchema.isValid("trade_other:magic/frost",
                     reloaded.getOrDefault("trade_other:magic/frost", "")),
                 "persisted dynamic overrides must remain discoverable and editable through the schema");
@@ -102,18 +102,19 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void malformedExtraKeyRejectsEntireBatch(TestContext helper) {
         Path path = createFixture("et-dynamic-rejection-");
         try {
             ADConfig config = schemaConfig(path);
             String before = Files.readString(path);
-            helper.assertFalse(config.setAllAndPersist(Map.of("cheap_names", "true", "trade_Bad:power", "0")),
+            ETTestHelper.assertFalse(helper,
+                config.setAllAndPersist(Map.of("cheap_names", "true", "trade_Bad:power", "0")),
                 "a malformed identifier must reject the entire update rather than partially save other options");
-            helper.assertFalse(config.getOrDefault("cheap_names", false),
+            ETTestHelper.assertFalse(helper, config.getOrDefault("cheap_names", false),
                 "rejected updates must not publish partial in-memory changes");
-            helper.assertTrue(before.equals(Files.readString(path)), "rejected updates must not rewrite the file");
+            ETTestHelper.assertTrue(helper, before.equals(Files.readString(path)),
+                "rejected updates must not rewrite the file");
         } catch (IOException e) {
             throw new RuntimeException("dynamic trade rejection failed", e);
         } finally {
@@ -122,8 +123,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void failedMigrationPreservesOriginalState(TestContext helper) {
         Path path = createFixture("et-migration-failure-");
         String before = "# Original value\nconfig_version=0\ntransformed_value=before\n";
@@ -134,12 +134,12 @@ public class ADConfigGameTest implements FabricGameTest {
                 throw new IllegalStateException("migration cannot finish");
             });
             ADConfig config = load(path, migration);
-            helper.assertFalse(config.isLoaded(), "a failed migration must not report a successful load");
-            helper.assertTrue("before".equals(config.getOrDefault("transformed_value", "")),
+            ETTestHelper.assertFalse(helper, config.isLoaded(), "a failed migration must not report a successful load");
+            ETTestHelper.assertTrue(helper, "before".equals(config.getOrDefault("transformed_value", "")),
                 "failed migrations must not expose transformed values");
-            helper.assertTrue(config.getOrDefault("config_version", -1) == 0,
+            ETTestHelper.assertTrue(helper, config.getOrDefault("config_version", -1) == 0,
                 "failed migrations must not publish an updated version");
-            helper.assertTrue(before.equals(Files.readString(path)),
+            ETTestHelper.assertTrue(helper, before.equals(Files.readString(path)),
                 "failed migrations must leave the original file untouched");
         } catch (IOException e) {
             throw new RuntimeException("migration failure preservation failed", e);
@@ -149,16 +149,16 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void missingDefaultsDoNotCreateAnEmptyConfiguration(TestContext helper) {
         Path path = createFixture("et-missing-defaults-");
         try {
             Files.delete(path);
             ADConfig config = new ADConfig("ADConfigGameTest", path.getFileName().toString(),
                 "enchanttweaker-test/NONEXISTENT-defaults.properties");
-            helper.assertFalse(config.isLoaded(), "missing defaults must be reported as a load failure");
-            helper.assertFalse(Files.exists(path), "failed creation must not leave an empty configuration behind");
+            ETTestHelper.assertFalse(helper, config.isLoaded(), "missing defaults must be reported as a load failure");
+            ETTestHelper.assertFalse(helper, Files.exists(path),
+                "failed creation must not leave an empty configuration behind");
         } catch (IOException e) {
             throw new RuntimeException("missing-default creation failure failed", e);
         } finally {
@@ -167,17 +167,18 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void validatorRejectsDefaultCreation(TestContext helper) {
         Path path = createFixture("et-validator-creation-");
         try {
             Files.delete(path);
             ADConfig config = load(path, key -> false, values -> !"default".equals(values.get("transformed_value")));
 
-            helper.assertFalse(config.isLoaded(), "rejected defaults must not report a successful load");
-            helper.assertTrue(config.getEntries().isEmpty(), "rejected defaults must not publish any stored value");
-            helper.assertFalse(Files.exists(path), "rejected defaults must not create a configuration file");
+            ETTestHelper.assertFalse(helper, config.isLoaded(), "rejected defaults must not report a successful load");
+            ETTestHelper.assertTrue(helper, config.getEntries().isEmpty(),
+                "rejected defaults must not publish any stored value");
+            ETTestHelper.assertFalse(helper, Files.exists(path),
+                "rejected defaults must not create a configuration file");
         } catch (IOException e) {
             throw new RuntimeException("default validation rejection failed", e);
         } finally {
@@ -186,8 +187,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void validatorRejectsMigrationBeforeReplacement(TestContext helper) {
         Path path = createFixture("et-validator-migration-");
         byte[] original = "# Original policy\r\nconfig_version=0\r\ntransformed_value=before"
@@ -196,9 +196,11 @@ public class ADConfigGameTest implements FabricGameTest {
             Files.write(path, original);
             ADConfig config = load(path, key -> false, values -> !"1".equals(values.get(ADConfig.VERSION_KEY)));
 
-            helper.assertFalse(config.isLoaded(), "the validator must inspect the migrated version, not the raw map");
-            helper.assertTrue(config.getEntries().isEmpty(), "rejected migration candidates must not enter the map");
-            helper.assertTrue(Arrays.equals(original, Files.readAllBytes(path)),
+            ETTestHelper.assertFalse(helper, config.isLoaded(),
+                "the validator must inspect the migrated version, not the raw map");
+            ETTestHelper.assertTrue(helper, config.getEntries().isEmpty(),
+                "rejected migration candidates must not enter the map");
+            ETTestHelper.assertTrue(helper, Arrays.equals(original, Files.readAllBytes(path)),
                 "a rejected migration must preserve the original version, values and file bytes");
         } catch (IOException e) {
             throw new RuntimeException("migration validation rejection failed", e);
@@ -208,8 +210,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void validatorRejectsLoadsWithoutRewriting(TestContext helper) {
         Path path = createFixture("et-validator-load-");
         try {
@@ -220,10 +221,11 @@ public class ADConfigGameTest implements FabricGameTest {
                 ADConfig config = load(path, key -> false,
                     values -> !"blocked".equals(values.get("transformed_value")));
 
-                helper.assertFalse(config.isLoaded(), "a rejected version " + version + " load must fail");
-                helper.assertTrue(config.getEntries().isEmpty(),
+                ETTestHelper.assertFalse(helper, config.isLoaded(),
+                    "a rejected version " + version + " load must fail");
+                ETTestHelper.assertTrue(helper, config.getEntries().isEmpty(),
                     "a rejected version " + version + " load must retain the initial empty map");
-                helper.assertTrue(Arrays.equals(original, Files.readAllBytes(path)),
+                ETTestHelper.assertTrue(helper, Arrays.equals(original, Files.readAllBytes(path)),
                     "a rejected version " + version + " load must preserve every original file byte");
             }
         } catch (IOException e) {
@@ -234,8 +236,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void validatorRejectsFullProspectiveMap(TestContext helper) {
         Path path = createFixture("et-validator-batch-");
         Predicate<String> extraKeys = key -> key.equals("left") || key.equals("right");
@@ -245,25 +246,27 @@ public class ADConfigGameTest implements FabricGameTest {
             Files.writeString(path,
                 "# Aggregate limit\r\nconfig_version=1\r\ntransformed_value=default\r\nleft=4\r\nright=4");
             ADConfig config = load(path, extraKeys, withinLimit);
-            helper.assertTrue(config.isLoaded(), "a complete map within the aggregate limit must load");
+            ETTestHelper.assertTrue(helper, config.isLoaded(), "a complete map within the aggregate limit must load");
             byte[] original = Files.readAllBytes(path);
             Map<String, String> beforeValues = new HashMap<>();
             config.getEntries().forEach(entry -> beforeValues.put(entry.getKey(), entry.getValue()));
 
-            helper.assertFalse(config.setAllAndPersist(Map.of("left", "7")),
+            ETTestHelper.assertFalse(helper, config.setAllAndPersist(Map.of("left", "7")),
                 "an individually valid update must fail when unchanged stored values exceed the aggregate limit");
             Map<String, String> afterValues = new HashMap<>();
             config.getEntries().forEach(entry -> afterValues.put(entry.getKey(), entry.getValue()));
-            helper.assertTrue(beforeValues.equals(afterValues), "a rejected batch must retain the entire prior map");
-            helper.assertTrue(Arrays.equals(original, Files.readAllBytes(path)),
+            ETTestHelper.assertTrue(helper, beforeValues.equals(afterValues),
+                "a rejected batch must retain the entire prior map");
+            ETTestHelper.assertTrue(helper, Arrays.equals(original, Files.readAllBytes(path)),
                 "a rejected batch must retain every original file byte");
 
-            helper.assertTrue(config.setAllAndPersist(Map.of("left", "7", "right", "3")),
+            ETTestHelper.assertTrue(helper, config.setAllAndPersist(Map.of("left", "7", "right", "3")),
                 "the whole batch must be accepted when its final aggregate reaches the limit exactly");
-            helper.assertTrue(config.getOrDefault("left", -1) == 7 && config.getOrDefault("right", -1) == 3,
+            ETTestHelper.assertTrue(helper,
+                config.getOrDefault("left", -1) == 7 && config.getOrDefault("right", -1) == 3,
                 "an accepted batch must publish both values together");
             ADConfig reloaded = load(path, extraKeys, withinLimit);
-            helper.assertTrue(
+            ETTestHelper.assertTrue(helper,
                 reloaded.isLoaded() && reloaded.getOrDefault("left", -1) == 7
                     && reloaded.getOrDefault("right", -1) == 3,
                 "an accepted complete map must survive persistence and reload");
@@ -275,8 +278,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void validatorRejectsExternallyExpandedFile(TestContext helper) {
         Path path = createFixture("et-validator-external-");
         Predicate<Map<String, String>> withinLimit = values -> Integer
@@ -286,31 +288,33 @@ public class ADConfigGameTest implements FabricGameTest {
             Files.writeString(path,
                 "# Aggregate limit\r\nconfig_version=1\r\ntransformed_value=before\r\ntrade_example:existing=4");
             ADConfig config = load(path, ETConfigSchema::isDynamicKey, withinLimit);
-            helper.assertTrue(config.isLoaded(), "the original complete map must satisfy the aggregate limit");
+            ETTestHelper.assertTrue(helper, config.isLoaded(),
+                "the original complete map must satisfy the aggregate limit");
             Map<String, String> beforeValues = new HashMap<>();
             config.getEntries().forEach(entry -> beforeValues.put(entry.getKey(), entry.getValue()));
             Files.writeString(path, "\r\ntrade_example:external=7", StandardOpenOption.APPEND);
             byte[] original = Files.readAllBytes(path);
 
-            helper.assertFalse(config.set("transformed_value", "after"),
+            ETTestHelper.assertFalse(helper, config.set("transformed_value", "after"),
                 "an unrelated update must reject a preserved external assignment that exceeds the aggregate limit");
             Map<String, String> afterValues = new HashMap<>();
             config.getEntries().forEach(entry -> afterValues.put(entry.getKey(), entry.getValue()));
-            helper.assertTrue(beforeValues.equals(afterValues), "disk-candidate rejection must retain the prior map");
-            helper.assertTrue(Arrays.equals(original, Files.readAllBytes(path)),
+            ETTestHelper.assertTrue(helper, beforeValues.equals(afterValues),
+                "disk-candidate rejection must retain the prior map");
+            ETTestHelper.assertTrue(helper, Arrays.equals(original, Files.readAllBytes(path)),
                 "disk-candidate rejection must preserve the externally edited file byte for byte");
 
-            helper.assertTrue(
+            ETTestHelper.assertTrue(helper,
                 config.setAllAndPersist(Map.of("trade_example:existing", "3", "transformed_value", "after")),
                 "validation must inspect the final rendered file so a compensating update can make it acceptable");
-            helper.assertTrue(
+            ETTestHelper.assertTrue(helper,
                 config.getOrDefault("trade_example:existing", -1) == 3
                     && "after".equals(config.getOrDefault("transformed_value", "")),
                 "an accepted update must publish the explicitly changed values");
-            helper.assertTrue(config.getOrDefault("trade_example:external", null) == null,
+            ETTestHelper.assertTrue(helper, config.getOrDefault("trade_example:external", null) == null,
                 "preserving an external assignment must not activate it before a reload");
             ADConfig reloaded = load(path, ETConfigSchema::isDynamicKey, withinLimit);
-            helper.assertTrue(
+            ETTestHelper.assertTrue(helper,
                 reloaded.isLoaded() && reloaded.getOrDefault("trade_example:existing", -1) == 3
                     && reloaded.getOrDefault("trade_example:external", -1) == 7
                     && "after".equals(reloaded.getOrDefault("transformed_value", "")),
@@ -323,8 +327,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void validatorExceptionPreservesStoredState(TestContext helper) {
         Path path = createFixture("et-validator-exception-");
         try {
@@ -334,14 +337,15 @@ public class ADConfigGameTest implements FabricGameTest {
                     throw new IllegalStateException("configuration cannot be accepted");
                 return true;
             });
-            helper.assertTrue(config.isLoaded(), "the original map must be accepted before testing a failed update");
+            ETTestHelper.assertTrue(helper, config.isLoaded(),
+                "the original map must be accepted before testing a failed update");
             byte[] original = Files.readAllBytes(path);
 
-            helper.assertFalse(config.set("transformed_value", "blocked"),
+            ETTestHelper.assertFalse(helper, config.set("transformed_value", "blocked"),
                 "validator exceptions must be reported as failed persistence");
-            helper.assertTrue("before".equals(config.getOrDefault("transformed_value", "")),
+            ETTestHelper.assertTrue(helper, "before".equals(config.getOrDefault("transformed_value", "")),
                 "validator exceptions must not publish the rejected value");
-            helper.assertTrue(Arrays.equals(original, Files.readAllBytes(path)),
+            ETTestHelper.assertTrue(helper, Arrays.equals(original, Files.readAllBytes(path)),
                 "validator exceptions must not replace the existing file");
         } catch (IOException e) {
             throw new RuntimeException("validator exception preservation failed", e);
@@ -351,8 +355,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void relativeSymlinkChainSurvivesMigrationAndSave(TestContext helper) {
         Path path = createFixture("et-linked-config-");
         Path intermediate = createFixture("et-linked-chain-");
@@ -368,22 +371,25 @@ public class ADConfigGameTest implements FabricGameTest {
                 return;
             ADConfig config = load(path, TO_AFTER);
 
-            helper.assertTrue(config.isLoaded(), "migration through a relative link chain must succeed");
+            ETTestHelper.assertTrue(helper, config.isLoaded(), "migration through a relative link chain must succeed");
             assertSymbolicLink(helper, path, firstHop);
             assertSymbolicLink(helper, intermediate, secondHop);
             String migrated = Files.readString(target);
-            helper.assertTrue(migrated.contains("config_version=1") && migrated.contains("transformed_value=after"),
+            ETTestHelper.assertTrue(helper,
+                migrated.contains("config_version=1") && migrated.contains("transformed_value=after"),
                 "migration must update the shared target rather than a detached config file");
             assertPosixIdentity(helper, target, original);
 
-            helper.assertTrue(config.set("transformed_value", "saved"), "saving through the link chain must succeed");
+            ETTestHelper.assertTrue(helper, config.set("transformed_value", "saved"),
+                "saving through the link chain must succeed");
             assertSymbolicLink(helper, path, firstHop);
             assertSymbolicLink(helper, intermediate, secondHop);
-            helper.assertTrue(Files.readString(target).contains("transformed_value=saved"),
+            ETTestHelper.assertTrue(helper, Files.readString(target).contains("transformed_value=saved"),
                 "a successful save must be visible to readers of the shared target");
             assertPosixIdentity(helper, target, original);
             ADConfig reloaded = load(path);
-            helper.assertTrue(reloaded.isLoaded() && "saved".equals(reloaded.getOrDefault("transformed_value", "")),
+            ETTestHelper.assertTrue(helper,
+                reloaded.isLoaded() && "saved".equals(reloaded.getOrDefault("transformed_value", "")),
                 "the linked configuration must reload the saved target value");
         } catch (IOException e) {
             throw new RuntimeException("linked config persistence failed", e);
@@ -395,8 +401,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void regularFilePreservesPosixIdentityAndMode(TestContext helper) {
         Path path = createFixture("et-posix-config-");
         try {
@@ -407,11 +412,13 @@ public class ADConfigGameTest implements FabricGameTest {
                 return;
             }
             ADConfig config = load(path, TO_AFTER);
-            helper.assertTrue(config.isLoaded() && Files.readString(path).contains("transformed_value=after"),
+            ETTestHelper.assertTrue(helper,
+                config.isLoaded() && Files.readString(path).contains("transformed_value=after"),
                 "migration must still persist values when preserving regular-file metadata");
             assertPosixIdentity(helper, path, original);
-            helper.assertTrue(config.set("transformed_value", "saved"), "regular-file saves must still succeed");
-            helper.assertTrue(Files.readString(path).contains("transformed_value=saved"),
+            ETTestHelper.assertTrue(helper, config.set("transformed_value", "saved"),
+                "regular-file saves must still succeed");
+            ETTestHelper.assertTrue(helper, Files.readString(path).contains("transformed_value=saved"),
                 "the saved value must reach the regular file");
             assertPosixIdentity(helper, path, original);
         } catch (IOException e) {
@@ -422,8 +429,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void brokenAndCyclicLinksNeverBecomeDefaultFiles(TestContext helper) {
         Path path = createFixture("et-invalid-link-");
         Path target = createFixture("et-invalid-target-");
@@ -433,17 +439,20 @@ public class ADConfigGameTest implements FabricGameTest {
             if (!createSymbolicLink(helper, path, target.getFileName()))
                 return;
             ADConfig broken = load(path);
-            helper.assertFalse(broken.isLoaded(), "a dangling config link must be a load failure, not a missing file");
-            helper.assertTrue(broken.getEntries().isEmpty(), "a dangling link must not activate unpersisted defaults");
+            ETTestHelper.assertFalse(helper, broken.isLoaded(),
+                "a dangling config link must be a load failure, not a missing file");
+            ETTestHelper.assertTrue(helper, broken.getEntries().isEmpty(),
+                "a dangling link must not activate unpersisted defaults");
             assertSymbolicLink(helper, path, target.getFileName());
-            helper.assertFalse(Files.exists(target, LinkOption.NOFOLLOW_LINKS),
+            ETTestHelper.assertFalse(helper, Files.exists(target, LinkOption.NOFOLLOW_LINKS),
                 "loading a dangling config link must not create its missing target");
 
             if (!createSymbolicLink(helper, target, path.getFileName()))
                 return;
             ADConfig cyclic = load(path);
-            helper.assertFalse(cyclic.isLoaded(), "a cyclic config link must fail without creating a replacement");
-            helper.assertTrue(cyclic.getEntries().isEmpty(), "a cyclic link must not activate defaults");
+            ETTestHelper.assertFalse(helper, cyclic.isLoaded(),
+                "a cyclic config link must fail without creating a replacement");
+            ETTestHelper.assertTrue(helper, cyclic.getEntries().isEmpty(), "a cyclic link must not activate defaults");
             assertSymbolicLink(helper, path, target.getFileName());
             assertSymbolicLink(helper, target, path.getFileName());
         } catch (IOException e) {
@@ -455,8 +464,7 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void unwritableLinkTargetRejectsSaveAndMigration(TestContext helper) {
         Path path = createFixture("et-denied-link-");
         Path directory = null;
@@ -471,7 +479,8 @@ public class ADConfigGameTest implements FabricGameTest {
             if (!createSymbolicLink(helper, path, linkTarget))
                 return;
             ADConfig config = load(path);
-            helper.assertTrue(config.isLoaded(), "the shared configuration must load before write access is removed");
+            ETTestHelper.assertTrue(helper, config.isLoaded(),
+                "the shared configuration must load before write access is removed");
             if (configurePosixFixture(directory, "r-xr-xr-x") == null) {
                 helper.complete();
                 return;
@@ -481,23 +490,24 @@ public class ADConfigGameTest implements FabricGameTest {
                 return;
             }
 
-            helper.assertFalse(config.set("transformed_value", "saved"),
+            ETTestHelper.assertFalse(helper, config.set("transformed_value", "saved"),
                 "a writable link directory must not bypass an unwritable target directory");
-            helper.assertTrue("before".equals(config.getOrDefault("transformed_value", "")),
+            ETTestHelper.assertTrue(helper, "before".equals(config.getOrDefault("transformed_value", "")),
                 "a failed target write must keep the active value");
-            helper.assertTrue(Arrays.equals(original, Files.readAllBytes(target)),
+            ETTestHelper.assertTrue(helper, Arrays.equals(original, Files.readAllBytes(target)),
                 "a failed target write must keep every original target byte");
             assertSymbolicLink(helper, path, linkTarget);
 
             original = "config_version=0\r\ntransformed_value=before".getBytes(StandardCharsets.UTF_8);
             Files.write(target, original);
             ADConfig migrated = load(path, TO_AFTER);
-            helper.assertFalse(migrated.isLoaded(), "an unwritable target must prevent migration from succeeding");
-            helper.assertTrue(
+            ETTestHelper.assertFalse(helper, migrated.isLoaded(),
+                "an unwritable target must prevent migration from succeeding");
+            ETTestHelper.assertTrue(helper,
                 "before".equals(migrated.getOrDefault("transformed_value", ""))
                     && migrated.getOrDefault("config_version", -1) == 0,
                 "a failed target replacement must not publish the migrated value or version");
-            helper.assertTrue(Arrays.equals(original, Files.readAllBytes(target)),
+            ETTestHelper.assertTrue(helper, Arrays.equals(original, Files.readAllBytes(target)),
                 "failed migration must preserve the original target file");
             assertSymbolicLink(helper, path, linkTarget);
         } catch (IOException e) {
@@ -519,18 +529,20 @@ public class ADConfigGameTest implements FabricGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void missingConfigurationCreatesAndPersistsDefaults(TestContext helper) {
         Path path = createFixture("et-new-config-");
         try {
             Files.delete(path);
             ADConfig config = load(path);
-            helper.assertTrue(config.isLoaded() && "default".equals(config.getOrDefault("transformed_value", "")),
+            ETTestHelper.assertTrue(helper,
+                config.isLoaded() && "default".equals(config.getOrDefault("transformed_value", "")),
                 "an absent regular config path must still generate and activate complete defaults");
-            helper.assertTrue(config.set("transformed_value", "saved"), "the generated config must remain writable");
+            ETTestHelper.assertTrue(helper, config.set("transformed_value", "saved"),
+                "the generated config must remain writable");
             ADConfig reloaded = load(path);
-            helper.assertTrue(reloaded.isLoaded() && "saved".equals(reloaded.getOrDefault("transformed_value", "")),
+            ETTestHelper.assertTrue(helper,
+                reloaded.isLoaded() && "saved".equals(reloaded.getOrDefault("transformed_value", "")),
                 "a newly generated config must persist updates across reload");
         } catch (IOException e) {
             throw new RuntimeException("new config persistence failed", e);
@@ -573,7 +585,7 @@ public class ADConfigGameTest implements FabricGameTest {
     }
 
     private static void assertSymbolicLink(TestContext helper, Path path, Path target) throws IOException {
-        helper.assertTrue(Files.isSymbolicLink(path) && target.equals(Files.readSymbolicLink(path)),
+        ETTestHelper.assertTrue(helper, Files.isSymbolicLink(path) && target.equals(Files.readSymbolicLink(path)),
             "persistence must preserve the existing symbolic link and its exact relative target");
     }
 
@@ -582,7 +594,7 @@ public class ADConfigGameTest implements FabricGameTest {
         if (original == null)
             return;
         PosixFileAttributes current = Files.readAttributes(path, PosixFileAttributes.class);
-        helper.assertTrue(
+        ETTestHelper.assertTrue(helper,
             original.owner().equals(current.owner()) && original.group().equals(current.group())
                 && original.permissions().equals(current.permissions()),
             "persistence must preserve the target's POSIX owner, group and mode");

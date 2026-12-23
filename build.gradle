@@ -164,9 +164,9 @@ static Set<String> discoverGameTests(Set<File> sources) {
         }
         for (CompilationUnitTree unit : units) {
             String packageName = unit.packageName?.toString() ?: ""
-            Set<String> annotations = ["net.minecraft.test.GameTest"] as Set
-            if (packageName == "net.minecraft.test" || unit.imports.any {
-                it.qualifiedIdentifier.toString() in ["net.minecraft.test.GameTest", "net.minecraft.test.*"]
+            Set<String> annotations = ["net.fabricmc.fabric.api.gametest.v1.GameTest"] as Set
+            if (packageName == "net.fabricmc.fabric.api.gametest.v1" || unit.imports.any {
+                it.qualifiedIdentifier.toString() in ["net.fabricmc.fabric.api.gametest.v1.GameTest", "net.fabricmc.fabric.api.gametest.v1.*"]
             }) {
                 annotations.add("GameTest")
             }
