@@ -10,7 +10,7 @@ import net.minecraft.item.Items;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description lets bows with infinity enchant shoot without arrows
@@ -27,14 +27,9 @@ public abstract class BowInfinityFixMixin {
             value = "INVOKE",
             target = "Lnet/minecraft/item/ItemStack;isEmpty()Z"))
     private boolean enchanttweaker$bowInfinityFix$fireNoArrow(boolean orig, @Local ItemStack stack) {
-        if (!ETMixinPlugin.getMixinConfig("BowInfinityFixMixin"))
+        if (!ETConfig.enabled("bow_infinity_fix"))
             return orig;
-        if (ETMixinPlugin.getMixinConfig("MoreInfinityMixin"))
-            return orig;
-        if (EnchantmentHelper.getLevel(Enchantments.INFINITY, stack) > 0) {
-            return false;
-        }
-        return orig;
+        return orig && EnchantmentHelper.getLevel(Enchantments.INFINITY, stack) == 0;
     }
 
     /** the draw-gate fix above only allows `use()` to start drawing the bow */
@@ -46,9 +41,7 @@ public abstract class BowInfinityFixMixin {
     private ItemStack enchanttweaker$bowInfinityFix$shootNoArrow(ItemStack orig, @Local(
         argsOnly = true,
         ordinal = 0) ItemStack stack) {
-        if (!ETMixinPlugin.getMixinConfig("BowInfinityFixMixin"))
-            return orig;
-        if (ETMixinPlugin.getMixinConfig("MoreInfinityMixin"))
+        if (!ETConfig.enabled("bow_infinity_fix"))
             return orig;
         if (orig.isEmpty() && EnchantmentHelper.getLevel(Enchantments.INFINITY, stack) > 0) {
             return new ItemStack(Items.ARROW);

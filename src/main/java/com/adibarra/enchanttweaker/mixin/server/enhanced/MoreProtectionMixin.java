@@ -6,7 +6,7 @@ import net.minecraft.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /**
  * @description scale protection damage multiplicatively
@@ -22,10 +22,9 @@ public abstract class MoreProtectionMixin {
             value = "INVOKE",
             target = "Lnet/minecraft/entity/DamageUtil;getInflictedDamage(FF)F"))
     private float enchanttweaker$moreProtection$multiplicative(float damage, float epf, Operation<Float> original) {
-        if (!ETMixinPlugin.getMixinConfig("MoreProtectionMixin")) {
+        if (!ETConfig.enabled("more_protection")) {
             return original.call(damage, epf);
         }
-        double base = Math.clamp(ETMixinPlugin.getConfig().getOrDefault("more_protection_base", 0.96), 0.0, 1.0);
-        return (float) (damage * Math.pow(base, epf));
+        return (float) (damage * Math.pow(ETConfig.getOrDefault("more_protection_base", 0.96), epf));
     }
 }

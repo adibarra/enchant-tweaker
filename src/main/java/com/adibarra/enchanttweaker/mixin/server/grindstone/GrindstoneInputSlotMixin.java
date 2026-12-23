@@ -1,15 +1,14 @@
 package com.adibarra.enchanttweaker.mixin.server.grindstone;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.screen.slot.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 
 /** allows plain books in grindstone input slots */
 @Mixin(
@@ -21,21 +20,15 @@ public abstract class GrindstoneInputSlotMixin extends Slot {
 
     @Override
     public int getMaxItemCount(ItemStack stack) {
-        if (ETMixinPlugin.getConfig().getOrDefault("grindstone_disenchant", false) && stack.isOf(Items.BOOK))
+        if (ETConfig.enabled("grindstone_disenchant") && stack.isOf(Items.BOOK))
             return 1;
         return super.getMaxItemCount(stack);
     }
 
-    @Inject(
+    @ModifyReturnValue(
         method = "canInsert(Lnet/minecraft/item/ItemStack;)Z",
-        at = @At("HEAD"),
-        cancellable = true)
-    private void enchanttweaker$grindstoneDisenchant$canInsert(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
-        if (!ETMixinPlugin.getConfig().getOrDefault("grindstone_disenchant", false))
-            return;
-
-        if (stack.isOf(Items.BOOK)) {
-            cir.setReturnValue(true);
-        }
+        at = @At("RETURN"))
+    private boolean enchanttweaker$grindstoneDisenchant$canInsert(boolean orig, ItemStack stack) {
+        return orig || ETConfig.enabled("grindstone_disenchant") && stack.isOf(Items.BOOK);
     }
 }

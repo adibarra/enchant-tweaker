@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "enchanttweaker-clienttest",
+  "version": "1.0.0",
+  "environment": "client",
+  "depends": { "enchanttweaker": "*", "fabric-api": "*" },
+  "entrypoints": {
+    "client": ["com.adibarra.clienttest.ClientTestDriver"],
+    "jei_mod_plugin": ["com.adibarra.clienttest.JeiIndex"]
+  },
+  "mixins": ["enchanttweaker-clienttest.mixins.json"]
+}

@@ -1,17 +1,21 @@
 package com.adibarra.enchanttweaker;
 
-/**
- * shared anvil cost decisions for server and client display
- */
+/** shared anvil cost decisions for server and client display */
 public final class AnvilCost {
 
     private AnvilCost() {
     }
 
+    /**
+     * gets the level cost at which the anvil refuses the operation
+     *
+     * @param vanillaThreshold
+     *            the vanilla too expensive limit
+     * @return the configured limit, or the vanilla one when the feature is off
+     */
     public static int tooExpensiveThreshold(int vanillaThreshold) {
-        if (!ETMixinPlugin.getMixinConfig("NotTooExpensiveMixin"))
+        if (!ETConfig.enabled("not_too_expensive"))
             return vanillaThreshold;
-        int configured = ETMixinPlugin.getConfig().getOrDefault("nte_max_cost", vanillaThreshold);
-        return Math.clamp(configured, 0, Integer.MAX_VALUE);
+        return ETConfig.getOrDefault("nte_max_cost", vanillaThreshold);
     }
 }

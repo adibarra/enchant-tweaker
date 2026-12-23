@@ -1,3 +1,19 @@
+import java.nio.charset.StandardCharsets
+
+import javax.tools.Diagnostic
+import javax.tools.DiagnosticCollector
+import javax.tools.JavaFileObject
+import javax.tools.StandardJavaFileManager
+import javax.tools.ToolProvider
+
+import com.sun.source.tree.ClassTree
+import com.sun.source.tree.CompilationUnitTree
+import com.sun.source.tree.MethodTree
+import com.sun.source.util.JavacTask
+import com.sun.source.util.TreeScanner
+import groovy.json.JsonSlurper
+import groovy.transform.CompileStatic
+
 plugins {
     id 'maven-publish'
     id 'fabric-loom' version '1.15.3'
@@ -5,7 +21,6 @@ plugins {
     id 'com.diffplug.spotless' version '8.8.0'
 }
 
-// name jar with supported mc versions
 String supportedVersions = project.minecraft_version
 List<String> supportedVersionsArray = [project.minecraft_version]
 
@@ -18,25 +33,36 @@ base {
 }
 
 repositories {
+    mavenCentral()
     maven { url 'https://api.modrinth.com/maven' }
 }
 
 dependencies {
-    // to change the versions see the gradle.properties file
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
     modCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
     modLocalRuntime "maven.modrinth:modmenu:${project.modmenu_version}"
+    modCompileOnly "maven.modrinth:rei:${project.rei_version}"
+    modCompileOnly "maven.modrinth:emi:${project.emi_version}"
+    modCompileOnly "maven.modrinth:jei:${project.jei_version}"
+    testImplementation platform("org.junit:junit-bom:5.11.4")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 processResources {
     inputs.property "version", artifactVersion
+    inputs.property "minecraft_version", project.minecraft_version
 
     filesMatching("fabric.mod.json") {
-        expand "version": artifactVersion
+        expand "version": artifactVersion, "minecraft_version": project.minecraft_version
     }
+}
+
+test {
+    useJUnitPlatform()
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -70,6 +96,12 @@ sourceSets {
         compileClasspath += main.output
         runtimeClasspath += main.output
     }
+    clienttest {
+        compileClasspath += main.compileClasspath
+        runtimeClasspath += main.runtimeClasspath
+        compileClasspath += main.output
+        runtimeClasspath += main.output
+    }
 }
 
 loom {
@@ -82,7 +114,142 @@ loom {
             property "fabric-api.gametest.report-file", "${layout.buildDirectory.get().asFile}/junit.xml"
             runDir "run/gametest"
         }
+        clientTest {
+            client()
+            name "Client Tests"
+            source sourceSets.clienttest
+            vmArgs "-Xmx2G"
+            programArgs "--width", "1920", "--height", "1080"
+            runDir "run/clienttest"
+        }
     }
+}
+
+def clientTestDir = layout.projectDirectory.dir("run/clienttest")
+tasks.named("runClientTest") {
+    description = "Runs the client tests in a game window and fails on any FAIL in run/clienttest/results.txt."
+    useXvfb = false
+    def results = clientTestDir.file("results.txt").asFile
+    def config = clientTestDir.file("config/enchant-tweaker.properties").asFile
+    def saves = clientTestDir.dir("saves").asFile
+    def screenshots = clientTestDir.dir("screenshots").asFile
+    doFirst {
+        results.delete()
+        config.delete()
+        saves.deleteDir()
+        screenshots.deleteDir()
+    }
+    doLast {
+        def lines = results.exists() ? results.readLines("UTF-8") : []
+        def failed = lines.findAll { it.startsWith("FAIL") }
+        if (!lines.any { it.startsWith("DONE") } || !failed.isEmpty()) {
+            throw new GradleException("Client tests failed, see ${results}\n${failed.join('\n')}")
+        }
+    }
+}
+
+@CompileStatic
+static Set<String> discoverGameTests(Set<File> sources) {
+    Set<String> discovered = new TreeSet<>()
+    def compiler = ToolProvider.getSystemJavaCompiler()
+    if (compiler == null) {
+        throw new GradleException("GameTest discovery requires a JDK.")
+    }
+    def diagnostics = new DiagnosticCollector<JavaFileObject>()
+    try (StandardJavaFileManager manager = compiler.getStandardFileManager(diagnostics, null, StandardCharsets.UTF_8)) {
+        JavacTask parser = (JavacTask) compiler.getTask(null, manager, diagnostics, ["-proc:none"], null,
+            manager.getJavaFileObjectsFromFiles(sources))
+        Iterable<CompilationUnitTree> units = (Iterable<CompilationUnitTree>) parser.parse()
+        def errors = diagnostics.diagnostics.findAll { it.kind == Diagnostic.Kind.ERROR }
+        if (!errors.isEmpty()) {
+            throw new GradleException("Cannot discover GameTests from invalid Java sources:\n${errors.join('\n')}")
+        }
+        for (CompilationUnitTree unit : units) {
+            String packageName = unit.packageName?.toString() ?: ""
+            Set<String> annotations = ["net.minecraft.test.GameTest"] as Set
+            if (packageName == "net.minecraft.test" || unit.imports.any {
+                it.qualifiedIdentifier.toString() in ["net.minecraft.test.GameTest", "net.minecraft.test.*"]
+            }) {
+                annotations.add("GameTest")
+            }
+            new TreeScanner<Void, String>() {
+                @Override
+                Void visitClass(ClassTree node, String owner) {
+                    String className = owner == null ?
+                        (packageName ? "${packageName}.${node.simpleName}" : node.simpleName.toString()) :
+                        "${owner}\$${node.simpleName}"
+                    return super.visitClass(node, className)
+                }
+
+                @Override
+                Void visitMethod(MethodTree node, String owner) {
+                    if (node.modifiers.annotations.any { annotations.contains(it.annotationType.toString()) }) {
+                        discovered.add(owner)
+                    }
+                    return super.visitMethod(node, owner)
+                }
+            }.scan(unit, null)
+        }
+    }
+    return discovered
+}
+
+def gametestSources = sourceSets.gametest.allJava
+def gametestMetadata = layout.projectDirectory.file("src/gametest/resources/fabric.mod.json")
+def validateGameTestDiscovery = tasks.register("validateGameTestDiscovery") {
+    group = "verification"
+    description = "Checks that every annotated GameTest class is registered exactly once."
+    inputs.files(gametestSources).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(gametestMetadata).withPathSensitivity(PathSensitivity.RELATIVE)
+    doLast {
+        def metadata = new JsonSlurper().parse(gametestMetadata.asFile, "UTF-8")
+        def registered = (metadata.entrypoints?.get("fabric-gametest") ?: []).collect { it instanceof Map ? it.value : it }
+        if (registered.size() != registered.toSet().size()) {
+            throw new GradleException("Duplicate fabric-gametest entrypoints: ${registered}")
+        }
+
+        Set<String> discovered = discoverGameTests(gametestSources.files)
+
+        def missing = discovered - registered.toSet()
+        def stale = registered.toSet() - discovered
+        if (!missing.isEmpty() || !stale.isEmpty()) {
+            throw new GradleException("GameTest discovery mismatch. Missing entrypoints: ${missing.sort()}; "
+                + "entrypoints without @GameTest methods: ${stale.sort()}")
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn(validateGameTestDiscovery)
+}
+
+tasks.named("runGametest") {
+    dependsOn(validateGameTestDiscovery)
+    mustRunAfter("build")
+}
+
+def verify = tasks.register("verify") {
+    group = "verification"
+    description = "Builds artifacts and checks formatting, unit tests, and Fabric GameTests."
+    dependsOn("build", "runGametest")
+}
+
+def quiltServerSmoke = tasks.register("quiltServerSmoke", Exec) {
+    group = "verification"
+    description = "Runs the built mod on a Quilt dedicated server."
+    dependsOn("remapJar")
+    mustRunAfter(verify)
+    commandLine("bash", ".github/scripts/quilt-server-smoke.sh")
+}
+
+tasks.register("verifyRelease") {
+    group = "verification"
+    description = "Runs all verification, including Quilt compatibility required for release."
+    dependsOn(verify, quiltServerSmoke)
+}
+
+tasks.named("modrinth") {
+    dependsOn("verifyRelease")
 }
 
 publishing {
@@ -95,7 +262,6 @@ publishing {
     }
 }
 
-// extract only the current version's section from CHANGELOG.md for modrinth upload
 def changelogFile = new File(projectDir, "CHANGELOG.md")
 def modVersion = project.mod_version.toString()
 def extractChangelogEntry = { String rawChangelog, String version ->
@@ -123,7 +289,6 @@ tasks.register("writeReleaseNotes") {
 }
 
 modrinth {
-    // dry-run everywhere except explicit `-Prelease`
     debugMode = !project.hasProperty("release")
     token = System.getenv("MODRINTH_TOKEN") ?: ""
     projectId = "e4Vpm1dD"
@@ -138,5 +303,8 @@ modrinth {
     dependencies {
         required.project "fabric-api"
         optional.project "modmenu"
+        optional.project "rei"
+        optional.project "emi"
+        optional.project "jei"
     }
 }

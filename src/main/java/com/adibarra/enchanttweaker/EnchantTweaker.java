@@ -1,6 +1,7 @@
 package com.adibarra.enchanttweaker;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -20,15 +21,19 @@ public class EnchantTweaker implements ModInitializer {
     public void onInitialize() {
         PayloadTypeRegistry.playS2C().register(ConfigSyncPayload.ID, ConfigSyncPayload.CODEC);
 
+        ServerLifecycleEvents.SERVER_STARTING.register(ETConfig::enterWorld);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> ETConfig.leaveWorld());
+
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (ServerPlayNetworking.canSend(handler.getPlayer(), ConfigSyncPayload.ID)) {
-                ServerPlayNetworking.send(handler.getPlayer(), new ConfigSyncPayload(ETMixinPlugin.getConfigMap()));
+                ServerPlayNetworking.send(handler.getPlayer(), new ConfigSyncPayload(ETConfig.serverValues()));
             }
         });
 
-        if (ETMixinPlugin.getConfig().getOrDefault("mod_enabled", false)) {
-            ETCommands.registerCommands();
-            ETCommands.registerEventListeners();
+        ETCommands.registerCommands();
+        ETCommands.registerEventListeners();
+
+        if (ETConfig.startupEnabled()) {
             AnvilRepairHandler.register();
 
             LOGGER.info(PREFIX + "Ready to go! Applied {} Mixins.", ETMixinPlugin.getNumMixins());

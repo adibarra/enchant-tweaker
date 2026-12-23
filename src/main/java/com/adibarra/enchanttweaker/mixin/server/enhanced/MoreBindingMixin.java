@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
-import com.adibarra.enchanttweaker.ETMixinPlugin;
+import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.utils.ADUtils;
 
 /**
@@ -34,10 +34,8 @@ import com.adibarra.utils.ADUtils;
 @Mixin(
     value = PlayerInventory.class)
 public abstract class MoreBindingMixin {
-
-    // stores kept armor for respawn restoration on the after_respawn event
     @Unique
-    private static final Map<UUID, Map<Integer, ItemStack>> BOUND_ARMOR = new ConcurrentHashMap<>();
+    private static final Map<UUID, Map<Integer, ItemStack>> BOUND_ARMOR = new HashMap<>();
 
     static {
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
@@ -72,22 +70,16 @@ public abstract class MoreBindingMixin {
             value = "INVOKE",
             target = "Lnet/minecraft/item/ItemStack;isEmpty()Z"))
     private boolean enchanttweaker$moreBinding$modifyDropAll(boolean orig, @Local ItemStack stack) {
-        if (!ETMixinPlugin.getMixinConfig("MoreBindingMixin"))
+        if (orig || !ETConfig.enabled("more_binding") || !armor.contains(stack))
             return orig;
-        if (orig)
-            return true;
-        if (!armor.contains(stack))
-            return false;
-
         int bindingLevel = EnchantmentHelper.getLevel(Enchantments.BINDING_CURSE, stack);
-        double step = ETMixinPlugin.getConfig().getOrDefault("more_binding_step", 0.1);
-        // only server players participate in AFTER_RESPAWN, which consumes the stash
-        if (ADUtils.bindingKeepsItem(bindingLevel, step, ThreadLocalRandom.current().nextFloat())) {
-            if (player instanceof ServerPlayerEntity)
-                BOUND_ARMOR.computeIfAbsent(player.getUuid(), k -> new ConcurrentHashMap<>()).put(armor.indexOf(stack),
-                    stack.copy());
-            return true;
-        }
-        return false;
+        if (bindingLevel < 2)
+            return false;
+        double step = ETConfig.getOrDefault("more_binding_step", 0.1);
+        if (!ADUtils.bindingKeepsItem(bindingLevel, step, ThreadLocalRandom.current().nextFloat()))
+            return false;
+        if (player instanceof ServerPlayerEntity)
+            BOUND_ARMOR.computeIfAbsent(player.getUuid(), k -> new HashMap<>()).put(armor.indexOf(stack), stack.copy());
+        return true;
     }
 }
