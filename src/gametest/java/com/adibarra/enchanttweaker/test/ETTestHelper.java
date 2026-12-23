@@ -16,6 +16,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ChargedProjectilesComponent;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
@@ -25,13 +26,17 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.TridentEntity;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.EnchantedBookItem;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.RangedWeaponItem;
 import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.ForgingScreenHandler;
+import net.minecraft.screen.GrindstoneScreenHandler;
+import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -47,6 +52,7 @@ import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
 class ETTestHelper {
 
@@ -396,6 +402,50 @@ class ETTestHelper {
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException("setAnvilNewName reflection failed", e);
         }
+    }
+
+    /**
+     * exposes the handler's shared input inventory via the duck interface
+     */
+    private static Inventory grindstoneInput(GrindstoneScreenHandler handler) {
+        return ((GrindstoneDisenchantAccess) handler).enchanttweaker$getInput();
+    }
+
+    /** places both grindstone inputs and recomputes the result */
+    static void placeAndUpdate(GrindstoneScreenHandler handler, ItemStack slot0, ItemStack slot1) {
+        Inventory input = grindstoneInput(handler);
+        input.setStack(0, slot0);
+        input.setStack(1, slot1);
+        handler.onContentChanged(input);
+    }
+
+    /** reads the real result from output slot two */
+    static ItemStack resultStack(GrindstoneScreenHandler handler) {
+        return handler.getSlot(2).getStack();
+    }
+
+    /** takes the grindstone result and asserts the cursor got all of it */
+    static void pickupResult(TestContext helper, GrindstoneScreenHandler handler, ServerPlayerEntity player) {
+        ItemStack expected = resultStack(handler).copy();
+        handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        helper.assertTrue(!expected.isEmpty() && ItemStack.areEqual(expected, handler.getCursorStack()),
+            "Taking the grindstone result must actually deliver the complete preview to the cursor");
+        helper.assertTrue(resultStack(handler).isEmpty(), "Taking the result must not leave another output behind");
+    }
+
+    /** counts distinct enchantments including curses */
+    static int enchantCount(ItemStack stack) {
+        return EnchantmentHelper.getEnchantments(stack).getEnchantments().size();
+    }
+
+    /** finds the first matching player inventory stack */
+    static ItemStack findInInventory(ServerPlayerEntity player, Item item) {
+        for (int i = 0; i < player.getInventory().size(); i++) {
+            ItemStack s = player.getInventory().getStack(i);
+            if (s.isOf(item))
+                return s;
+        }
+        return ItemStack.EMPTY;
     }
 
     /**
