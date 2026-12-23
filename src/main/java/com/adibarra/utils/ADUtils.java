@@ -12,15 +12,15 @@ import net.minecraft.util.Identifier;
 import com.adibarra.enchanttweaker.ETConfig;
 
 public class ADUtils {
-    private ADUtils() {
-        throw new IllegalStateException("Utility class. Do not instantiate.");
-    }
-
     /** datapack tag of enchantments disabled on top of the config list */
     public static final TagKey<Enchantment> DISABLED_TAG = TagKey.of(RegistryKeys.ENCHANTMENT,
         new Identifier("enchanttweaker", "disabled"));
 
     private static volatile ParsedIds disabledCache = new ParsedIds("", Set.of());
+
+    private ADUtils() {
+        throw new IllegalStateException("Utility class. Do not instantiate.");
+    }
 
     private record ParsedIds(String raw, Set<Identifier> ids) {
     }

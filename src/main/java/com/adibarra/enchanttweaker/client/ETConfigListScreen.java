@@ -43,6 +43,17 @@ import com.adibarra.enchanttweaker.ETConfigSchema;
  */
 @Environment(EnvType.CLIENT)
 final class ETConfigListScreen extends Screen {
+    private static List<Choice> damageTypes;
+
+    private final ETConfigScreen root;
+    private final String key;
+    private final Set<String> selected = new LinkedHashSet<>();
+    private final List<Choice> choices;
+    private IdList list;
+    private TextFieldWidget search;
+    private TextFieldWidget custom;
+    private ButtonWidget add;
+
     /**
      * open the picker on the current draft
      *
@@ -58,17 +69,6 @@ final class ETConfigListScreen extends Screen {
         ids(root.model.value(key)).stream().map(ETConfigListScreen::canonical).forEach(selected::add);
         choices = key.equals("protection_bypass_types") ? damageTypes() : enchantments();
     }
-
-    private static List<Choice> damageTypes;
-
-    private final ETConfigScreen root;
-    private final String key;
-    private final Set<String> selected = new LinkedHashSet<>();
-    private final List<Choice> choices;
-    private IdList list;
-    private TextFieldWidget search;
-    private TextFieldWidget custom;
-    private ButtonWidget add;
 
     /** one pickable ID with its display label */
     private record Choice(String id, Text label) {

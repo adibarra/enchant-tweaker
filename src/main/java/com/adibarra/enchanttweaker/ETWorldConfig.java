@@ -20,15 +20,15 @@ import com.adibarra.utils.ADConfig;
  * every method runs while the caller holds the ETConfig lock
  */
 final class ETWorldConfig {
-    private ETWorldConfig() {
-    }
-
     private static final Logger LOGGER = LoggerFactory.getLogger(EnchantTweaker.MOD_NAME);
     private static final String FILE_NAME = "enchant-tweaker.properties";
     private static ADConfig global;
     private static ADConfig world;
     private static Path worldFile;
     private static boolean failed;
+
+    private ETWorldConfig() {
+    }
 
     private static ADConfig load(Path file) {
         return new ADConfig(EnchantTweaker.MOD_NAME, file, "assets/enchanttweaker/enchant-tweaker.properties",
