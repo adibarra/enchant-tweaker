@@ -17,7 +17,8 @@
     "main": ["com.adibarra.enchanttweaker.EnchantTweaker"],
     "client": ["com.adibarra.enchanttweaker.EnchantTweakerClient"],
     "modmenu": ["com.adibarra.enchanttweaker.client.ETModMenuIntegration"],
-    "rei_client": ["com.adibarra.enchanttweaker.compat.ETReiPlugin"]
+    "rei_client": ["com.adibarra.enchanttweaker.compat.ETReiPlugin"],
+    "jei_mod_plugin": ["com.adibarra.enchanttweaker.compat.ETJeiPlugin"]
   },
   "mixins": ["enchanttweaker.mixins.json"],
   "depends": {
@@ -28,6 +29,7 @@
   },
   "suggests": {
     "modmenu": ">=16.0.0",
-    "roughlyenoughitems": ">=21.9.812"
+    "roughlyenoughitems": ">=21.9.812",
+    "jei": ">=26.1.0"
   }
 }
