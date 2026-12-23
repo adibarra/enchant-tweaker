@@ -22,6 +22,7 @@
       "com.adibarra.enchanttweaker.test.EnchantWeightsGameTest",
       "com.adibarra.enchanttweaker.test.EnforceExistingGameTest",
       "com.adibarra.enchanttweaker.test.TradeLimitsGameTest",
+      "com.adibarra.enchanttweaker.test.BookPriceGameTest",
       "com.adibarra.enchanttweaker.test.EnchantCompatibilityGameTest",
       "com.adibarra.enchanttweaker.test.WeaponEnchantmentsGameTest",
       "com.adibarra.enchanttweaker.test.EnhancedRangedGameTest",

@@ -29,6 +29,7 @@
     "server.tweak.AxesNotToolsMixin",
     "server.tweak.AxeWeaponsMixin",
     "server.tweak.BetterMendingMixin",
+    "server.tweak.BookPriceMixin",
     "server.tweak.BowLootingMixin",
     "server.tweak.CompatibleEnchantmentsMixin",
     "server.tweak.BowInfinityFixMixin",
