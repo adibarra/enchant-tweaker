@@ -31,7 +31,7 @@ public abstract class MoreBlastProtectionMixin {
         RegistryEntry<EntityAttribute> attribute, Operation<Double> original) {
         if (!ETConfig.enabled("more_blast_protection"))
             return original.call(entity, attribute);
-        int level = ADUtils.totalLevel(Enchantments.BLAST_PROTECTION, entity);
+        int level = ADUtils.equipmentLevel(Enchantments.BLAST_PROTECTION, entity);
         if (level == 0)
             return original.call(entity, attribute);
         double others = ProtectionScaling.valueWithout(entity, attribute, Enchantments.BLAST_PROTECTION);
