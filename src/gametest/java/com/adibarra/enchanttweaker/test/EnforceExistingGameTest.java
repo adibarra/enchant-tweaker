@@ -1,5 +1,10 @@
 package com.adibarra.enchanttweaker.test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import net.minecraft.block.Blocks;
@@ -11,10 +16,16 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.ServerTask;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.math.BlockPos;
+import org.apache.commons.io.file.PathUtils;
+
+import com.adibarra.enchanttweaker.ETConfig;
 
 public class EnforceExistingGameTest implements ETGameTest {
 
@@ -124,6 +135,51 @@ public class EnforceExistingGameTest implements ETGameTest {
         ETTestHelper.applyEquipment(wearer);
         helper.assertTrue(wearer.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED) == walking,
             "with enforcement a disabled Soul Speed must stop at once");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void enforceExistingUpdatesWornItemsOnReload(TestContext helper) throws IOException {
+        ItemStack helmet = new ItemStack(Items.DIAMOND_HELMET);
+        helmet.addEnchantment(Enchants.RESPIRATION, 3);
+        ZombieEntity wearer = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
+        wearer.equipStack(EquipmentSlot.HEAD, helmet);
+
+        MinecraftServer server = helper.getWorld().getServer();
+        Path config = Path.of(ETConfig.storage().getConfigPath());
+        byte[] savedConfig = Files.readAllBytes(config);
+        List<String> enabled = List.copyOf(server.getDataPackManager().getEnabledIds());
+        Path pack = server.getSavePath(WorldSavePath.DATAPACKS).resolve("et_reload");
+        Path tag = pack.resolve("data/enchanttweaker/tags/enchantment/disabled.json");
+        try {
+            helper.assertTrue(ETConfig.apply(Map.of("capmod_enabled", "false", "enforce_existing", "true"), server),
+                "the settings must be saved, since a reload reads them from disk");
+            assertOxygenBonus(helper, wearer, 3, "before the reload");
+            Files.createDirectories(tag.getParent());
+            Files.writeString(pack.resolve("pack.mcmeta"),
+                "{\"pack\": {\"pack_format\": 48, \"description\": \"reload test\"}}");
+            Files.writeString(tag, "{\"values\": [\"minecraft:respiration\"]}");
+            server.getDataPackManager().scanPacks();
+            List<String> withPack = new ArrayList<>(enabled);
+            withPack.add("file/et_reload");
+            double[] duringReload = {-1};
+            server.send(new ServerTask(server.getTicks() - 10, () -> {
+                ETTestHelper.applyEquipment(wearer);
+                duringReload[0] = wearer.getAttributeValue(EntityAttributes.GENERIC_OXYGEN_BONUS);
+            }));
+            server.reloadResources(withPack).join();
+            helper.assertTrue(duringReload[0] == 3,
+                "the wearer must update before the new tags load (got " + duringReload[0] + ")");
+            assertOxygenBonus(helper, wearer, 0, "after a reload disabled it");
+            server.reloadResources(enabled).join();
+            assertOxygenBonus(helper, wearer, 3, "after a reload allowed it again");
+        } finally {
+            Files.write(config, savedConfig);
+            server.reloadResources(enabled).join();
+            PathUtils.deleteDirectory(pack);
+            server.getDataPackManager().scanPacks();
+        }
         helper.complete();
     }
 }
