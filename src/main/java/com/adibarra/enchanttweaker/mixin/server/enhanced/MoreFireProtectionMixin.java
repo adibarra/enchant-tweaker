@@ -34,7 +34,7 @@ public abstract class MoreFireProtectionMixin {
         int level = ADUtils.equipmentLevel(Enchantments.FIRE_PROTECTION, self);
         if (level == 0)
             return original.call(burnTime);
-        double others = ProtectionScaling.valueWithout(self, EntityAttributes.GENERIC_BURNING_TIME,
+        double others = ProtectionScaling.valueWithout(self, EntityAttributes.BURNING_TIME,
             Enchantments.FIRE_PROTECTION);
         return (int) (ticks * others * Math.pow(ETConfig.getOrDefault("more_fire_protection_base", 0.85), level));
     }
