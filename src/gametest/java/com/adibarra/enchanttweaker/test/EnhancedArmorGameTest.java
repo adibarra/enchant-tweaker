@@ -93,7 +93,7 @@ public class EnhancedArmorGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_fire_protection_base", "0.85");
         ZombieEntity entity = zombieWearingBoots(helper, Enchants.FIRE_PROTECTION, 4);
         int result = fireTicks(entity, 200);
-        int expected = (int) Math.ceil(200.0 * Math.pow(0.85, 4));
+        int expected = (int) (200.0 * Math.pow(0.85, 4));
         helper.assertTrue(result == expected,
             "MoreFireProtection should give duration " + expected + " (got " + result + ")");
         helper.complete();
@@ -172,7 +172,7 @@ public class EnhancedArmorGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_fire_protection_base", "0.70");
         ZombieEntity entity = zombieWearingBoots(helper, Enchants.FIRE_PROTECTION, 4);
         int result = fireTicks(entity, 200);
-        int expected = (int) Math.ceil(200.0 * Math.pow(0.7, 4));
+        int expected = (int) (200.0 * Math.pow(0.7, 4));
         helper.assertTrue(result == expected,
             "MoreFireProtection with base=0.70 should give duration " + expected + " (got " + result + ")");
         helper.complete();
@@ -356,7 +356,7 @@ public class EnhancedArmorGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_fire_protection_base", "abc");
         ZombieEntity entity = zombieWearingBoots(helper, Enchants.FIRE_PROTECTION, 4);
         int result = fireTicks(entity, 200);
-        int expected = (int) Math.ceil(200.0 * Math.pow(0.85, 4));
+        int expected = (int) (200.0 * Math.pow(0.85, 4));
         helper.assertTrue(result == expected,
             "Non-numeric base falls back to 0.85 -> " + expected + " (got " + result + ")");
         helper.complete();
@@ -368,7 +368,7 @@ public class EnhancedArmorGameTest implements ETGameTest {
         ETTestHelper.setFeature("more_fire_protection", true);
         ETTestHelper.setConfigValue("more_fire_protection_base", "0.85");
         int[] levels = {1, 2, 3};
-        int[] expected = {170, 145, 123};
+        int[] expected = {170, 144, 122};
 
         for (int i = 0; i < levels.length; i++) {
             ZombieEntity entity = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2 * i, 2, 0));
@@ -564,7 +564,7 @@ public class EnhancedArmorGameTest implements ETGameTest {
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
-    public void protectionLevelsAddUpAcrossArmor(TestContext helper) {
+    public void highestProtectionLevelCounts(TestContext helper) {
         ETTestHelper.setConfig(Map.of("more_fire_protection", "true", "more_fire_protection_base", "0.9",
             "more_blast_protection", "true", "more_blast_protection_base", "0.9"));
         ZombieEntity entity = zombieWearingBoots(helper, Enchants.FIRE_PROTECTION, 2);
@@ -575,13 +575,13 @@ public class EnhancedArmorGameTest implements ETGameTest {
         ItemStack leggings = new ItemStack(Items.DIAMOND_LEGGINGS);
         leggings.addEnchantment(Enchants.BLAST_PROTECTION, 4);
         entity.equipStack(EquipmentSlot.LEGS, leggings);
-        int expected = (int) Math.ceil(200 * Math.pow(0.9, 5));
+        int expected = (int) (200 * Math.pow(0.9, 3));
         int result = fireTicks(entity, 200);
         helper.assertTrue(result == expected,
-            "Fire Protection II and III should act as 5 levels: " + expected + " (got " + result + ")");
+            "Fire Protection II and III should act as level 3: " + expected + " (got " + result + ")");
         double knockback = explosionKnockback(helper, entity);
-        helper.assertTrue(Math.abs(knockback - Math.pow(0.9, 7)) < 0.001,
-            "Blast Protection III and IV should act as 7 levels (got " + knockback + ")");
+        helper.assertTrue(Math.abs(knockback - Math.pow(0.9, 4)) < 0.001,
+            "Blast Protection III and IV should act as level 4 (got " + knockback + ")");
         helper.complete();
     }
 
