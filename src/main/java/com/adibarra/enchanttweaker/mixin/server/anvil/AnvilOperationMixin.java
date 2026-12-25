@@ -8,6 +8,7 @@ import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.ForgingScreenHandler;
 import net.minecraft.screen.ScreenHandlerContext;
 import net.minecraft.screen.ScreenHandlerType;
+import net.minecraft.screen.slot.ForgingSlotsManager;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,8 +29,8 @@ public abstract class AnvilOperationMixin extends ForgingScreenHandler {
     private long enchanttweaker$previewRevision = -1;
 
     protected AnvilOperationMixin(ScreenHandlerType<?> type, int syncId, PlayerInventory inventory,
-        ScreenHandlerContext context) {
-        super(type, syncId, inventory, context);
+        ScreenHandlerContext context, ForgingSlotsManager slots) {
+        super(type, syncId, inventory, context, slots);
     }
 
     @Inject(

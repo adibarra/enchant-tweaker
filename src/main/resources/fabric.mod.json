@@ -17,21 +17,17 @@
     "main": ["com.adibarra.enchanttweaker.EnchantTweaker"],
     "client": ["com.adibarra.enchanttweaker.EnchantTweakerClient"],
     "modmenu": ["com.adibarra.enchanttweaker.client.ETModMenuIntegration"],
-    "rei_client": ["com.adibarra.enchanttweaker.compat.ETReiPlugin"],
-    "emi": ["com.adibarra.enchanttweaker.compat.ETEmiPlugin"],
-    "jei_mod_plugin": ["com.adibarra.enchanttweaker.compat.ETJeiPlugin"]
+    "rei_client": ["com.adibarra.enchanttweaker.compat.ETReiPlugin"]
   },
   "mixins": ["enchanttweaker.mixins.json"],
   "depends": {
-    "fabricloader": ">=0.15.0",
+    "fabricloader": ">=0.16.7",
     "fabric-api": "*",
     "minecraft": "${minecraft_version}",
     "java": ">=21"
   },
   "suggests": {
-    "modmenu": ">=11.0.0",
-    "roughlyenoughitems": ">=16.0.729",
-    "emi": ">=1.1.10",
-    "jei": ">=19.0.0"
+    "modmenu": ">=12.0.0",
+    "roughlyenoughitems": ">=17.0.794"
   }
 }

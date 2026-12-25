@@ -10,6 +10,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ArrowEntity;
@@ -755,8 +756,8 @@ public class EnhancedRangedGameTest implements ETGameTest {
     private static boolean channelingSummonsLightning(TestContext helper, int level) {
         ServerWorld world = helper.getWorld();
         BlockPos absBase = helper.getAbsolutePos(new BlockPos(0, 0, 0));
-        double skyY = world.getTopY() - 20.0;
-        ZombieEntity target = EntityType.ZOMBIE.create(world);
+        double skyY = world.getTopYInclusive() - 19.0;
+        ZombieEntity target = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
         target.setPos(absBase.getX() + 0.5, skyY, absBase.getZ() + 0.5);
         world.spawnEntity(target);
         ZombieEntity owner = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 0));

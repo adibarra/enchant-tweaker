@@ -9,6 +9,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -20,8 +21,8 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
-import net.minecraft.util.TypedActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.GameMode;
@@ -63,8 +64,8 @@ public class TweakGameTest implements ETGameTest {
         ETTestHelper.setFeature("axes_not_tools", true);
         ServerWorld world = helper.getWorld();
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
-        ZombieEntity target = EntityType.ZOMBIE.create(world);
-        ZombieEntity attacker = EntityType.ZOMBIE.create(world);
+        ZombieEntity target = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
+        ZombieEntity attacker = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
         axe.getItem().postDamageEntity(axe, target, attacker);
         helper.assertTrue(axe.getDamage() == 1,
             "Axe should take 1 durability with axes_not_tools enabled (got " + axe.getDamage() + ")");
@@ -77,8 +78,8 @@ public class TweakGameTest implements ETGameTest {
         ETTestHelper.setFeature("axes_not_tools", false);
         ServerWorld world = helper.getWorld();
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
-        ZombieEntity target = EntityType.ZOMBIE.create(world);
-        ZombieEntity attacker = EntityType.ZOMBIE.create(world);
+        ZombieEntity target = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
+        ZombieEntity attacker = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
         axe.getItem().postDamageEntity(axe, target, attacker);
         helper.assertTrue(axe.getDamage() == 2,
             "Axe should take 2 durability with axes_not_tools disabled (got " + axe.getDamage() + ")");
@@ -258,9 +259,8 @@ public class TweakGameTest implements ETGameTest {
         ItemStack bow = new ItemStack(Items.BOW);
         bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
-        TypedActionResult<ItemStack> result = bow.getItem().use(world, player, Hand.MAIN_HAND);
-        helper.assertTrue(result.getResult().isAccepted(),
-            "BowInfinityFix should allow Infinity bow to fire without arrows");
+        ActionResult result = bow.getItem().use(world, player, Hand.MAIN_HAND);
+        helper.assertTrue(result.isAccepted(), "BowInfinityFix should allow Infinity bow to fire without arrows");
         helper.complete();
     }
 
@@ -273,8 +273,8 @@ public class TweakGameTest implements ETGameTest {
         ItemStack bow = new ItemStack(Items.BOW);
         bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
-        TypedActionResult<ItemStack> result = bow.getItem().use(world, player, Hand.MAIN_HAND);
-        helper.assertTrue(result.getResult().isAccepted() == false,
+        ActionResult result = bow.getItem().use(world, player, Hand.MAIN_HAND);
+        helper.assertTrue(result.isAccepted() == false,
             "Vanilla bow with Infinity should NOT fire without arrows when bow_infinity_fix disabled");
         helper.complete();
     }
@@ -287,8 +287,8 @@ public class TweakGameTest implements ETGameTest {
         PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
         ItemStack bow = new ItemStack(Items.BOW);
         player.getInventory().setStack(0, bow);
-        TypedActionResult<ItemStack> result = bow.getItem().use(world, player, Hand.MAIN_HAND);
-        helper.assertTrue(result.getResult().isAccepted() == false,
+        ActionResult result = bow.getItem().use(world, player, Hand.MAIN_HAND);
+        helper.assertTrue(result.isAccepted() == false,
             "Bow without Infinity should NOT fire without arrows even with bow_infinity_fix enabled");
         helper.complete();
     }
@@ -303,9 +303,8 @@ public class TweakGameTest implements ETGameTest {
         ItemStack bow = new ItemStack(Items.BOW);
         bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
-        TypedActionResult<ItemStack> result = bow.getItem().use(world, player, Hand.MAIN_HAND);
-        helper.assertFalse(result.getResult().isAccepted(),
-            "BowInfinityFix should be suppressed when more_infinity is enabled");
+        ActionResult result = bow.getItem().use(world, player, Hand.MAIN_HAND);
+        helper.assertFalse(result.isAccepted(), "BowInfinityFix should be suppressed when more_infinity is enabled");
         helper.complete();
     }
 
@@ -424,8 +423,8 @@ public class TweakGameTest implements ETGameTest {
         ETTestHelper.setFeature("axes_not_tools", true);
         ServerWorld world = helper.getWorld();
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
-        ZombieEntity target = EntityType.ZOMBIE.create(world);
-        ZombieEntity attacker = EntityType.ZOMBIE.create(world);
+        ZombieEntity target = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
+        ZombieEntity attacker = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
         axe.getItem().postDamageEntity(axe, target, attacker);
         axe.getItem().postDamageEntity(axe, target, attacker);
         axe.getItem().postDamageEntity(axe, target, attacker);
@@ -588,7 +587,7 @@ public class TweakGameTest implements ETGameTest {
         TridentEntity trident = spawnThrownTrident(helper, 3, startY);
         try {
             trident.setVelocity(0, -2.0, 0);
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < 10 && trident.getY() <= startY; i++)
                 trident.tick();
             helper.assertFalse(trident.isRemoved(), "A rescued loyalty trident must NOT be discarded to the void");
             helper.assertTrue(trident.getY() > startY,
@@ -718,7 +717,7 @@ public class TweakGameTest implements ETGameTest {
     private static float protectedZombieDamageDelta(TestContext helper, DamageSource source, float amount) {
         ZombieEntity zombie = spawnProtectedZombie(helper);
         float before = zombie.getHealth();
-        zombie.damage(source, amount);
+        zombie.damage(helper.getWorld(), source, amount);
         return before - zombie.getHealth();
     }
 }

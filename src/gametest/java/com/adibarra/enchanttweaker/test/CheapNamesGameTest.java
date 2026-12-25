@@ -29,7 +29,7 @@ public class CheapNamesGameTest implements ETGameTest {
         handler.updateResult();
         helper.assertTrue(handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
             "CheapNames must not create a result when no rename or second input was supplied");
-        helper.assertTrue(handler.getLevelCost() == 10,
+        helper.assertTrue(handler.getLevelCost() == 0,
             "CheapNames must not rewrite the vanilla cost of an empty operation (got " + handler.getLevelCost() + ")");
         helper.complete();
     }

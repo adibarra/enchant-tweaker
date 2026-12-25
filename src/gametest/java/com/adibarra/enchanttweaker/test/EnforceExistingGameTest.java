@@ -107,10 +107,10 @@ public class EnforceExistingGameTest implements ETGameTest {
 
     private static void assertOxygenBonus(TestContext helper, ZombieEntity wearer, double expected, String when) {
         ETTestHelper.applyEquipment(wearer);
-        double bonus = wearer.getAttributeValue(EntityAttributes.GENERIC_OXYGEN_BONUS);
+        double bonus = wearer.getAttributeValue(EntityAttributes.OXYGEN_BONUS);
         helper.assertTrue(bonus == expected,
             when + ", worn Respiration III should act as level " + expected + " (got " + bonus + ")");
-        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.GENERIC_ARMOR) == wearer.getArmor(),
+        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.ARMOR) == wearer.getArmor(),
             "the armor itself must keep protecting " + when);
     }
 
@@ -121,19 +121,19 @@ public class EnforceExistingGameTest implements ETGameTest {
         ItemStack boots = new ItemStack(Items.DIAMOND_BOOTS);
         boots.addEnchantment(Enchants.SOUL_SPEED, 3);
         ZombieEntity wearer = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
-        double walking = wearer.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        double walking = wearer.getAttributeValue(EntityAttributes.MOVEMENT_SPEED);
         wearer.setOnGround(true);
         wearer.equipStack(EquipmentSlot.FEET, boots);
         ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "true", "disable_enchantments", "soul_speed",
             "enforce_existing", "false"));
         ETTestHelper.applyEquipment(wearer);
         EnchantmentHelper.applyLocationBasedEffects(helper.getWorld(), wearer);
-        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED) > walking,
+        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.MOVEMENT_SPEED) > walking,
             "without enforcement Soul Speed must still speed up walking on soul sand");
 
         ETTestHelper.setConfigValue("enforce_existing", "true");
         ETTestHelper.applyEquipment(wearer);
-        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED) == walking,
+        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.MOVEMENT_SPEED) == walking,
             "with enforcement a disabled Soul Speed must stop at once");
         helper.complete();
     }
@@ -158,7 +158,7 @@ public class EnforceExistingGameTest implements ETGameTest {
             assertOxygenBonus(helper, wearer, 3, "before the reload");
             Files.createDirectories(tag.getParent());
             Files.writeString(pack.resolve("pack.mcmeta"),
-                "{\"pack\": {\"pack_format\": 48, \"description\": \"reload test\"}}");
+                "{\"pack\": {\"pack_format\": 57, \"description\": \"reload test\"}}");
             Files.writeString(tag, "{\"values\": [\"minecraft:respiration\"]}");
             server.getDataPackManager().scanPacks();
             List<String> withPack = new ArrayList<>(enabled);
@@ -166,7 +166,7 @@ public class EnforceExistingGameTest implements ETGameTest {
             double[] duringReload = {-1};
             server.send(new ServerTask(server.getTicks() - 10, () -> {
                 ETTestHelper.applyEquipment(wearer);
-                duringReload[0] = wearer.getAttributeValue(EntityAttributes.GENERIC_OXYGEN_BONUS);
+                duringReload[0] = wearer.getAttributeValue(EntityAttributes.OXYGEN_BONUS);
             }));
             server.reloadResources(withPack).join();
             helper.assertTrue(duringReload[0] == 3,

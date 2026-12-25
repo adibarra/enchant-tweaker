@@ -6,7 +6,7 @@ import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.world.explosion.Explosion;
+import net.minecraft.world.explosion.ExplosionImpl;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -19,11 +19,11 @@ import com.adibarra.utils.ADUtils;
  * @environment server
  */
 @Mixin(
-    value = Explosion.class)
+    value = ExplosionImpl.class)
 public abstract class MoreBlastProtectionMixin {
 
     @WrapOperation(
-        method = "collectBlocksAndDamageEntities()V",
+        method = "damageEntities()V",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/entity/LivingEntity;getAttributeValue(Lnet/minecraft/registry/entry/RegistryEntry;)D"))

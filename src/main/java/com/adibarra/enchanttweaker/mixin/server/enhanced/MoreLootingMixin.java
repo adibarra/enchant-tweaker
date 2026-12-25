@@ -23,7 +23,7 @@ public abstract class MoreLootingMixin {
     protected PlayerEntity attackingPlayer;
 
     @ModifyArg(
-        method = "dropXp(Lnet/minecraft/entity/Entity;)V",
+        method = "dropXp(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/entity/Entity;)V",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/entity/ExperienceOrbEntity;spawn(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/util/math/Vec3d;I)V"),

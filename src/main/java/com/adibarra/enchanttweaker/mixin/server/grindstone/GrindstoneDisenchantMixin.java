@@ -132,7 +132,7 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
     /** the enchantment the game lists first in the tooltip */
     @Unique
     private RegistryEntry<Enchantment> enchanttweaker$topOfTooltip(ItemEnchantmentsComponent enchantments) {
-        return enchanttweaker$registries.get(RegistryKeys.ENCHANTMENT).getEntryList(EnchantmentTags.TOOLTIP_ORDER)
+        return enchanttweaker$registries.getOrThrow(RegistryKeys.ENCHANTMENT).getOptional(EnchantmentTags.TOOLTIP_ORDER)
             .stream().flatMap(RegistryEntryList::stream).filter(enchantments.getEnchantments()::contains).findFirst()
             .orElseGet(() -> enchantments.getEnchantments().iterator().next());
     }

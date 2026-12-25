@@ -34,8 +34,8 @@ public final class ConfigCommand {
         String input = builder.getRemaining();
         int keyEnd = skip(input, 0, false);
         if (keyEnd == input.length()) {
-            Stream<String> trades = context.getSource().getRegistryManager().get(RegistryKeys.ENCHANTMENT).getIds()
-                .stream().map(id -> "trade_" + id);
+            Stream<String> trades = context.getSource().getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT)
+                .getIds().stream().map(id -> "trade_" + id);
             return CommandSource.suggestMatching(Stream.concat(editableKeys(), trades).distinct(), builder);
         }
         int valueStart = skip(input, keyEnd, true);

@@ -8,7 +8,7 @@ import net.minecraft.enchantment.Enchantments;
 import net.minecraft.enchantment.effect.AllOfEnchantmentEffects;
 import net.minecraft.enchantment.effect.EnchantmentEntityEffect;
 import net.minecraft.enchantment.effect.TargetedEnchantmentEffect;
-import net.minecraft.enchantment.effect.entity.DamageItemEnchantmentEffect;
+import net.minecraft.enchantment.effect.entity.ChangeItemDamageEnchantmentEffect;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.server.world.ServerWorld;
@@ -45,11 +45,11 @@ public abstract class NoThornsBacklashMixin {
     /** the effect without the parts that wear down the item */
     @Unique
     private static EnchantmentEntityEffect enchanttweaker$withoutWear(EnchantmentEntityEffect effect) {
-        if (effect instanceof DamageItemEnchantmentEffect)
+        if (effect instanceof ChangeItemDamageEnchantmentEffect)
             return AllOfEnchantmentEffects.allOf(new EnchantmentEntityEffect[0]);
         if (effect instanceof AllOfEnchantmentEffects.EntityEffects all)
             return new AllOfEnchantmentEffects.EntityEffects(
-                all.effects().stream().filter(part -> !(part instanceof DamageItemEnchantmentEffect)).toList());
+                all.effects().stream().filter(part -> !(part instanceof ChangeItemDamageEnchantmentEffect)).toList());
         return effect;
     }
 }

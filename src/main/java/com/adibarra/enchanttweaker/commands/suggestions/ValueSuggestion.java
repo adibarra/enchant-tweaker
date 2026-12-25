@@ -100,7 +100,7 @@ public final class ValueSuggestion {
     /** vanilla ids drop their namespace, as players write them */
     private static <T> List<String> registryPaths(DynamicRegistryManager registryManager,
         RegistryKey<Registry<T>> registry) {
-        return registryManager.get(registry).getIds().stream()
+        return registryManager.getOrThrow(registry).getIds().stream()
             .map(id -> Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()) ? id.getPath() : id.toString()).sorted()
             .toList();
     }
