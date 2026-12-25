@@ -2,9 +2,11 @@ package com.adibarra.enchanttweaker.test;
 
 import java.util.Map;
 
+import net.minecraft.block.Blocks;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.ZombieEntity;
 import net.minecraft.item.ItemStack;
@@ -67,6 +69,61 @@ public class EnforceExistingGameTest implements ETGameTest {
             "with enforcement a disabled Protection must not protect");
         helper.assertTrue(EnchantmentHelper.getEnchantments(chestplate).getLevel(Enchants.MENDING) == 1,
             "enforcement must not remove the stored enchantment");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void enforceExistingUpdatesWornAttributes(TestContext helper) {
+        ItemStack helmet = new ItemStack(Items.DIAMOND_HELMET);
+        helmet.addEnchantment(Enchants.RESPIRATION, 3);
+        ZombieEntity wearer = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
+        wearer.equipStack(EquipmentSlot.HEAD, helmet);
+        ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "respiration", "1", "disable_enchantments_enabled",
+            "false", "disable_enchantments", "respiration", "enforce_existing", "false"));
+        assertOxygenBonus(helper, wearer, 3, "without enforcement");
+        ETTestHelper.setConfigValue("enforce_existing", "true");
+        assertOxygenBonus(helper, wearer, 1, "after enforcing a cap of 1");
+        ETTestHelper.setConfigValue("disable_enchantments_enabled", "true");
+        assertOxygenBonus(helper, wearer, 0, "after disabling it");
+        ETTestHelper.setConfigValue("enforce_existing", "false");
+        assertOxygenBonus(helper, wearer, 3, "after turning enforcement off");
+        ETTestHelper.setConfigValue("enforce_existing", "true");
+        wearer.equipStack(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        assertOxygenBonus(helper, wearer, 0, "after taking the helmet off in the same tick");
+        helper.complete();
+    }
+
+    private static void assertOxygenBonus(TestContext helper, ZombieEntity wearer, double expected, String when) {
+        ETTestHelper.applyEquipment(wearer);
+        double bonus = wearer.getAttributeValue(EntityAttributes.GENERIC_OXYGEN_BONUS);
+        helper.assertTrue(bonus == expected,
+            when + ", worn Respiration III should act as level " + expected + " (got " + bonus + ")");
+        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.GENERIC_ARMOR) == wearer.getArmor(),
+            "the armor itself must keep protecting " + when);
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void enforceExistingUpdatesSoulSpeedWhileWalking(TestContext helper) {
+        helper.setBlockState(new BlockPos(0, 1, 0), Blocks.SOUL_SAND.getDefaultState());
+        ItemStack boots = new ItemStack(Items.DIAMOND_BOOTS);
+        boots.addEnchantment(Enchants.SOUL_SPEED, 3);
+        ZombieEntity wearer = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
+        double walking = wearer.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        wearer.setOnGround(true);
+        wearer.equipStack(EquipmentSlot.FEET, boots);
+        ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "true", "disable_enchantments", "soul_speed",
+            "enforce_existing", "false"));
+        ETTestHelper.applyEquipment(wearer);
+        EnchantmentHelper.applyLocationBasedEffects(helper.getWorld(), wearer);
+        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED) > walking,
+            "without enforcement Soul Speed must still speed up walking on soul sand");
+
+        ETTestHelper.setConfigValue("enforce_existing", "true");
+        ETTestHelper.applyEquipment(wearer);
+        helper.assertTrue(wearer.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED) == walking,
+            "with enforcement a disabled Soul Speed must stop at once");
         helper.complete();
     }
 }

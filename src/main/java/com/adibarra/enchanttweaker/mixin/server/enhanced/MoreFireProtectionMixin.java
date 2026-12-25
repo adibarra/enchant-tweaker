@@ -2,10 +2,10 @@ package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.entity.attribute.EntityAttributes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -25,15 +25,17 @@ public abstract class MoreFireProtectionMixin {
         method = "setOnFireForTicks(I)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/entity/LivingEntity;getAttributeValue(Lnet/minecraft/registry/entry/RegistryEntry;)D"))
-    private double enchanttweaker$moreFireProtection$multiplicative(LivingEntity entity,
-        RegistryEntry<EntityAttribute> attribute, Operation<Double> original) {
+            target = "Lnet/minecraft/util/math/MathHelper;ceil(D)I"))
+    private int enchanttweaker$moreFireProtection$multiplicative(double burnTime, Operation<Integer> original, @Local(
+        argsOnly = true) int ticks) {
         if (!ETConfig.enabled("more_fire_protection"))
-            return original.call(entity, attribute);
-        int level = ADUtils.totalLevel(Enchantments.FIRE_PROTECTION, entity);
+            return original.call(burnTime);
+        LivingEntity self = (LivingEntity) (Object) this;
+        int level = ADUtils.equipmentLevel(Enchantments.FIRE_PROTECTION, self);
         if (level == 0)
-            return original.call(entity, attribute);
-        double others = ProtectionScaling.valueWithout(entity, attribute, Enchantments.FIRE_PROTECTION);
-        return others * Math.pow(ETConfig.getOrDefault("more_fire_protection_base", 0.85), level);
+            return original.call(burnTime);
+        double others = ProtectionScaling.valueWithout(self, EntityAttributes.GENERIC_BURNING_TIME,
+            Enchantments.FIRE_PROTECTION);
+        return (int) (ticks * others * Math.pow(ETConfig.getOrDefault("more_fire_protection_base", 0.85), level));
     }
 }

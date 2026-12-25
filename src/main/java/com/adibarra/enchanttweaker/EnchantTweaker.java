@@ -24,6 +24,9 @@ public class EnchantTweaker implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(ETConfig::enterWorld);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ETConfig.leaveWorld());
 
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD
+            .register((server, resources, success) -> EnforcedAttributes.tagsReloaded());
+
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (ServerPlayNetworking.canSend(handler.getPlayer(), ConfigSyncPayload.ID)) {
                 ServerPlayNetworking.send(handler.getPlayer(), new ConfigSyncPayload(ETConfig.serverValues()));
