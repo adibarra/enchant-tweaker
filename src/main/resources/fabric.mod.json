@@ -29,9 +29,9 @@
     "java": ">=21"
   },
   "suggests": {
-    "modmenu": ">=10.0.0",
-    "roughlyenoughitems": ">=15.0.787",
-    "emi": ">=1.1.22",
-    "jei": ">=18.0.0.62"
+    "modmenu": ">=11.0.0",
+    "roughlyenoughitems": ">=16.0.729",
+    "emi": ">=1.1.10",
+    "jei": ">=19.0.0"
   }
 }

@@ -1,7 +1,6 @@
 package com.adibarra.enchanttweaker.test;
 
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -19,7 +18,7 @@ public class TradeLimitsGameTest implements ETGameTest {
     public void tradeLimitsMaxUsesEnabled(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "3");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();
@@ -34,7 +33,7 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "-1");
         ETTestHelper.setConfigValue("trade_sharpness", "2");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();
@@ -47,7 +46,7 @@ public class TradeLimitsGameTest implements ETGameTest {
     public void tradeLimitsDisabledEnchantment(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("trade_mending", "0");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.MENDING, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.MENDING, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         helper.assertTrue(offer.isDisabled(), "Mending trade should be disabled immediately when trade_mending=0");
         helper.complete();
@@ -58,7 +57,7 @@ public class TradeLimitsGameTest implements ETGameTest {
     public void tradeLimitsRestockEnabled(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_restock", "true");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();
@@ -73,7 +72,7 @@ public class TradeLimitsGameTest implements ETGameTest {
     public void tradeLimitsRestockDisabled(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_restock", "false");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();
@@ -89,11 +88,11 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_restock", "true");
         ETTestHelper.setConfigValue("enchant_trade_no_restock", "sharpness");
-        ItemStack sharpBook = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack sharpBook = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer sharpOffer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sharpBook, 12, 1, 0.2f);
         sharpOffer.use();
         sharpOffer.resetUses();
-        ItemStack mendingBook = ETTestHelper.enchantedBook(Enchantments.MENDING, 1);
+        ItemStack mendingBook = ETTestHelper.enchantedBook(Enchants.MENDING, 1);
         TradeOffer mendingOffer = new TradeOffer(new TradedItem(Items.EMERALD, 10), mendingBook, 12, 1, 0.2f);
         mendingOffer.use();
         mendingOffer.resetUses();
@@ -129,8 +128,8 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("trade_sharpness", "5");
         ETTestHelper.setConfigValue("trade_looting", "2");
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 1);
-        sword.addEnchantment(Enchantments.LOOTING, 1);
+        sword.addEnchantment(Enchants.SHARPNESS, 1);
+        sword.addEnchantment(Enchants.LOOTING, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sword, 12, 1, 0.2f);
         offer.use();
         helper.assertFalse(offer.isDisabled(), "After 1 use the trade should still be enabled (min limit 2)");
@@ -148,8 +147,8 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("trade_sharpness", "50");
         ETTestHelper.setConfigValue("trade_looting", "-1");
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 1);
-        sword.addEnchantment(Enchantments.LOOTING, 1);
+        sword.addEnchantment(Enchants.SHARPNESS, 1);
+        sword.addEnchantment(Enchants.LOOTING, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sword, 12, 1, 0.2f);
         offer.use();
         offer.use();
@@ -167,8 +166,8 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("trade_sharpness", "5");
         ETTestHelper.setConfigValue("trade_looting", "0");
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 1);
-        sword.addEnchantment(Enchantments.LOOTING, 1);
+        sword.addEnchantment(Enchants.SHARPNESS, 1);
+        sword.addEnchantment(Enchants.LOOTING, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sword, 12, 1, 0.2f);
         helper.assertTrue(offer.isDisabled(), "trade_looting=0 should disable the multi-enchant trade immediately");
         helper.complete();
@@ -179,7 +178,7 @@ public class TradeLimitsGameTest implements ETGameTest {
     public void tradeLimitsGlobalZeroDisablesAll(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "0");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         helper.assertTrue(offer.isDisabled(), "enchant_trade_max_uses=0 should disable an enchant trade at 0 uses");
         helper.complete();
@@ -191,7 +190,7 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "-1");
         ETTestHelper.setConfigValue("trade_sharpness", "50");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         for (int i = 0; i < 49; i++)
             offer.use();
@@ -206,7 +205,7 @@ public class TradeLimitsGameTest implements ETGameTest {
     public void tradeLimitsUnderLimitEnabled(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "3");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();
@@ -221,11 +220,11 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("enchant_trade_restock", "true");
         ETTestHelper.setConfigValue("enchant_trade_no_restock", " mending , sharpness ,, ");
         TradeOffer mending = new TradeOffer(new TradedItem(Items.EMERALD, 10),
-            ETTestHelper.enchantedBook(Enchantments.MENDING, 1), 12, 1, 0.2f);
+            ETTestHelper.enchantedBook(Enchants.MENDING, 1), 12, 1, 0.2f);
         TradeOffer sharpness = new TradeOffer(new TradedItem(Items.EMERALD, 10),
-            ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1), 12, 1, 0.2f);
+            ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1), 12, 1, 0.2f);
         TradeOffer looting = new TradeOffer(new TradedItem(Items.EMERALD, 10),
-            ETTestHelper.enchantedBook(Enchantments.LOOTING, 1), 12, 1, 0.2f);
+            ETTestHelper.enchantedBook(Enchants.LOOTING, 1), 12, 1, 0.2f);
         mending.use();
         mending.resetUses();
         sharpness.use();
@@ -245,7 +244,7 @@ public class TradeLimitsGameTest implements ETGameTest {
     public void tradeLimitsGarbagePerEnchant(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "-1");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         ETTestHelper.setConfigValue("trade_sharpness", "-5");
         TradeOffer neg = new TradeOffer(new TradedItem(Items.EMERALD, 10), book.copy(), 12, 1, 0.2f);
         neg.use();
@@ -269,7 +268,7 @@ public class TradeLimitsGameTest implements ETGameTest {
     public void tradeLimitsRealPurchasability(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "0");
         MerchantInventory disabledInv = ETTestHelper.buildMerchantInventory(player, book.copy());
         disabledInv.updateOffers();
@@ -291,7 +290,7 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "1");
         ETTestHelper.setConfigValue("enchant_trade_restock", "false");
         ETTestHelper.setConfigValue("enchant_trade_no_restock", "sharpness");
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();

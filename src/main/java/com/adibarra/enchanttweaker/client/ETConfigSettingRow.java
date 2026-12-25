@@ -47,8 +47,8 @@ import com.adibarra.enchanttweaker.config.ETConfigScreenModel;
 @Environment(EnvType.CLIENT)
 final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRow> {
     private static final int RESET_WIDTH = 20;
-    private static final Identifier RESET = new Identifier("enchanttweaker", "reset");
-    private static final Identifier RESET_DISABLED = new Identifier("enchanttweaker", "reset_disabled");
+    private static final Identifier RESET = Identifier.of("enchanttweaker", "reset");
+    private static final Identifier RESET_DISABLED = Identifier.of("enchanttweaker", "reset_disabled");
 
     final String key;
     final String parent;

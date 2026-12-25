@@ -3,13 +3,12 @@ package com.adibarra.enchanttweaker.test;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.ZombieEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -20,9 +19,16 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.GameMode;
 
-import com.adibarra.enchanttweaker.MendingLevelAccess;
+import com.adibarra.enchanttweaker.MendingCost;
 
 public class EnhancedExperienceGameTest implements ETGameTest {
+
+    /** the experience a repair costs with a mending level, 50% in vanilla */
+    private static int mendingCost(int level, int repaired) {
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.addEnchantment(Enchants.MENDING, level);
+        return MendingCost.of(sword, repaired, repaired / 2);
+    }
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
@@ -30,24 +36,16 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setConfigValue("more_mending_step", "0.05");
         ETTestHelper.setConfigValue("more_mending_floor", "0.1");
-        ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 0);
 
-        int baseCost = ETTestHelper.getMendingRepairCost(orb, 100);
-        helper.assertTrue(baseCost == 60,
-            "MoreMending getMendingRepairCost(100) with no Mending level should be 60 (got " + baseCost + ")");
-
-        ((MendingLevelAccess) orb).enchanttweaker$setMendingLevel(1);
-        int levelOneCost = ETTestHelper.getMendingRepairCost(orb, 100);
+        int levelOneCost = mendingCost(1, 100);
         helper.assertTrue(levelOneCost == 55,
             "MoreMending level 1 should reduce the repair cost to 55 (got " + levelOneCost + ")");
 
-        ((MendingLevelAccess) orb).enchanttweaker$setMendingLevel(6);
-        int integerBoundaryCost = ETTestHelper.getMendingRepairCost(orb, 10);
+        int integerBoundaryCost = mendingCost(6, 10);
         helper.assertTrue(integerBoundaryCost == 3,
             "MoreMending level 6 should preserve the exact integer boundary (got " + integerBoundaryCost + ")");
 
-        ((MendingLevelAccess) orb).enchanttweaker$setMendingLevel(10);
-        int floorCost = ETTestHelper.getMendingRepairCost(orb, 100);
+        int floorCost = mendingCost(10, 100);
         helper.assertTrue(floorCost == 10,
             "MoreMending level 10 should clamp the repair cost to the configured floor of 10 (got " + floorCost + ")");
         helper.complete();
@@ -57,9 +55,8 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         templateName = EMPTY_STRUCTURE)
     public void moreMendingDisabled(TestContext helper) {
         ETTestHelper.setFeature("more_mending", false);
-        ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 0);
-        int cost = ETTestHelper.getMendingRepairCost(orb, 100);
-        helper.assertTrue(cost == 50, "Vanilla getMendingRepairCost(100) should return 50 (got " + cost + ")");
+        int cost = mendingCost(1, 100);
+        helper.assertTrue(cost == 50, "the vanilla cost of 100 durability should return 50 (got " + cost + ")");
         helper.complete();
     }
 
@@ -72,9 +69,9 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setFeature("better_mending", false);
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("mending", 10);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack mendingSword = new ItemStack(Items.DIAMOND_SWORD);
-        mendingSword.addEnchantment(Enchantments.MENDING, 10);
+        mendingSword.addEnchantment(Enchants.MENDING, 10);
         mendingSword.setDamage(200);
         player.getInventory().setStack(0, mendingSword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
@@ -93,9 +90,9 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_mending_floor", "0.1");
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("mending", 5);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack mendingSword = new ItemStack(Items.DIAMOND_SWORD);
-        mendingSword.addEnchantment(Enchantments.MENDING, 5);
+        mendingSword.addEnchantment(Enchants.MENDING, 5);
         mendingSword.setDamage(40);
         player.getInventory().setStack(0, mendingSword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
@@ -112,8 +109,7 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setConfigValue("more_mending_step", "0.05");
         ETTestHelper.setConfigValue("more_mending_floor", "0.9");
-        ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 0);
-        int cost = ETTestHelper.getMendingRepairCost(orb, 100);
+        int cost = mendingCost(1, 100);
         helper.assertTrue(cost == 60,
             "MoreMending with floor=0.9 (>0.6) should clamp the floor to 0.6 and return 60 without crashing (got "
                 + cost + ")");
@@ -126,9 +122,8 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setConfigValue("more_mending_step", "0.1");
         ETTestHelper.setConfigValue("more_mending_floor", "0.05");
-        ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 0);
-        int cost = ETTestHelper.getMendingRepairCost(orb, 100);
-        helper.assertTrue(cost == 60, "MoreMending custom step/floor at level 0 should be 60 (got " + cost + ")");
+        int cost = mendingCost(1, 100);
+        helper.assertTrue(cost == 50, "MoreMending with step 0.1 should cost 50 at level 1 (got " + cost + ")");
         helper.complete();
     }
 
@@ -187,12 +182,12 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_mending_floor", "0.1");
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("mending", 3);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         int[] levels = {1, 2, 3};
         int[] expected = {45, 50, 55};
         for (int idx = 0; idx < levels.length; idx++) {
             ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-            sword.addEnchantment(Enchantments.MENDING, levels[idx]);
+            sword.addEnchantment(Enchants.MENDING, levels[idx]);
             sword.setDamage(100);
             player.getInventory().setStack(0, sword);
             ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
@@ -214,9 +209,9 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_mending_floor", "-0.5");
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("mending", 12);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.MENDING, 12);
+        sword.addEnchantment(Enchants.MENDING, 12);
         sword.setDamage(100);
         player.getInventory().setStack(0, sword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
@@ -237,9 +232,9 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_mending_floor", "0.1");
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("mending", 5);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.MENDING, 5);
+        sword.addEnchantment(Enchants.MENDING, 5);
         sword.setDamage(100);
         player.getInventory().setStack(0, sword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
@@ -258,12 +253,12 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_mending_floor", "0.1");
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("mending", 5);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         ItemStack helmet = new ItemStack(Items.DIAMOND_HELMET);
-        helmet.addEnchantment(Enchantments.MENDING, 1);
+        helmet.addEnchantment(Enchants.MENDING, 1);
         helmet.setDamage(20);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.MENDING, 5);
+        sword.addEnchantment(Enchants.MENDING, 5);
         sword.setDamage(40);
         player.getInventory().armor.set(3, helmet);
         player.getInventory().setStack(0, sword);
@@ -323,7 +318,7 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ServerPlayerEntity killer = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         if (lootingLevel > 0)
-            sword.addEnchantment(Enchantments.LOOTING, lootingLevel);
+            sword.addEnchantment(Enchants.LOOTING, lootingLevel);
         killer.equipStack(EquipmentSlot.MAINHAND, sword);
         ZombieEntity zombie = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         try {
@@ -344,9 +339,9 @@ public class EnhancedExperienceGameTest implements ETGameTest {
             Box searchBox = zombie.getBoundingBox().expand(3.0);
             world.getEntitiesByClass(ExperienceOrbEntity.class, searchBox, e -> true).forEach(e -> e.discard());
 
-            Method dropXp = LivingEntity.class.getDeclaredMethod("dropXp");
+            Method dropXp = LivingEntity.class.getDeclaredMethod("dropXp", Entity.class);
             dropXp.setAccessible(true);
-            dropXp.invoke(zombie);
+            dropXp.invoke(zombie, killer);
 
             Field pickingCount = ExperienceOrbEntity.class.getDeclaredField("pickingCount");
             pickingCount.setAccessible(true);

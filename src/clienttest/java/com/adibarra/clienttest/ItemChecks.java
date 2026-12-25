@@ -18,6 +18,9 @@ import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.ItemGroups;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -44,11 +47,17 @@ final class ItemChecks {
         this.config = config;
     }
 
+    /** an enchantment as the open world has it */
+    static RegistryEntry<Enchantment> entry(RegistryKey<Enchantment> enchantment) {
+        return MinecraftClient.getInstance().world.getRegistryManager().get(RegistryKeys.ENCHANTMENT)
+            .entryOf(enchantment);
+    }
+
     /** the stored book levels of an enchantment among some stacks */
-    static Set<Integer> bookLevels(Collection<ItemStack> stacks, Enchantment enchantment) {
+    static Set<Integer> bookLevels(Collection<ItemStack> stacks, RegistryKey<Enchantment> enchantment) {
         return stacks.stream().filter(stack -> stack.isOf(Items.ENCHANTED_BOOK))
             .map(stack -> stack.getOrDefault(DataComponentTypes.STORED_ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT)
-                .getLevel(enchantment))
+                .getLevel(entry(enchantment)))
             .filter(level -> level > 0).collect(Collectors.toCollection(TreeSet::new));
     }
 
@@ -72,7 +81,7 @@ final class ItemChecks {
         creative("mending", Enchantments.MENDING, 0);
     }
 
-    private void creative(String query, Enchantment enchantment, int max) {
+    private void creative(String query, RegistryKey<Enchantment> enchantment, int max) {
         script.step("open the creative inventory", 10, () -> client.setScreen(new CreativeInventoryScreen(client.player,
             client.player.networkHandler.getEnabledFeatures(), client.options.getOperatorItemsTab().getValue())));
         script.step("search for " + query, 5, () -> {
@@ -90,10 +99,10 @@ final class ItemChecks {
         });
     }
 
-    private void tooltip(Enchantment enchantment, int level, String expected) {
+    private void tooltip(RegistryKey<Enchantment> enchantment, int level, String expected) {
         script.step("check tooltip " + expected, 1, () -> {
             ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-            sword.addEnchantment(enchantment, level);
+            sword.addEnchantment(entry(enchantment), level);
             List<String> lines = Screen.getTooltipFromItem(client, sword).stream().map(Text::getString).toList();
             script.check("tooltip shows '" + expected + "'", lines.contains(expected), "tooltip " + lines);
         });
@@ -117,7 +126,7 @@ final class ItemChecks {
         script.step("check the saved cap", 1, () -> {
             boolean saved = ConfigScreenDriver.fileHas(CAP, "10")
                 && ConfigScreenDriver.fileHas("capmod_enabled", "true");
-            int max = Enchantments.SHARPNESS.getMaxLevel();
+            int max = entry(Enchantments.SHARPNESS).value().getMaxLevel();
             script.check("ctrl+s saves a sharpness cap of 10", client.currentScreen == null && saved && max == 10,
                 "screen " + ConfigScreenDriver.describe(client.currentScreen) + " file " + CAP + "="
                     + ConfigScreenDriver.fileValue(CAP) + " max level " + max);

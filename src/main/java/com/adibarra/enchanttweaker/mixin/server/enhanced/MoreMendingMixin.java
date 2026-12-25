@@ -1,22 +1,13 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
-import java.util.Map;
-
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-import com.adibarra.enchanttweaker.ETConfig;
-import com.adibarra.enchanttweaker.MendingLevelAccess;
+import com.adibarra.enchanttweaker.MendingCost;
 
 /**
  * @description scales mending efficiency based on enchantment level
@@ -24,42 +15,17 @@ import com.adibarra.enchanttweaker.MendingLevelAccess;
  */
 @Mixin(
     value = ExperienceOrbEntity.class)
-public abstract class MoreMendingMixin implements MendingLevelAccess {
-    @Unique
-    private int enchanttweaker$mendingLevel;
+public abstract class MoreMendingMixin {
 
-    /** lets better mending report the level of the item it repairs */
-    @Override
-    @Unique
-    public void enchanttweaker$setMendingLevel(int level) {
-        enchanttweaker$mendingLevel = level;
-    }
-
-    @Inject(
-        method = "repairPlayerGears(Lnet/minecraft/entity/player/PlayerEntity;I)I",
-        at = @At(
-            ordinal = 0,
-            value = "INVOKE_ASSIGN",
-            target = "Lnet/minecraft/enchantment/EnchantmentHelper;chooseEquipmentWith(Lnet/minecraft/enchantment/Enchantment;Lnet/minecraft/entity/LivingEntity;Ljava/util/function/Predicate;)Ljava/util/Map$Entry;"))
-    private void enchanttweaker$moreMending$captureMendingLevel(PlayerEntity player, int amount,
-        CallbackInfoReturnable<Integer> cir, @Local Map.Entry<EquipmentSlot, ItemStack> entry) {
-        if (entry != null)
-            enchanttweaker$mendingLevel = EnchantmentHelper.getLevel(Enchantments.MENDING, entry.getValue());
-    }
-
-    @Inject(
-        method = "getMendingRepairCost(I)I",
-        at = @At("HEAD"),
-        cancellable = true)
-    private void enchanttweaker$moreMending$modifyRepairCost(int repairAmount, CallbackInfoReturnable<Integer> cir) {
-        if (!ETConfig.enabled("more_mending"))
-            return;
-        double step = ETConfig.getOrDefault("more_mending_step", 0.05);
-        double floor = ETConfig.getOrDefault("more_mending_floor", 0.1);
-        double scaledCost = repairAmount * Math.clamp(0.6 - step * enchanttweaker$mendingLevel, floor, 0.6);
-        double nearestInteger = Math.rint(scaledCost);
-        if (Math.abs(scaledCost - nearestInteger) <= Math.ulp(scaledCost) * 4)
-            scaledCost = nearestInteger;
-        cir.setReturnValue((int) Math.floor(scaledCost));
+    /** the experience left after the repair, the fourth int in the method */
+    @ModifyVariable(
+        method = "repairPlayerGears(Lnet/minecraft/server/network/ServerPlayerEntity;I)I",
+        at = @At("STORE"),
+        ordinal = 3)
+    private int enchanttweaker$moreMending$modifyRepairCost(int left, @Local(
+        argsOnly = true) int amount, @Local ItemStack stack,
+        @Local(
+            ordinal = 2) int repaired) {
+        return amount - MendingCost.of(stack, repaired, amount - left);
     }
 }

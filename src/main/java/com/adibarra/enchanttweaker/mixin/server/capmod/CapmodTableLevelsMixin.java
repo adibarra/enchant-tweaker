@@ -4,7 +4,6 @@ import java.util.List;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
-import net.minecraft.registry.Registries;
 import net.minecraft.screen.EnchantmentScreenHandler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -12,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.VanillaMaxLevelAccess;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description scale enchanting table levels up to raised level caps, so the
@@ -27,7 +27,7 @@ public abstract class CapmodTableLevelsMixin {
      * enchantments
      */
     @ModifyReturnValue(
-        method = "generateEnchantments(Lnet/minecraft/resource/featuretoggle/FeatureSet;Lnet/minecraft/item/ItemStack;II)Ljava/util/List;",
+        method = "generateEnchantments(Lnet/minecraft/registry/DynamicRegistryManager;Lnet/minecraft/item/ItemStack;II)Ljava/util/List;",
         at = @At("RETURN"))
     private List<EnchantmentLevelEntry> enchanttweaker$capmod$raiseTableLevels(List<EnchantmentLevelEntry> entries) {
         if (ETConfig.enabled("capmod_enabled") && ETConfig.enabled("capmod_table_levels"))
@@ -41,8 +41,8 @@ public abstract class CapmodTableLevelsMixin {
      */
     @Unique
     private static EnchantmentLevelEntry enchanttweaker$scale(EnchantmentLevelEntry entry) {
-        int vanilla = ((VanillaMaxLevelAccess) entry.enchantment).enchanttweaker$getVanillaMaxLevel();
-        int cap = ETConfig.getCapmodLevel(Registries.ENCHANTMENT.getId(entry.enchantment), vanilla);
+        int vanilla = ((VanillaMaxLevelAccess) (Object) entry.enchantment.value()).enchanttweaker$getVanillaMaxLevel();
+        int cap = ETConfig.getCapmodLevel(ADUtils.id(entry.enchantment.value()), vanilla);
         if (cap <= vanilla)
             return entry;
         int level = Math.round((float) entry.level * cap / vanilla);

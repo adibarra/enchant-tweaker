@@ -10,7 +10,6 @@ import com.llamalad7.mixinextras.sugar.Local;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
@@ -37,13 +36,17 @@ public abstract class MoreBindingMixin {
     @Unique
     private static final Map<UUID, Map<Integer, ItemStack>> BOUND_ARMOR = new HashMap<>();
 
+    @Unique
+    private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST,
+            EquipmentSlot.HEAD};
+
     static {
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             Map<Integer, ItemStack> armorMap = BOUND_ARMOR.remove(oldPlayer.getUuid());
             if (armorMap == null)
                 return;
             for (Map.Entry<Integer, ItemStack> entry : armorMap.entrySet()) {
-                EquipmentSlot slot = EquipmentSlot.fromTypeIndex(EquipmentSlot.Type.ARMOR, entry.getKey());
+                EquipmentSlot slot = ARMOR_SLOTS[entry.getKey()];
                 newPlayer.equipStack(slot, entry.getValue());
             }
             newPlayer.getInventory().markDirty();
@@ -72,7 +75,7 @@ public abstract class MoreBindingMixin {
     private boolean enchanttweaker$moreBinding$modifyDropAll(boolean orig, @Local ItemStack stack) {
         if (orig || !ETConfig.enabled("more_binding") || !armor.contains(stack))
             return orig;
-        int bindingLevel = EnchantmentHelper.getLevel(Enchantments.BINDING_CURSE, stack);
+        int bindingLevel = ADUtils.level(Enchantments.BINDING_CURSE, stack);
         if (bindingLevel < 2)
             return false;
         double step = ETConfig.getOrDefault("more_binding_step", 0.1);

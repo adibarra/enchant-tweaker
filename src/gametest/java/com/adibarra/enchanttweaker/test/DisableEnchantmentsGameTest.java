@@ -1,16 +1,14 @@
 package com.adibarra.enchanttweaker.test;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -19,12 +17,14 @@ import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.function.EnchantRandomlyLootFunction;
 import net.minecraft.loot.function.LootFunction;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
-import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.MerchantInventory;
 import net.minecraft.village.TradeOffer;
+import net.minecraft.village.TradeOffers;
 import net.minecraft.village.TradedItem;
 import net.minecraft.world.GameMode;
 
@@ -36,12 +36,12 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "false", "disable_enchantments", "",
             "villager_trade_limits", "false"));
         PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
-        ItemStack book = ETTestHelper.enchantedBook(Enchantments.MENDING, 1);
+        ItemStack book = ETTestHelper.enchantedBook(Enchants.MENDING, 1);
         MerchantInventory existingInventory = ETTestHelper.buildMerchantInventory(player, book);
         TradeOffer existingBookOffer = existingInventory.getTradeOffer();
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
-        sword.addEnchantment(Enchantments.MENDING, 1);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.MENDING, 1);
         TradeOffer existingItemOffer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sword, 12, 1, 0.2f);
         TradeOffer ordinaryOffer = new TradeOffer(new TradedItem(Items.EMERALD, 1), new ItemStack(Items.WHEAT, 6), 12,
             1, 0.2f);
@@ -56,7 +56,7 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("disable_enchantments", " minecraft:mending , invalid entry ");
         helper.assertTrue(existingBookOffer.isDisabled() && existingItemOffer.isDisabled(),
             "Enabling a ban must disable already-created book and enchanted-item offers independently of trade limits");
-        helper.assertFalse(Enchantments.MENDING.isAvailableForEnchantedBookOffer(),
+        helper.assertFalse(librarianSells(helper, Enchants.MENDING),
             "The same deny-list must also prevent generation of new banned book offers");
         helper.assertTrue(new TradeOffer(new TradedItem(Items.EMERALD, 10), book.copy(), 12, 1, 0.2f).isDisabled(),
             "A newly-created offer must not bypass the shared deny-list");
@@ -83,9 +83,9 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsRandomSelection(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "sharpness");
-        helper.assertFalse(Enchantments.SHARPNESS.isAvailableForRandomSelection(),
+        helper.assertFalse(ETTestHelper.canBePicked(Enchants.SHARPNESS),
             "Sharpness should not be available for random selection when disabled");
-        helper.assertTrue(Enchantments.SMITE.isAvailableForRandomSelection(),
+        helper.assertTrue(ETTestHelper.canBePicked(Enchants.SMITE),
             "Smite should still be available for random selection");
         helper.complete();
     }
@@ -98,17 +98,17 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         LootContextParameterSet parameters = new LootContextParameterSet.Builder(helper.getWorld())
             .build(LootContextTypes.EMPTY);
         LootContext context = new LootContext.Builder(parameters).random(1).build(Optional.empty());
-        LootFunction function = EnchantRandomlyLootFunction.create().add(Enchantments.SWIFT_SNEAK).build();
+        LootFunction function = EnchantRandomlyLootFunction.create().option(Enchants.SWIFT_SNEAK).build();
         ItemStack result = function.apply(new ItemStack(Items.BOOK), context);
 
         helper.assertTrue(result.isOf(Items.BOOK),
             "An explicit loot list containing only a disabled enchantment must leave the book unchanged");
-        helper.assertTrue(EnchantmentHelper.getLevel(Enchantments.SWIFT_SNEAK, result) == 0,
+        helper.assertTrue(EnchantmentHelper.getLevel(Enchants.SWIFT_SNEAK, result) == 0,
             "Explicit enchant_randomly lists must not bypass disable_enchantments");
 
-        LootFunction allowedFunction = EnchantRandomlyLootFunction.create().add(Enchantments.SMITE).build();
+        LootFunction allowedFunction = EnchantRandomlyLootFunction.create().option(Enchants.SMITE).build();
         ItemStack allowed = allowedFunction.apply(new ItemStack(Items.DIAMOND_SWORD), context);
-        helper.assertTrue(EnchantmentHelper.getLevel(Enchantments.SMITE, allowed) > 0,
+        helper.assertTrue(EnchantmentHelper.getLevel(Enchants.SMITE, allowed) > 0,
             "A non-disabled explicit enchantment should still be applied");
         helper.complete();
     }
@@ -118,10 +118,9 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsBookOffer(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "sharpness");
-        helper.assertFalse(Enchantments.SHARPNESS.isAvailableForEnchantedBookOffer(),
+        helper.assertFalse(librarianSells(helper, Enchants.SHARPNESS),
             "Sharpness should not be available for book offers when disabled");
-        helper.assertTrue(Enchantments.SMITE.isAvailableForEnchantedBookOffer(),
-            "Smite should still be available for book offers");
+        helper.assertTrue(librarianSells(helper, Enchants.SMITE), "Smite should still be available for book offers");
         helper.complete();
     }
 
@@ -130,9 +129,9 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsMaxLevel(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "sharpness");
-        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 0,
-            "Sharpness max level should be 0 when disabled (got " + Enchantments.SHARPNESS.getMaxLevel() + ")");
-        helper.assertTrue(Enchantments.SMITE.getMaxLevel() > 0, "Smite max level should be unchanged");
+        helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 0,
+            "Sharpness max level should be 0 when disabled (got " + Enchants.SHARPNESS.value().getMaxLevel() + ")");
+        helper.assertTrue(Enchants.SMITE.value().getMaxLevel() > 0, "Smite max level should be unchanged");
         helper.complete();
     }
 
@@ -141,9 +140,9 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsEmpty(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "");
-        helper.assertTrue(Enchantments.SHARPNESS.isAvailableForRandomSelection(),
+        helper.assertTrue(ETTestHelper.canBePicked(Enchants.SHARPNESS),
             "Sharpness should be available when disable list is empty");
-        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() > 0,
+        helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() > 0,
             "Sharpness max level should be normal when disable list is empty");
         helper.complete();
     }
@@ -155,17 +154,15 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
 
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "sharpness");
-        List<EnchantmentLevelEntry> entries = EnchantmentHelper
-            .getPossibleEntries(helper.getWorld().getEnabledFeatures(), 30, sword, true);
-        helper.assertFalse(ETTestHelper.containsEnchant(entries, Enchantments.SHARPNESS),
+        List<EnchantmentLevelEntry> entries = ETTestHelper.tableEntries(sword, 30);
+        helper.assertFalse(ETTestHelper.containsEnchant(entries, Enchants.SHARPNESS),
             "Disabled Sharpness must be absent from enchant-table entries");
-        helper.assertTrue(ETTestHelper.containsEnchant(entries, Enchantments.SMITE),
+        helper.assertTrue(ETTestHelper.containsEnchant(entries, Enchants.SMITE),
             "Non-disabled Smite should remain in enchant-table entries");
         ETTestHelper.setConfigValue("disable_enchantments", "");
         ETTestHelper.setFeature("disable_enchantments_enabled", false);
-        List<EnchantmentLevelEntry> mirror = EnchantmentHelper
-            .getPossibleEntries(helper.getWorld().getEnabledFeatures(), 30, sword, true);
-        helper.assertTrue(ETTestHelper.containsEnchant(mirror, Enchantments.SHARPNESS),
+        List<EnchantmentLevelEntry> mirror = ETTestHelper.tableEntries(sword, 30);
+        helper.assertTrue(ETTestHelper.containsEnchant(mirror, Enchants.SHARPNESS),
             "Sharpness should be present again once the feature is off");
         helper.complete();
     }
@@ -175,45 +172,36 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsMultiEntry(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "sharpness,mending");
-        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() == 0, "Sharpness disabled (maxLevel 0)");
-        helper.assertTrue(Enchantments.MENDING.getMaxLevel() == 0, "Mending disabled (maxLevel 0)");
-        helper.assertTrue(Enchantments.SMITE.getMaxLevel() > 0, "Smite unaffected");
+        helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 0, "Sharpness disabled (maxLevel 0)");
+        helper.assertTrue(Enchants.MENDING.value().getMaxLevel() == 0, "Mending disabled (maxLevel 0)");
+        helper.assertTrue(Enchants.SMITE.value().getMaxLevel() > 0, "Smite unaffected");
         helper.complete();
     }
 
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsBookFactory(TestContext helper) {
-        try {
-            ETTestHelper.setFeature("disable_enchantments_enabled", true);
-            ETTestHelper.setConfigValue("disable_enchantments", "sharpness");
-            Entity anchor = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
-            Random random = Random.create(0L);
-            Class<?> cls = Class.forName("net.minecraft.village.TradeOffers$EnchantBookFactory");
-            Constructor<?> ctor = cls.getDeclaredConstructor(int.class);
-            ctor.setAccessible(true);
-            Object factory = ctor.newInstance(1);
-            Method create = cls.getDeclaredMethod("create", Entity.class, Random.class);
-            create.setAccessible(true);
-            boolean sawSharpness = false;
-            boolean sawNonSharpness = false;
-            for (int i = 0; i < 500; i++) {
-                TradeOffer offer = (TradeOffer) create.invoke(factory, anchor, random);
-                var enchants = EnchantmentHelper.getEnchantments(offer.getSellItem());
-                if (enchants.getLevel(Enchantments.SHARPNESS) > 0) {
-                    sawSharpness = true;
-                } else if (!enchants.isEmpty()) {
-                    sawNonSharpness = true;
-                }
-            }
-            helper.assertFalse(sawSharpness,
-                "A fresh EnchantBookFactory built after disabling Sharpness must never offer a Sharpness book");
-            helper.assertTrue(sawNonSharpness,
-                "The deterministic factory fixture should still generate non-disabled enchanted-book offers");
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException(e);
-        }
+        ETTestHelper.setFeature("disable_enchantments_enabled", true);
+        ETTestHelper.setConfigValue("disable_enchantments", "sharpness");
+        helper.assertFalse(librarianSells(helper, Enchants.SHARPNESS),
+            "A fresh EnchantBookFactory built after disabling Sharpness must never offer a Sharpness book");
+        for (TradeOffer offer : librarianOffers(helper))
+            helper.assertTrue(offer.getSellItem().isOf(Items.ENCHANTED_BOOK),
+                "A disabled enchantment must be replaced by another one, not by a plain book");
         helper.complete();
+    }
+
+    /** whether 500 seeded librarian offers include an enchantment */
+    private static boolean librarianSells(TestContext helper, RegistryEntry<Enchantment> enchantment) {
+        return librarianOffers(helper).stream()
+            .anyMatch(offer -> EnchantmentHelper.getEnchantments(offer.getSellItem()).getLevel(enchantment) > 0);
+    }
+
+    private static List<TradeOffer> librarianOffers(TestContext helper) {
+        Entity anchor = helper.createMockPlayer(GameMode.SURVIVAL);
+        Random random = Random.create(0L);
+        TradeOffers.Factory factory = new TradeOffers.EnchantBookFactory(1, EnchantmentTags.TRADEABLE);
+        return IntStream.range(0, 500).mapToObj(i -> factory.create(anchor, random)).toList();
     }
 
     @GameTest(
@@ -221,9 +209,9 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsWhitespaceTrimming(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", " sharpness , , mending ,");
-        helper.assertFalse(Enchantments.SHARPNESS.isAvailableForRandomSelection(), "Trimmed 'sharpness' disabled");
-        helper.assertFalse(Enchantments.MENDING.isAvailableForRandomSelection(), "Trimmed 'mending' disabled");
-        helper.assertTrue(Enchantments.SMITE.isAvailableForRandomSelection(), "Smite still available");
+        helper.assertFalse(ETTestHelper.canBePicked(Enchants.SHARPNESS), "Trimmed 'sharpness' disabled");
+        helper.assertFalse(ETTestHelper.canBePicked(Enchants.MENDING), "Trimmed 'mending' disabled");
+        helper.assertTrue(ETTestHelper.canBePicked(Enchants.SMITE), "Smite still available");
         helper.complete();
     }
 
@@ -232,12 +220,11 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsNamespacedAndUnknown(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "minecraft:sharpness");
-        helper.assertFalse(Enchantments.SHARPNESS.isAvailableForRandomSelection(),
+        helper.assertFalse(ETTestHelper.canBePicked(Enchants.SHARPNESS),
             "minecraft:sharpness should disable the exact namespaced enchantment");
 
         ETTestHelper.setConfigValue("disable_enchantments", "notarealenchant");
-        helper.assertTrue(Enchantments.SHARPNESS.isAvailableForRandomSelection(),
-            "An unknown id should be a harmless no-op");
+        helper.assertTrue(ETTestHelper.canBePicked(Enchants.SHARPNESS), "An unknown id should be a harmless no-op");
         helper.complete();
     }
 
@@ -246,9 +233,9 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     public void disableEnchantmentsFeatureGateOff(TestContext helper) {
         ETTestHelper.setFeature("disable_enchantments_enabled", false);
         ETTestHelper.setConfigValue("disable_enchantments", "sharpness");
-        helper.assertTrue(Enchantments.SHARPNESS.isAvailableForRandomSelection(),
+        helper.assertTrue(ETTestHelper.canBePicked(Enchants.SHARPNESS),
             "Sharpness must stay available when the master switch is off");
-        helper.assertTrue(Enchantments.SHARPNESS.getMaxLevel() > 0,
+        helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() > 0,
             "Sharpness max level must be normal when the master switch is off");
         helper.complete();
     }
@@ -259,18 +246,18 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         ETTestHelper.setFeature("disable_enchantments_enabled", true);
         ETTestHelper.setConfigValue("disable_enchantments", "sharpness");
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        ItemStack sharpBook = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack sharpBook = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         ItemStack out = ETTestHelper.anvilOutput(helper, sword, sharpBook);
         helper.assertTrue(out.isEmpty(), "Disabled Sharpness anvil operation should produce no output");
         ETTestHelper.setConfigValue("disable_enchantments", "");
         ETTestHelper.setFeature("disable_enchantments_enabled", false);
         ItemStack sword2 = new ItemStack(Items.DIAMOND_SWORD);
-        ItemStack sharpBook2 = ETTestHelper.enchantedBook(Enchantments.SHARPNESS, 1);
+        ItemStack sharpBook2 = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         ItemStack out2 = ETTestHelper.anvilOutput(helper, sword2, sharpBook2);
         helper.assertFalse(out2.isEmpty(), "Sharpness anvil merge with feature off must produce an output");
-        helper.assertTrue(EnchantmentHelper.getLevel(Enchantments.SHARPNESS, out2) == 1,
+        helper.assertTrue(EnchantmentHelper.getLevel(Enchants.SHARPNESS, out2) == 1,
             "With the feature off, Sharpness 1 should transfer onto the anvil output (got "
-                + EnchantmentHelper.getLevel(Enchantments.SHARPNESS, out2) + ")");
+                + EnchantmentHelper.getLevel(Enchants.SHARPNESS, out2) + ")");
         helper.complete();
     }
 
@@ -278,11 +265,12 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsDatapackTag(TestContext helper) {
         ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "false", "disable_enchantments", ""));
-        helper.assertTrue(Enchantments.DENSITY.getMaxLevel() == 0,
+        helper.assertTrue(Enchants.DENSITY.value().getMaxLevel() == 0,
             "An enchantment in #enchanttweaker:disabled should have max level 0 with the config list off");
-        helper.assertFalse(Enchantments.DENSITY.isAvailableForEnchantedBookOffer(),
+        helper.assertFalse(librarianSells(helper, Enchants.DENSITY),
             "An enchantment in #enchanttweaker:disabled should not appear in book trades");
-        helper.assertTrue(Enchantments.BREACH.getMaxLevel() > 0, "Enchantments outside the tag should be unchanged");
+        helper.assertTrue(Enchants.BREACH.value().getMaxLevel() > 0,
+            "Enchantments outside the tag should be unchanged");
         helper.complete();
     }
 }

@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description allow axes to be enchanted with fire aspect, knockback, and
@@ -21,7 +22,8 @@ import com.adibarra.enchanttweaker.ETConfig;
 public abstract class AxeWeaponsMixin {
 
     @Inject(
-        method = "isAcceptableItem(Lnet/minecraft/item/ItemStack;)Z",
+        method = {"isAcceptableItem(Lnet/minecraft/item/ItemStack;)Z",
+                "isPrimaryItem(Lnet/minecraft/item/ItemStack;)Z"},
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$axeWeapons$allowFireAspectKnockbackLooting(ItemStack stack,
@@ -33,8 +35,8 @@ public abstract class AxeWeaponsMixin {
             return;
 
         Enchantment enchantment = (Enchantment) (Object) this;
-        if (enchantment == Enchantments.FIRE_ASPECT || enchantment == Enchantments.KNOCKBACK
-            || enchantment == Enchantments.LOOTING) {
+        if (ADUtils.is(enchantment, Enchantments.FIRE_ASPECT) || ADUtils.is(enchantment, Enchantments.KNOCKBACK)
+            || ADUtils.is(enchantment, Enchantments.LOOTING)) {
             cir.setReturnValue(true);
         }
     }

@@ -6,7 +6,6 @@ import java.util.List;
 
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
@@ -31,7 +30,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 
-import com.adibarra.enchanttweaker.FlameLevelAccess;
 import com.adibarra.utils.ADUtils;
 
 public class EnhancedRangedGameTest implements ETGameTest {
@@ -54,8 +52,9 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ETTestHelper.setFeature("more_multishot", false);
         ETTestHelper.setEnchantCap("multishot", 2);
         int projectiles = multishotProjectiles(helper, 2);
-        helper.assertTrue(projectiles == 3,
-            "Multishot (vanilla) should load 3 projectiles when more_multishot disabled (got " + projectiles + ")");
+        helper.assertTrue(projectiles == 5,
+            "Multishot II should load the vanilla 5 projectiles when more_multishot disabled (got " + projectiles
+                + ")");
         helper.complete();
     }
 
@@ -102,7 +101,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ServerWorld world = helper.getWorld();
         ServerPlayerEntity shooter = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.FLAME, 3);
+        bow.addEnchantment(Enchants.FLAME, 3);
         try {
             Method createArrow = RangedWeaponItem.class.getDeclaredMethod("createArrowEntity", World.class,
                 LivingEntity.class, ItemStack.class, ItemStack.class, boolean.class);
@@ -110,8 +109,6 @@ public class EnhancedRangedGameTest implements ETGameTest {
             ProjectileEntity projectile = (ProjectileEntity) createArrow.invoke(bow.getItem(), world, shooter, bow,
                 new ItemStack(Items.ARROW), false);
             helper.assertTrue(projectile instanceof ArrowEntity, "bow projectile should be an ArrowEntity");
-            helper.assertTrue(((FlameLevelAccess) projectile).enchanttweaker$getFlameLevel() == 3,
-                "projectile should capture Flame III from the fired weapon");
 
             ArrowEntity arrow = (ArrowEntity) projectile;
             arrow.setOnFireFor(10);
@@ -130,17 +127,25 @@ public class EnhancedRangedGameTest implements ETGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void moreFlameLevelSurvivesNbtRoundTrip(TestContext helper) {
+        ETTestHelper.setFeature("more_flame", true);
+        ETTestHelper.setConfigValue("more_flame_per_level", "2");
         ServerWorld world = helper.getWorld();
         BlockPos pos = helper.getAbsolutePos(new BlockPos(0, 3, 0));
-        ArrowEntity original = new ArrowEntity(world, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(Items.ARROW));
-        ((FlameLevelAccess) original).enchanttweaker$setFlameLevel(7);
+        ItemStack bow = new ItemStack(Items.BOW);
+        bow.addEnchantment(Enchants.FLAME, 7);
+        ArrowEntity original = new ArrowEntity(world, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(Items.ARROW),
+            bow);
+        original.setOnFireFor(10);
         NbtCompound nbt = new NbtCompound();
         original.writeNbt(nbt);
 
-        ArrowEntity restored = new ArrowEntity(world, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(Items.ARROW));
+        ArrowEntity restored = new ArrowEntity(EntityType.ARROW, world);
         restored.readNbt(nbt);
-        helper.assertTrue(((FlameLevelAccess) restored).enchanttweaker$getFlameLevel() == 7,
-            "serialized projectile should restore captured Flame level 7");
+        restored.setOnFireFor(10);
+        ZombieEntity target = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 0));
+        ETTestHelper.hitEntity(restored, target);
+        helper.assertTrue(target.getFireTicks() == 340,
+            "a reloaded Flame VII arrow should burn for 17 seconds (got " + target.getFireTicks() + " ticks)");
         helper.complete();
     }
 
@@ -153,7 +158,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ETTestHelper.setEnchantCap("infinity", 34);
         ZombieEntity shooter = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 34);
+        bow.addEnchantment(Enchants.INFINITY, 34);
         ItemStack arrow = new ItemStack(Items.ARROW);
         ItemStack proj = ETTestHelper.getProjectile(bow, arrow, shooter);
         helper.assertTrue(proj.contains(DataComponentTypes.INTANGIBLE_PROJECTILE),
@@ -167,7 +172,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ETTestHelper.setFeature("more_infinity", false);
         ZombieEntity shooter = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         ItemStack arrow = new ItemStack(Items.ARROW);
         ItemStack proj = ETTestHelper.getProjectile(bow, arrow, shooter);
         helper.assertTrue(proj.contains(DataComponentTypes.INTANGIBLE_PROJECTILE),
@@ -289,7 +294,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_infinity_pct", "0.0");
         ZombieEntity shooter = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         ItemStack projectile = ETTestHelper.getProjectile(bow, new ItemStack(Items.ARROW), shooter);
         helper.assertFalse(projectile.contains(DataComponentTypes.INTANGIBLE_PROJECTILE),
             "MoreInfinity level 1 with zero free-shot rate must consume the arrow");
@@ -308,7 +313,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
         player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 34);
+        bow.addEnchantment(Enchants.INFINITY, 34);
         player.getInventory().setStack(0, bow);
         player.getInventory().insertStack(new ItemStack(Items.ARROW, 64));
         int before = player.getInventory().count(Items.ARROW);
@@ -415,11 +420,11 @@ public class EnhancedRangedGameTest implements ETGameTest {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
         player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         ItemStack flameBow = new ItemStack(Items.BOW);
-        flameBow.addEnchantment(Enchantments.FLAME, 2);
+        flameBow.addEnchantment(Enchants.FLAME, 2);
         player.getInventory().setStack(0, flameBow);
         player.getInventory().insertStack(new ItemStack(Items.ARROW, 8));
         Box search = player.getBoundingBox().expand(64.0);
-        helper.assertTrue(EnchantmentHelper.getEquipmentLevel(Enchantments.FLAME, player) == 2,
+        helper.assertTrue(EnchantmentHelper.getEquipmentLevel(Enchants.FLAME, player) == 2,
             "Player should read Flame II from the mainhand bow");
         int before = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
         flameBow.getItem().use(world, player, Hand.MAIN_HAND);
@@ -467,7 +472,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
                 + player.getInventory().count(Items.ARROW) + ")");
 
         ItemStack infBow = new ItemStack(Items.BOW);
-        infBow.addEnchantment(Enchantments.INFINITY, 5);
+        infBow.addEnchantment(Enchants.INFINITY, 5);
         player.getInventory().setStack(0, infBow);
         int base = player.getInventory().count(Items.ARROW);
         for (int i = 0; i < 20; i++) {
@@ -522,7 +527,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
         player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         player.getInventory().insertStack(new ItemStack(Items.ARROW, 64));
         Box search = player.getBoundingBox().expand(64.0);
@@ -564,7 +569,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
         player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         ItemStack crossbow = new ItemStack(Items.CROSSBOW);
-        crossbow.addEnchantment(Enchantments.MULTISHOT, 2);
+        crossbow.addEnchantment(Enchants.MULTISHOT, 2);
         player.getInventory().setStack(0, crossbow);
         player.getInventory().insertStack(new ItemStack(Items.ARROW, 64));
         Box search = player.getBoundingBox().expand(64.0);
@@ -589,7 +594,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(1, 2, 1));
         player.setPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         ItemStack crossbow = new ItemStack(Items.CROSSBOW);
-        crossbow.addEnchantment(Enchantments.MULTISHOT, 2);
+        crossbow.addEnchantment(Enchants.MULTISHOT, 2);
         player.getInventory().setStack(0, crossbow);
         player.getInventory().insertStack(new ItemStack(Items.ARROW, 64));
         Box search = player.getBoundingBox().expand(64.0);
@@ -598,8 +603,8 @@ public class EnhancedRangedGameTest implements ETGameTest {
         crossbow.getItem().onStoppedUsing(crossbow, world, player, 0);
         crossbow.getItem().use(world, player, Hand.MAIN_HAND);
         int spawned = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size() - before;
-        helper.assertTrue(spawned == 3,
-            "Vanilla Multishot should fire 3 arrow entities when more_multishot disabled (got " + spawned + ")");
+        helper.assertTrue(spawned == 5,
+            "Vanilla Multishot II should fire 5 arrow entities when more_multishot disabled (got " + spawned + ")");
         helper.complete();
     }
 
@@ -610,7 +615,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_flame_per_level", "200000000");
         ETTestHelper.setEnchantCap("flame", 2);
         int fireTicks = flameArrowFireTicks(helper, 2);
-        helper.assertTrue(fireTicks == 2_147_483_640,
+        helper.assertTrue(fireTicks == Integer.MAX_VALUE,
             "Huge more_flame_per_level should clamp to the largest safe tick count (got " + fireTicks + ")");
         helper.complete();
     }
@@ -624,14 +629,14 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ServerWorld world = helper.getWorld();
         ZombieEntity shooter = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack flameBow = new ItemStack(Items.BOW);
-        flameBow.addEnchantment(Enchantments.FLAME, 2);
+        flameBow.addEnchantment(Enchants.FLAME, 2);
         shooter.equipStack(EquipmentSlot.MAINHAND, flameBow);
         BlockPos spawnPos = helper.getAbsolutePos(new BlockPos(0, 3, 0));
         ArrowEntity arrow = new ArrowEntity(world, (double) spawnPos.getX(), (double) spawnPos.getY(),
-            (double) spawnPos.getZ(), new ItemStack(Items.ARROW));
+            (double) spawnPos.getZ(), new ItemStack(Items.ARROW), flameBow);
         arrow.setOwner(shooter);
         world.spawnEntity(arrow);
-        ((FlameLevelAccess) arrow).enchanttweaker$setFlameLevel(2);
+        arrow.extinguish();
         ZombieEntity target = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 0));
         int fireTicksBefore = target.getFireTicks();
         ETTestHelper.hitEntity(arrow, target);
@@ -649,7 +654,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ServerWorld world = helper.getWorld();
         BlockPos spawnPos = helper.getAbsolutePos(new BlockPos(0, 3, 0));
         ArrowEntity arrow = new ArrowEntity(world, (double) spawnPos.getX(), (double) spawnPos.getY(),
-            (double) spawnPos.getZ(), new ItemStack(Items.ARROW));
+            (double) spawnPos.getZ(), new ItemStack(Items.ARROW), null);
         arrow.setOnFireFor(10);
         world.spawnEntity(arrow);
         ZombieEntity target = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 0));
@@ -667,7 +672,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_infinity_pct", "1.0");
         ZombieEntity shooter = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         ItemStack plain = ETTestHelper.getProjectile(bow, new ItemStack(Items.ARROW), shooter);
         helper.assertTrue(plain.contains(DataComponentTypes.INTANGIBLE_PROJECTILE),
             "Plain arrow at pct=1.0 should be free (intangible) - the contrast case");
@@ -687,7 +692,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("more_infinity_pct", "-1.0");
         ZombieEntity shooter = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack bow = new ItemStack(Items.BOW);
-        bow.addEnchantment(Enchantments.INFINITY, 1);
+        bow.addEnchantment(Enchants.INFINITY, 1);
         for (int i = 0; i < 20; i++) {
             ItemStack proj = ETTestHelper.getProjectile(bow, new ItemStack(Items.ARROW), shooter);
             helper.assertFalse(proj.contains(DataComponentTypes.INTANGIBLE_PROJECTILE),
@@ -716,7 +721,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
     private static int multishotProjectiles(TestContext helper, int level) {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
         ItemStack crossbow = new ItemStack(Items.CROSSBOW);
-        crossbow.addEnchantment(Enchantments.MULTISHOT, level);
+        crossbow.addEnchantment(Enchants.MULTISHOT, level);
         player.getInventory().insertStack(new ItemStack(Items.ARROW, 64));
         return ETTestHelper.loadProjectiles(player, crossbow).size();
     }
@@ -730,15 +735,14 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ZombieEntity shooter = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
         ItemStack bow = new ItemStack(Items.BOW);
         if (flameLevel > 0)
-            bow.addEnchantment(Enchantments.FLAME, flameLevel);
+            bow.addEnchantment(Enchants.FLAME, flameLevel);
         shooter.equipStack(EquipmentSlot.MAINHAND, bow);
         BlockPos spawnPos = helper.getAbsolutePos(new BlockPos(0, 3, 0));
         ArrowEntity arrow = new ArrowEntity(world, spawnPos.getX(), spawnPos.getY(), spawnPos.getZ(),
-            new ItemStack(Items.ARROW));
+            new ItemStack(Items.ARROW), bow);
         arrow.setOwner(shooter);
         arrow.setOnFireFor(10);
         world.spawnEntity(arrow);
-        arrow.applyEnchantmentEffects(shooter, 0.0f);
         ZombieEntity target = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 0));
         ETTestHelper.hitEntity(arrow, target);
         return target.getFireTicks();
@@ -757,7 +761,7 @@ public class EnhancedRangedGameTest implements ETGameTest {
         world.spawnEntity(target);
         ZombieEntity owner = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 0));
         ItemStack tridentStack = new ItemStack(Items.TRIDENT);
-        tridentStack.addEnchantment(Enchantments.CHANNELING, level);
+        tridentStack.addEnchantment(Enchants.CHANNELING, level);
         TridentEntity trident = new TridentEntity(world, owner, tridentStack);
         trident.setPos(absBase.getX() + 0.5, skyY + 2.0, absBase.getZ() + 0.5);
         world.spawnEntity(trident);

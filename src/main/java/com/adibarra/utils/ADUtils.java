@@ -4,24 +4,106 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.registry.Registries;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.EnchantmentEntryAccess;
 
 public class ADUtils {
     /** datapack tag of enchantments disabled on top of the config list */
     public static final TagKey<Enchantment> DISABLED_TAG = TagKey.of(RegistryKeys.ENCHANTMENT,
-        new Identifier("enchanttweaker", "disabled"));
+        Identifier.of("enchanttweaker", "disabled"));
 
     private static volatile ParsedIds disabledCache = new ParsedIds("", Set.of());
     private static volatile ParsedPairs compatibleCache = new ParsedPairs("", Set.of());
 
     private ADUtils() {
         throw new IllegalStateException("Utility class. Do not instantiate.");
+    }
+
+    private static @Nullable RegistryEntry<Enchantment> entry(Enchantment enchantment) {
+        return ((EnchantmentEntryAccess) (Object) enchantment).enchanttweaker$getEntry();
+    }
+
+    /**
+     * the id an enchantment is registered under
+     *
+     * @param enchantment
+     *            the enchantment
+     * @return the id, or null for an unregistered enchantment
+     */
+    public static @Nullable Identifier id(Enchantment enchantment) {
+        RegistryEntry<Enchantment> entry = entry(enchantment);
+        return entry == null ? null : entry.getKey().map(RegistryKey::getValue).orElse(null);
+    }
+
+    /** checks whether an enchantment is registered under a key */
+    public static boolean is(Enchantment enchantment, RegistryKey<Enchantment> key) {
+        RegistryEntry<Enchantment> entry = entry(enchantment);
+        return entry != null && entry.matchesKey(key);
+    }
+
+    /** checks for sharpness, smite and bane of arthropods */
+    public static boolean isWeaponDamage(Enchantment enchantment) {
+        return is(enchantment, Enchantments.SHARPNESS) || is(enchantment, Enchantments.SMITE)
+            || is(enchantment, Enchantments.BANE_OF_ARTHROPODS);
+    }
+
+    /** checks whether two enchantments are the given pair in either order */
+    public static boolean isPair(RegistryEntry<Enchantment> first, RegistryEntry<Enchantment> second,
+        RegistryKey<Enchantment> one, RegistryKey<Enchantment> other) {
+        return first.matchesKey(one) && second.matchesKey(other) || first.matchesKey(other) && second.matchesKey(one);
+    }
+
+    /**
+     * the level an enchantment acts at on an item
+     *
+     * @param key
+     *            the enchantment
+     * @param stack
+     *            the item
+     * @return the level after enforcing limits, or 0 when the item lacks it
+     */
+    public static int level(RegistryKey<Enchantment> key, ItemStack stack) {
+        ItemEnchantmentsComponent enchantments = stack.getOrDefault(DataComponentTypes.ENCHANTMENTS,
+            ItemEnchantmentsComponent.DEFAULT);
+        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentEntries()) {
+            if (entry.getKey().matchesKey(key))
+                return enforcedLevel(entry.getKey().value(), entry.getIntValue());
+        }
+        return 0;
+    }
+
+    /** the highest level of an enchantment across an entity's equipment */
+    public static int equipmentLevel(RegistryKey<Enchantment> key, LivingEntity entity) {
+        int highest = 0;
+        for (EquipmentSlot slot : EquipmentSlot.values())
+            highest = Math.max(highest, slotLevel(key, entity, slot));
+        return highest;
+    }
+
+    /** the level in one slot, or 0 when the enchantment doesn't work there */
+    private static int slotLevel(RegistryKey<Enchantment> key, LivingEntity entity, EquipmentSlot slot) {
+        ItemEnchantmentsComponent enchantments = entity.getEquippedStack(slot)
+            .getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
+        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentEntries()) {
+            if (entry.getKey().matchesKey(key) && entry.getKey().value().slotMatches(slot))
+                return enforcedLevel(entry.getKey().value(), entry.getIntValue());
+        }
+        return 0;
     }
 
     private record ParsedIds(String raw, Set<Identifier> ids) {
@@ -109,8 +191,8 @@ public class ADUtils {
         }
         if (cached.pairs().isEmpty())
             return false;
-        Identifier firstId = Registries.ENCHANTMENT.getId(first);
-        Identifier secondId = Registries.ENCHANTMENT.getId(second);
+        Identifier firstId = id(first);
+        Identifier secondId = id(second);
         return firstId != null && secondId != null && cached.pairs().contains(List.of(firstId, secondId));
     }
 
@@ -131,7 +213,7 @@ public class ADUtils {
             return 0;
         if (!ETConfig.enabled("capmod_enabled"))
             return level;
-        int cap = ETConfig.getCapmodLevel(Registries.ENCHANTMENT.getId(enchantment), -1);
+        int cap = ETConfig.getCapmodLevel(id(enchantment), -1);
         return cap < 0 ? level : Math.min(level, cap);
     }
 
@@ -144,8 +226,10 @@ public class ADUtils {
      * @return true if the enchantment can no longer be obtained
      */
     public static boolean isDisabled(Enchantment enchantment) {
-        return containsEnchantment(disabledEnchantments(), enchantment)
-            || ETConfig.enabled("mod_enabled") && Registries.ENCHANTMENT.getEntry(enchantment).isIn(DISABLED_TAG);
+        if (containsEnchantment(disabledEnchantments(), enchantment))
+            return true;
+        RegistryEntry<Enchantment> entry = entry(enchantment);
+        return entry != null && ETConfig.enabled("mod_enabled") && entry.isIn(DISABLED_TAG);
     }
 
     /**
@@ -160,7 +244,7 @@ public class ADUtils {
     public static boolean containsEnchantment(Set<Identifier> ids, Enchantment enchantment) {
         if (ids.isEmpty())
             return false;
-        Identifier id = Registries.ENCHANTMENT.getId(enchantment);
+        Identifier id = id(enchantment);
         return id != null && ids.contains(id);
     }
 

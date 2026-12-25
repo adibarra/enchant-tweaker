@@ -1,7 +1,7 @@
 package com.adibarra.enchanttweaker.test;
 
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
-import net.minecraft.enchantment.Enchantments;
+import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.text.MutableText;
@@ -27,9 +27,9 @@ public class ShinyNameGameTest implements FabricGameTest {
     @GameTest(
         templateName = EMPTY_STRUCTURE)
     public void cursedNeverColored(TestContext helper) {
-        boolean cursed = Enchantments.BINDING_CURSE.isCursed();
-        int maxLevel = Enchantments.BINDING_CURSE.getMaxLevel();
-        helper.assertTrue(cursed, "Binding Curse should report isCursed()==true");
+        boolean cursed = Enchants.BINDING_CURSE.isIn(EnchantmentTags.CURSE);
+        int maxLevel = Enchants.BINDING_CURSE.value().getMaxLevel();
+        helper.assertTrue(cursed, "Binding Curse should be in the curse tag");
 
         helper.assertTrue(!ADShiny.shouldColorGold(maxLevel, maxLevel, cursed),
             "cursed enchant at max level should NOT recolor");

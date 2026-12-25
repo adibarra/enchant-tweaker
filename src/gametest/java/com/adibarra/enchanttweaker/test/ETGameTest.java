@@ -13,6 +13,7 @@ interface ETGameTest extends FabricGameTest {
 
     @Override
     default void invokeTestMethod(TestContext context, Method method) {
+        ETTestHelper.server = context.getWorld().getServer();
         Map<String, String> original = ETTestHelper.snapshotConfig(ETConfig.storage().getKeys().toArray(String[]::new));
         try {
             FabricGameTest.super.invokeTestMethod(context, method);

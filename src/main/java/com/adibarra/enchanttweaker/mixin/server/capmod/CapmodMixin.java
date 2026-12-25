@@ -2,7 +2,6 @@ package com.adibarra.enchanttweaker.mixin.server.capmod;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.registry.Registries;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -11,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.VanillaMaxLevelAccess;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description modify enchantment level cap
@@ -21,12 +21,12 @@ import com.adibarra.enchanttweaker.VanillaMaxLevelAccess;
 public abstract class CapmodMixin implements VanillaMaxLevelAccess {
     @Shadow
     @Final
-    private Enchantment.Properties properties;
+    private Enchantment.Definition definition;
 
     @Override
     @Unique
     public int enchanttweaker$getVanillaMaxLevel() {
-        return properties.maxLevel();
+        return definition.maxLevel();
     }
 
     @ModifyReturnValue(
@@ -35,6 +35,6 @@ public abstract class CapmodMixin implements VanillaMaxLevelAccess {
     private int enchanttweaker$capmod$modifyMaxLevel(int orig) {
         if (!ETConfig.enabled("capmod_enabled"))
             return orig;
-        return ETConfig.getCapmodLevel(Registries.ENCHANTMENT.getId((Enchantment) (Object) this), orig);
+        return ETConfig.getCapmodLevel(ADUtils.id((Enchantment) (Object) this), orig);
     }
 }

@@ -6,9 +6,9 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.network.ServerPlayerEntity;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,7 +18,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.adibarra.enchanttweaker.ETConfig;
-import com.adibarra.enchanttweaker.MendingLevelAccess;
+import com.adibarra.enchanttweaker.MendingCost;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description lets mending effect activate on any item in the inventory
@@ -31,19 +32,13 @@ import com.adibarra.enchanttweaker.MendingLevelAccess;
 public abstract class BetterMendingMixin {
 
     @Shadow
-    protected abstract int getMendingRepairAmount(int i);
-
-    @Shadow
-    protected abstract int getMendingRepairCost(int i);
-
-    @Shadow
-    protected abstract int repairPlayerGears(PlayerEntity player, int amount);
+    protected abstract int repairPlayerGears(ServerPlayerEntity player, int amount);
 
     @Inject(
-        method = "repairPlayerGears(Lnet/minecraft/entity/player/PlayerEntity;I)I",
+        method = "repairPlayerGears(Lnet/minecraft/server/network/ServerPlayerEntity;I)I",
         at = @At("HEAD"),
         cancellable = true)
-    private void enchanttweaker$betterMending$modifyRepairPlayerGears(PlayerEntity player, int amount,
+    private void enchanttweaker$betterMending$modifyRepairPlayerGears(ServerPlayerEntity player, int amount,
         CallbackInfoReturnable<Integer> cir) {
         if (!ETConfig.enabled("better_mending"))
             return;
@@ -53,12 +48,15 @@ public abstract class BetterMendingMixin {
             return;
         }
 
-        int repaired = Math.min(this.getMendingRepairAmount(amount), repairItem.getDamage());
+        int repairable = EnchantmentHelper.getRepairWithXp(player.getServerWorld(), repairItem, amount);
+        int repaired = Math.min(repairable, repairItem.getDamage());
+        if (repaired <= 0) {
+            cir.setReturnValue(0);
+            return;
+        }
         repairItem.setDamage(repairItem.getDamage() - repaired);
-        ((MendingLevelAccess) this)
-            .enchanttweaker$setMendingLevel(EnchantmentHelper.getLevel(Enchantments.MENDING, repairItem));
-        int experience = amount - this.getMendingRepairCost(repaired);
-        cir.setReturnValue(experience > 0 ? this.repairPlayerGears(player, experience) : 0);
+        int left = amount - MendingCost.of(repairItem, repaired, repaired * amount / repairable);
+        cir.setReturnValue(left > 0 ? this.repairPlayerGears(player, left) : 0);
     }
 
     /** picks a random damaged mending item from the first tier that has one */
@@ -96,6 +94,6 @@ public abstract class BetterMendingMixin {
 
     @Unique
     private static boolean enchanttweaker$needsMending(ItemStack stack) {
-        return stack.isDamaged() && EnchantmentHelper.getLevel(Enchantments.MENDING, stack) > 0;
+        return stack.isDamaged() && ADUtils.level(Enchantments.MENDING, stack) > 0;
     }
 }

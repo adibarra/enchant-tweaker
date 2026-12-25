@@ -14,6 +14,7 @@ import java.util.stream.Stream;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
@@ -23,14 +24,14 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.CheckboxWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.Item;
 import net.minecraft.registry.BuiltinRegistries;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.resource.featuretoggle.FeatureFlags;
+import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
@@ -101,9 +102,24 @@ final class ETConfigListScreen extends Screen {
         if (key.equals("protection_bypass_types"))
             return Text.literal(String.join(", ", ids(value)));
         return Text.literal(ids(value).stream().map(id -> {
-            Enchantment enchantment = Registries.ENCHANTMENT.get(new Identifier(canonical(id)));
-            return enchantment == null ? id : Text.translatable(enchantment.getTranslationKey()).getString();
+            RegistryKey<Enchantment> enchantment = RegistryKey.of(RegistryKeys.ENCHANTMENT,
+                Identifier.of(canonical(id)));
+            return registry().getOptional(enchantment).map(entry -> entry.value().description().getString()).orElse(id);
         }).collect(Collectors.joining(", ")));
+    }
+
+    /** vanilla enchantments for the title screen, where no world is loaded */
+    private static final class Vanilla {
+        static final RegistryWrapper<Enchantment> ENCHANTMENTS = BuiltinRegistries.createWrapperLookup()
+            .getWrapperOrThrow(RegistryKeys.ENCHANTMENT);
+    }
+
+    /** the enchantments of the current world, or the vanilla ones without one */
+    private static RegistryWrapper<Enchantment> registry() {
+        ClientWorld world = MinecraftClient.getInstance().world;
+        return world == null
+            ? Vanilla.ENCHANTMENTS
+            : world.getRegistryManager().getWrapperOrThrow(RegistryKeys.ENCHANTMENT);
     }
 
     /** add the minecraft namespace to bare IDs */
@@ -117,25 +133,26 @@ final class ETConfigListScreen extends Screen {
     }
 
     /**
-     * enabled enchantments sorted by translated name, each with the items it goes
-     * on
+     * the enchantments sorted by translated name, each with the items it goes on
      */
     private static List<Choice> enchantments() {
-        return Registries.ENCHANTMENT.getIds().stream()
-            .filter(id -> Registries.ENCHANTMENT.get(id).isEnabled(FeatureFlags.DEFAULT_ENABLED_FEATURES)).map(id -> {
-                Enchantment enchantment = Registries.ENCHANTMENT.get(id);
-                return new Choice(id.toString(), Text.translatable(enchantment.getTranslationKey()).append("  ")
-                    .append(items(enchantment.getApplicableItems()).formatted(Formatting.GRAY)));
-            }).sorted(Comparator.comparing(choice -> choice.label().getString())).toList();
+        return registry().streamEntries()
+            .map(entry -> new Choice(entry.registryKey().getValue().toString(),
+                Text.empty().append(entry.value().description()).append("  ")
+                    .append(items(entry.value().getApplicableItems()).formatted(Formatting.GRAY))))
+            .sorted(Comparator.comparing(choice -> choice.label().getString())).toList();
     }
 
     /**
      * what an enchantment goes on, from its item tag, with a readable fallback for
-     * modded tags
+     * modded tags and the item names when there is no tag
      */
-    private static MutableText items(TagKey<Item> tag) {
-        String path = tag.id().getPath().replace("enchantable/", "");
-        return Text.translatableWithFallback("enchanttweaker.items." + path, path.replace('_', ' '));
+    private static MutableText items(RegistryEntryList<Item> items) {
+        return items.getTagKey().map(tag -> {
+            String path = tag.id().getPath().replace("enchantable/", "");
+            return Text.translatableWithFallback("enchanttweaker.items." + path, path.replace('_', ' '));
+        }).orElseGet(() -> Text
+            .literal(items.stream().map(item -> item.value().getName().getString()).collect(Collectors.joining(", "))));
     }
 
     /** vanilla damage types, built once from the bundled registries */

@@ -4,7 +4,6 @@ import java.util.Map;
 
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -29,7 +28,7 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory(),
             ScreenHandlerContext.create(helper.getWorld(), pos));
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ETTestHelper.placeAndUpdate(handler, sword, ItemStack.EMPTY);
         Box search = new Box(pos).expand(8);
         int orbCount = helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size();
@@ -55,7 +54,7 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
@@ -64,8 +63,8 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         helper.assertFalse(result.isEmpty(), "Grindstone should produce output");
         helper.assertTrue(result.isOf(Items.ENCHANTED_BOOK), "Output should be an enchanted book");
         ItemEnchantmentsComponent enchants = EnchantmentHelper.getEnchantments(result);
-        helper.assertTrue(enchants.getLevel(Enchantments.SHARPNESS) == 3,
-            "Output book should have Sharpness 3 (got " + enchants.getLevel(Enchantments.SHARPNESS) + ")");
+        helper.assertTrue(enchants.getLevel(Enchants.SHARPNESS) == 3,
+            "Output book should have Sharpness 3 (got " + enchants.getLevel(Enchants.SHARPNESS) + ")");
         helper.complete();
     }
 
@@ -77,8 +76,8 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
-        sword.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.VANISHING_CURSE, 1);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
@@ -86,8 +85,8 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
 
         helper.assertFalse(result.isEmpty(), "Grindstone should produce output");
         ItemEnchantmentsComponent enchants = EnchantmentHelper.getEnchantments(result);
-        helper.assertTrue(enchants.getLevel(Enchantments.SHARPNESS) == 3, "Output book should have Sharpness 3");
-        helper.assertTrue(enchants.getLevel(Enchantments.VANISHING_CURSE) == 0,
+        helper.assertTrue(enchants.getLevel(Enchants.SHARPNESS) == 3, "Output book should have Sharpness 3");
+        helper.assertTrue(enchants.getLevel(Enchants.VANISHING_CURSE) == 0,
             "Output book should NOT have Vanishing Curse");
         helper.complete();
     }
@@ -100,8 +99,8 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
-        enchantedBook.addEnchantment(Enchantments.SHARPNESS, 3);
-        enchantedBook.addEnchantment(Enchantments.UNBREAKING, 2);
+        enchantedBook.addEnchantment(Enchants.SHARPNESS, 3);
+        enchantedBook.addEnchantment(Enchants.UNBREAKING, 2);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, enchantedBook, book);
@@ -122,7 +121,7 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
-        enchantedBook.addEnchantment(Enchantments.SHARPNESS, 5);
+        enchantedBook.addEnchantment(Enchants.SHARPNESS, 5);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, enchantedBook, book);
@@ -130,7 +129,7 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
 
         helper.assertFalse(result.isEmpty(), "Single-enchant book should still produce output");
         ItemEnchantmentsComponent enchants = EnchantmentHelper.getEnchantments(result);
-        helper.assertTrue(enchants.getLevel(Enchantments.SHARPNESS) == 5, "Output should have Sharpness 5");
+        helper.assertTrue(enchants.getLevel(Enchants.SHARPNESS) == 5, "Output should have Sharpness 5");
         helper.complete();
     }
 
@@ -142,7 +141,7 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
@@ -160,7 +159,7 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        sword.addEnchantment(Enchants.VANISHING_CURSE, 1);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
@@ -240,7 +239,7 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
 
         ETTestHelper.placeAndUpdate(handler, sword, ItemStack.EMPTY);
         ItemStack result = ETTestHelper.resultStack(handler);
@@ -249,9 +248,9 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         helper.assertFalse(result.isOf(Items.ENCHANTED_BOOK),
             "No book present => vanilla grind, NOT disenchant-to-book (result must not be an enchanted book)");
         helper.assertTrue(result.isOf(Items.DIAMOND_SWORD), "Ground result should still be the sword item");
-        helper.assertTrue(EnchantmentHelper.getEnchantments(result).getLevel(Enchantments.SHARPNESS) == 0,
+        helper.assertTrue(EnchantmentHelper.getEnchantments(result).getLevel(Enchants.SHARPNESS) == 0,
             "Vanilla grind should strip Sharpness off the ground sword (got "
-                + EnchantmentHelper.getEnchantments(result).getLevel(Enchantments.SHARPNESS) + ")");
+                + EnchantmentHelper.getEnchantments(result).getLevel(Enchants.SHARPNESS) + ")");
         helper.complete();
     }
 
@@ -263,11 +262,11 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack swordStack = new ItemStack(Items.DIAMOND_SWORD);
-        swordStack.addEnchantment(Enchantments.SHARPNESS, 3);
+        swordStack.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack bookStack = new ItemStack(Items.BOOK, 2);
 
         ItemStack validSword = new ItemStack(Items.DIAMOND_SWORD);
-        validSword.addEnchantment(Enchantments.SHARPNESS, 3);
+        validSword.addEnchantment(Enchants.SHARPNESS, 3);
         ETTestHelper.placeAndUpdate(handler, new ItemStack(Items.BOOK, 1), validSword);
         helper.assertFalse(ETTestHelper.resultStack(handler).isEmpty(),
             "A single book should engage disenchant before the invalid transition");
@@ -277,7 +276,7 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
             "A multi-count book stack must clear a previous disenchant output");
 
         ItemStack swordSingle = new ItemStack(Items.DIAMOND_SWORD);
-        swordSingle.addEnchantment(Enchantments.SHARPNESS, 3);
+        swordSingle.addEnchantment(Enchants.SHARPNESS, 3);
         ETTestHelper.placeAndUpdate(handler, new ItemStack(Items.BOOK, 1), swordSingle);
         helper.assertFalse(ETTestHelper.resultStack(handler).isEmpty(),
             "A single book should still engage disenchant after the invalid transition");
@@ -293,9 +292,9 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
         player.experienceLevel = 10;
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
-        sword.addEnchantment(Enchantments.UNBREAKING, 2);
-        sword.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.UNBREAKING, 2);
+        sword.addEnchantment(Enchants.VANISHING_CURSE, 1);
         ETTestHelper.placeAndUpdate(handler, sword, new ItemStack(Items.BOOK));
 
         handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
@@ -320,8 +319,8 @@ public class GrindstoneDisenchantGameTest implements ETGameTest {
             player.experienceLevel = 4;
             GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
             ItemStack source = new ItemStack(Items.ENCHANTED_BOOK);
-            source.addEnchantment(Enchantments.SHARPNESS, 3);
-            source.addEnchantment(Enchantments.UNBREAKING, 2);
+            source.addEnchantment(Enchants.SHARPNESS, 3);
+            source.addEnchantment(Enchants.UNBREAKING, 2);
             ETTestHelper.placeAndUpdate(handler, source, new ItemStack(Items.BOOK));
             ETTestHelper.pickupResult(helper, handler, player);
             int expected = mode == GameMode.CREATIVE ? 4 : 1;

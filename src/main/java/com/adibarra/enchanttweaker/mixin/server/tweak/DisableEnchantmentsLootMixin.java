@@ -1,19 +1,13 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
-import java.util.Optional;
+import java.util.List;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.enchantment.Enchantment;
-import net.minecraft.item.ItemStack;
-import net.minecraft.loot.context.LootContext;
 import net.minecraft.loot.function.EnchantRandomlyLootFunction;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.util.Util;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import com.adibarra.utils.ADUtils;
 
@@ -26,22 +20,13 @@ import com.adibarra.utils.ADUtils;
     value = EnchantRandomlyLootFunction.class)
 public abstract class DisableEnchantmentsLootMixin {
 
-    @Shadow
-    @Final
-    private Optional<RegistryEntryList<Enchantment>> enchantments;
-
-    @ModifyVariable(
+    @ModifyExpressionValue(
         method = "process(Lnet/minecraft/item/ItemStack;Lnet/minecraft/loot/context/LootContext;)Lnet/minecraft/item/ItemStack;",
-        at = @At("STORE"),
-        index = 4)
-    private Optional<RegistryEntry<Enchantment>> enchanttweaker$disableEnchantments$filterExplicitLoot(
-        Optional<RegistryEntry<Enchantment>> selected, ItemStack stack, LootContext context) {
-        if (enchantments.isEmpty() || selected.isEmpty())
-            return selected;
-        if (!ADUtils.isDisabled(selected.get().value()))
-            return selected;
-        return Util.getRandomOrEmpty(
-            enchantments.get().stream().filter(entry -> !ADUtils.isDisabled(entry.value())).toList(),
-            context.getRandom());
+        at = @At(
+            value = "INVOKE",
+            target = "Ljava/util/stream/Stream;toList()Ljava/util/List;"))
+    private List<RegistryEntry<Enchantment>> enchanttweaker$disableEnchantments$filterLoot(
+        List<RegistryEntry<Enchantment>> candidates) {
+        return candidates.stream().filter(entry -> !ADUtils.isDisabled(entry.value())).toList();
     }
 }

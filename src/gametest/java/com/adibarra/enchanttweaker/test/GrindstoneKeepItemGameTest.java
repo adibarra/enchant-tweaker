@@ -4,16 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.client.item.TooltipType;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.item.tooltip.TooltipType;
 import net.minecraft.screen.GrindstoneScreenHandler;
 import net.minecraft.screen.ScreenHandlerContext;
 import net.minecraft.screen.slot.SlotActionType;
@@ -37,7 +36,7 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         sword.set(DataComponentTypes.REPAIR_COST, 7);
         ItemStack book = new ItemStack(Items.BOOK);
 
@@ -52,9 +51,9 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
 
         ItemStack returned = ETTestHelper.findInInventory(player, Items.DIAMOND_SWORD);
         helper.assertFalse(returned.isEmpty(), "keep_item=true should return the disenchanted sword to the player");
-        helper.assertTrue(EnchantmentHelper.getEnchantments(returned).getLevel(Enchantments.SHARPNESS) == 0,
+        helper.assertTrue(EnchantmentHelper.getEnchantments(returned).getLevel(Enchants.SHARPNESS) == 0,
             "Returned sword should have Sharpness stripped (got "
-                + EnchantmentHelper.getEnchantments(returned).getLevel(Enchantments.SHARPNESS) + ")");
+                + EnchantmentHelper.getEnchantments(returned).getLevel(Enchants.SHARPNESS) + ")");
         helper.assertTrue(returned.get(DataComponentTypes.REPAIR_COST) == null,
             "Returned clean item should not retain prior-work cost");
         helper.complete();
@@ -69,7 +68,7 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
@@ -95,8 +94,8 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
-        enchantedBook.addEnchantment(Enchantments.SHARPNESS, 3);
-        enchantedBook.addEnchantment(Enchantments.UNBREAKING, 2);
+        enchantedBook.addEnchantment(Enchants.SHARPNESS, 3);
+        enchantedBook.addEnchantment(Enchants.UNBREAKING, 2);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, enchantedBook, book);
@@ -106,8 +105,8 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         helper.assertTrue(result.isOf(Items.ENCHANTED_BOOK), "Output should be an enchanted book");
         helper.assertTrue(ETTestHelper.enchantCount(result) == 1,
             "Split output book should carry exactly 1 enchantment (got " + ETTestHelper.enchantCount(result) + ")");
-        int outSharp = EnchantmentHelper.getEnchantments(result).getLevel(Enchantments.SHARPNESS);
-        int outUnbreak = EnchantmentHelper.getEnchantments(result).getLevel(Enchantments.UNBREAKING);
+        int outSharp = EnchantmentHelper.getEnchantments(result).getLevel(Enchants.SHARPNESS);
+        int outUnbreak = EnchantmentHelper.getEnchantments(result).getLevel(Enchants.UNBREAKING);
         boolean extractedSharp = outSharp == 3 && outUnbreak == 0;
         boolean extractedUnbreak = outSharp == 0 && outUnbreak == 2;
         helper.assertTrue(extractedSharp || extractedUnbreak,
@@ -123,8 +122,8 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         helper.assertFalse(kept.isEmpty(), "keep_item=true should return the leftover enchanted book");
         helper.assertTrue(ETTestHelper.enchantCount(kept) == 1,
             "Leftover book should keep exactly 1 enchantment (got " + ETTestHelper.enchantCount(kept) + ")");
-        int keptSharp = EnchantmentHelper.getEnchantments(kept).getLevel(Enchantments.SHARPNESS);
-        int keptUnbreak = EnchantmentHelper.getEnchantments(kept).getLevel(Enchantments.UNBREAKING);
+        int keptSharp = EnchantmentHelper.getEnchantments(kept).getLevel(Enchants.SHARPNESS);
+        int keptUnbreak = EnchantmentHelper.getEnchantments(kept).getLevel(Enchants.UNBREAKING);
         if (extractedSharp) {
             helper.assertTrue(keptSharp == 0 && keptUnbreak == 2,
                 "Extracted Sharpness => leftover keeps Unbreaking 2 only (Sharp=" + keptSharp + ", Unbreak="
@@ -146,7 +145,7 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
-        enchantedBook.addEnchantment(Enchantments.SHARPNESS, 5);
+        enchantedBook.addEnchantment(Enchants.SHARPNESS, 5);
         enchantedBook.set(DataComponentTypes.REPAIR_COST, 7);
         enchantedBook.set(DataComponentTypes.STORED_ENCHANTMENTS,
             enchantedBook.getOrDefault(DataComponentTypes.STORED_ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT)
@@ -187,14 +186,14 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
-        sword.addEnchantment(Enchantments.VANISHING_CURSE, 1);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.VANISHING_CURSE, 1);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
         ItemStack result = ETTestHelper.resultStack(handler);
         helper.assertFalse(result.isEmpty(), "Grindstone should produce output book before takeout");
-        helper.assertTrue(EnchantmentHelper.getEnchantments(result).getLevel(Enchantments.VANISHING_CURSE) == 0,
+        helper.assertTrue(EnchantmentHelper.getEnchantments(result).getLevel(Enchants.VANISHING_CURSE) == 0,
             "Output book must not carry the curse");
 
         ETTestHelper.pickupResult(helper, handler, player);
@@ -202,11 +201,10 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         ItemStack returned = ETTestHelper.findInInventory(player, Items.DIAMOND_SWORD);
         helper.assertFalse(returned.isEmpty(), "keep_item=true should return the disenchanted sword");
         ItemEnchantmentsComponent kept = EnchantmentHelper.getEnchantments(returned);
-        helper.assertTrue(kept.getLevel(Enchantments.SHARPNESS) == 0,
-            "Returned sword should have Sharpness stripped (got " + kept.getLevel(Enchantments.SHARPNESS) + ")");
-        helper.assertTrue(kept.getLevel(Enchantments.VANISHING_CURSE) == 1,
-            "Returned sword should still carry Vanishing Curse (got " + kept.getLevel(Enchantments.VANISHING_CURSE)
-                + ")");
+        helper.assertTrue(kept.getLevel(Enchants.SHARPNESS) == 0,
+            "Returned sword should have Sharpness stripped (got " + kept.getLevel(Enchants.SHARPNESS) + ")");
+        helper.assertTrue(kept.getLevel(Enchants.VANISHING_CURSE) == 1,
+            "Returned sword should still carry Vanishing Curse (got " + kept.getLevel(Enchants.VANISHING_CURSE) + ")");
         helper.complete();
     }
 
@@ -216,11 +214,11 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_keep_item", "true",
             "grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
         ItemStack source = new ItemStack(Items.ENCHANTED_BOOK);
-        source.addEnchantment(Enchantments.MENDING, 1);
-        source.addEnchantment(Enchantments.SHARPNESS, 3);
-        source.addEnchantment(Enchantments.VANISHING_CURSE, 1);
-        source.addEnchantment(Enchantments.UNBREAKING, 2);
-        source.addEnchantment(Enchantments.BINDING_CURSE, 1);
+        source.addEnchantment(Enchants.MENDING, 1);
+        source.addEnchantment(Enchants.SHARPNESS, 3);
+        source.addEnchantment(Enchants.VANISHING_CURSE, 1);
+        source.addEnchantment(Enchants.UNBREAKING, 2);
+        source.addEnchantment(Enchants.BINDING_CURSE, 1);
         ItemEnchantmentsComponent original = EnchantmentHelper.getEnchantments(source);
         ItemEnchantmentsComponent.Builder split = new ItemEnchantmentsComponent.Builder(
             ItemEnchantmentsComponent.DEFAULT);
@@ -235,8 +233,8 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
             helper.assertTrue(ETTestHelper.enchantCount(moved) == 1, "Each split must move exactly one enchantment");
             helper.assertTrue(enchantmentLines(helper, moved).get(0).equals(top),
                 "Each split must move the enchantment at the top of the tooltip, " + top.getString());
-            EnchantmentHelper.getEnchantments(moved).getEnchantmentsMap()
-                .forEach(entry -> split.add(entry.getKey().value(), entry.getIntValue()));
+            EnchantmentHelper.getEnchantments(moved).getEnchantmentEntries()
+                .forEach(entry -> split.add(entry.getKey(), entry.getIntValue()));
             source = ETTestHelper.findInInventory(player, left > 1 ? Items.ENCHANTED_BOOK : Items.BOOK);
             helper.assertTrue(!source.isEmpty() && ETTestHelper.enchantCount(source) == left - 1,
                 "The original book must keep every enchantment that was not moved, curses included");
@@ -259,7 +257,7 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         }
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
@@ -294,8 +292,8 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
-        sword.addEnchantment(Enchantments.LOOTING, 2);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.LOOTING, 2);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
@@ -303,10 +301,10 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         helper.assertFalse(result.isEmpty(), "Multi-enchant item should produce an output book");
         helper.assertTrue(result.isOf(Items.ENCHANTED_BOOK), "Output should be an enchanted book");
         ItemEnchantmentsComponent out = EnchantmentHelper.getEnchantments(result);
-        helper.assertTrue(out.getLevel(Enchantments.SHARPNESS) == 3,
-            "Output book should carry Sharpness 3 (got " + out.getLevel(Enchantments.SHARPNESS) + ")");
-        helper.assertTrue(out.getLevel(Enchantments.LOOTING) == 2,
-            "Output book should carry Looting 2 (got " + out.getLevel(Enchantments.LOOTING) + ")");
+        helper.assertTrue(out.getLevel(Enchants.SHARPNESS) == 3,
+            "Output book should carry Sharpness 3 (got " + out.getLevel(Enchants.SHARPNESS) + ")");
+        helper.assertTrue(out.getLevel(Enchants.LOOTING) == 2,
+            "Output book should carry Looting 2 (got " + out.getLevel(Enchants.LOOTING) + ")");
         helper.assertTrue(ETTestHelper.enchantCount(result) == 2,
             "Extract-all should place BOTH enchants on one book (got " + ETTestHelper.enchantCount(result) + ")");
 
@@ -315,9 +313,9 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         ItemStack returned = ETTestHelper.findInInventory(player, Items.DIAMOND_SWORD);
         helper.assertFalse(returned.isEmpty(), "keep_item=true should return the stripped sword");
         ItemEnchantmentsComponent kept = EnchantmentHelper.getEnchantments(returned);
-        helper.assertTrue(kept.getLevel(Enchantments.SHARPNESS) == 0 && kept.getLevel(Enchantments.LOOTING) == 0,
-            "Returned sword should have BOTH non-curse enchants stripped (Sharp="
-                + kept.getLevel(Enchantments.SHARPNESS) + ", Loot=" + kept.getLevel(Enchantments.LOOTING) + ")");
+        helper.assertTrue(kept.getLevel(Enchants.SHARPNESS) == 0 && kept.getLevel(Enchants.LOOTING) == 0,
+            "Returned sword should have BOTH non-curse enchants stripped (Sharp=" + kept.getLevel(Enchants.SHARPNESS)
+                + ", Loot=" + kept.getLevel(Enchants.LOOTING) + ")");
         helper.complete();
     }
 
@@ -328,7 +326,7 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ETTestHelper.placeAndUpdate(handler, ItemStack.EMPTY, sword);
         handler.setCursorStack(new ItemStack(Items.BOOK, 3));
         handler.onSlotClick(GrindstoneScreenHandler.INPUT_1_ID, 0, SlotActionType.PICKUP, player);
@@ -362,7 +360,7 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory(), ctx);
 
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.addEnchantment(Enchantments.SHARPNESS, 3);
+        sword.addEnchantment(Enchants.SHARPNESS, 3);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, book, sword);
@@ -391,9 +389,9 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
 
         ItemStack enchantedBook = new ItemStack(Items.ENCHANTED_BOOK);
-        enchantedBook.addEnchantment(Enchantments.SHARPNESS, 3);
-        enchantedBook.addEnchantment(Enchantments.UNBREAKING, 2);
-        enchantedBook.addEnchantment(Enchantments.EFFICIENCY, 4);
+        enchantedBook.addEnchantment(Enchants.SHARPNESS, 3);
+        enchantedBook.addEnchantment(Enchants.UNBREAKING, 2);
+        enchantedBook.addEnchantment(Enchants.EFFICIENCY, 4);
         ItemStack book = new ItemStack(Items.BOOK);
 
         ETTestHelper.placeAndUpdate(handler, enchantedBook, book);
@@ -403,9 +401,9 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
             "Split output book should carry exactly 1 enchant (got " + ETTestHelper.enchantCount(result) + ")");
 
         ItemEnchantmentsComponent out = EnchantmentHelper.getEnchantments(result);
-        int outSharp = out.getLevel(Enchantments.SHARPNESS);
-        int outUnbreak = out.getLevel(Enchantments.UNBREAKING);
-        int outEff = out.getLevel(Enchantments.EFFICIENCY);
+        int outSharp = out.getLevel(Enchants.SHARPNESS);
+        int outUnbreak = out.getLevel(Enchants.UNBREAKING);
+        int outEff = out.getLevel(Enchants.EFFICIENCY);
 
         ETTestHelper.pickupResult(helper, handler, player);
 
@@ -415,11 +413,11 @@ public class GrindstoneKeepItemGameTest implements ETGameTest {
             "Leftover book should keep exactly 2 enchants (got " + ETTestHelper.enchantCount(kept) + ")");
         ItemEnchantmentsComponent keptE = EnchantmentHelper.getEnchantments(kept);
 
-        helper.assertTrue(outSharp + keptE.getLevel(Enchantments.SHARPNESS) == 3,
+        helper.assertTrue(outSharp + keptE.getLevel(Enchants.SHARPNESS) == 3,
             "Sharpness must total 3 across output+kept");
-        helper.assertTrue(outUnbreak + keptE.getLevel(Enchantments.UNBREAKING) == 2,
+        helper.assertTrue(outUnbreak + keptE.getLevel(Enchants.UNBREAKING) == 2,
             "Unbreaking must total 2 across output+kept");
-        helper.assertTrue(outEff + keptE.getLevel(Enchantments.EFFICIENCY) == 4,
+        helper.assertTrue(outEff + keptE.getLevel(Enchants.EFFICIENCY) == 4,
             "Efficiency must total 4 across output+kept");
         int extractedCount = (outSharp > 0 ? 1 : 0) + (outUnbreak > 0 ? 1 : 0) + (outEff > 0 ? 1 : 0);
         helper.assertTrue(extractedCount == 1,

@@ -11,6 +11,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.component.DataComponentTypes;
@@ -33,10 +34,13 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.RangedWeaponItem;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.screen.AnvilScreenHandler;
 import net.minecraft.screen.ForgingScreenHandler;
 import net.minecraft.screen.GrindstoneScreenHandler;
 import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.PlayerManager;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -55,6 +59,7 @@ import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
 class ETTestHelper {
+    static MinecraftServer server;
 
     static void setCapmod(boolean enabled) {
         setConfigValue("capmod_enabled", String.valueOf(enabled));
@@ -178,7 +183,7 @@ class ETTestHelper {
     }
 
     /** creates an enchanted book with one stored enchantment */
-    static ItemStack enchantedBook(Enchantment enchantment, int level) {
+    static ItemStack enchantedBook(RegistryEntry<Enchantment> enchantment, int level) {
         return EnchantedBookItem.forEnchantment(new EnchantmentLevelEntry(enchantment, level));
     }
 
@@ -191,9 +196,9 @@ class ETTestHelper {
         return handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
     }
 
-    static boolean containsEnchant(List<EnchantmentLevelEntry> entries, Enchantment enchantment) {
+    static boolean containsEnchant(List<EnchantmentLevelEntry> entries, RegistryEntry<Enchantment> enchantment) {
         for (EnchantmentLevelEntry entry : entries) {
-            if (entry.enchantment == enchantment)
+            if (entry.enchantment.equals(enchantment))
                 return true;
         }
         return false;
@@ -214,7 +219,7 @@ class ETTestHelper {
     }
 
     /** equips a full set of diamond armor with the enchantment on every piece */
-    static void equipArmorSet(LivingEntity entity, Enchantment enchantment, int level) {
+    static void equipArmorSet(LivingEntity entity, RegistryEntry<Enchantment> enchantment, int level) {
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         ItemStack[] armor = {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE),
                 new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS)};
@@ -228,28 +233,6 @@ class ETTestHelper {
     static ExperienceOrbEntity experienceOrb(TestContext helper, int amount) {
         BlockPos pos = helper.getAbsolutePos(new BlockPos(0, 2, 0));
         return new ExperienceOrbEntity(helper.getWorld(), pos.getX(), pos.getY(), pos.getZ(), amount);
-    }
-
-    /** calls the protected Enchantment.canAccept via reflection */
-    static boolean canAccept(Enchantment enchantment, Enchantment other) {
-        try {
-            Method m = Enchantment.class.getDeclaredMethod("canAccept", Enchantment.class);
-            m.setAccessible(true);
-            return (boolean) m.invoke(enchantment, other);
-        } catch (Exception e) {
-            throw new RuntimeException("canAccept reflection failed", e);
-        }
-    }
-
-    /** calls the protected Enchantment.isAcceptableItem via reflection */
-    static boolean isAcceptableItem(Enchantment enchantment, ItemStack stack) {
-        try {
-            Method m = Enchantment.class.getDeclaredMethod("isAcceptableItem", ItemStack.class);
-            m.setAccessible(true);
-            return (boolean) m.invoke(enchantment, stack);
-        } catch (Exception e) {
-            throw new RuntimeException("isAcceptableItem reflection failed", e);
-        }
     }
 
     /**
@@ -290,17 +273,6 @@ class ETTestHelper {
             return (int) m.invoke(null, cost);
         } catch (Exception e) {
             throw new RuntimeException("getNextCost reflection failed", e);
-        }
-    }
-
-    /** calls the private ExperienceOrbEntity.getMendingRepairCost via reflection */
-    static int getMendingRepairCost(ExperienceOrbEntity orb, int repairAmount) {
-        try {
-            Method m = ExperienceOrbEntity.class.getDeclaredMethod("getMendingRepairCost", int.class);
-            m.setAccessible(true);
-            return (int) m.invoke(orb, repairAmount);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("getMendingRepairCost reflection failed", e);
         }
     }
 
@@ -361,28 +333,13 @@ class ETTestHelper {
     }
 
     /**
-     * reapplies the soul speed boost via reflection, which is where boots lose
-     * durability
+     * calls ExperienceOrbEntity.repairPlayerGears(ServerPlayerEntity, int) via
+     * reflection
      */
-    static void refreshSoulSpeedBoost(LivingEntity entity) {
+    static int repairPlayerGears(ExperienceOrbEntity orb, ServerPlayerEntity player, int amount) {
         try {
-            Method remove = LivingEntity.class.getDeclaredMethod("removeSoulSpeedBoost");
-            remove.setAccessible(true);
-            Method add = LivingEntity.class.getDeclaredMethod("addSoulSpeedBoostIfNeeded");
-            add.setAccessible(true);
-            remove.invoke(entity);
-            add.invoke(entity);
-        } catch (ReflectiveOperationException e) {
-            throw new RuntimeException("soul speed reflection failed", e);
-        }
-    }
-
-    /**
-     * calls ExperienceOrbEntity.repairPlayerGears(PlayerEntity, int) via reflection
-     */
-    static int repairPlayerGears(ExperienceOrbEntity orb, PlayerEntity player, int amount) {
-        try {
-            Method m = ExperienceOrbEntity.class.getDeclaredMethod("repairPlayerGears", PlayerEntity.class, int.class);
+            Method m = ExperienceOrbEntity.class.getDeclaredMethod("repairPlayerGears", ServerPlayerEntity.class,
+                int.class);
             m.setAccessible(true);
             return (int) m.invoke(orb, player, amount);
         } catch (Exception e) {
@@ -431,6 +388,29 @@ class ETTestHelper {
         helper.assertTrue(!expected.isEmpty() && ItemStack.areEqual(expected, handler.getCursorStack()),
             "Taking the grindstone result must actually deliver the complete preview to the cursor");
         helper.assertTrue(resultStack(handler).isEmpty(), "Taking the result must not leave another output behind");
+    }
+
+    /** applies the attributes of newly equipped items right away */
+    static void applyEquipment(LivingEntity entity) {
+        try {
+            Method m = LivingEntity.class.getDeclaredMethod("sendEquipmentChanges");
+            m.setAccessible(true);
+            m.invoke(entity);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException("sendEquipmentChanges reflection failed", e);
+        }
+    }
+
+    /** what an enchanting table can offer on an item at a power */
+    static List<EnchantmentLevelEntry> tableEntries(ItemStack stack, int power) {
+        return EnchantmentHelper.getPossibleEntries(power, stack,
+            Enchants.registry().getEntryList(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow().stream());
+    }
+
+    /** whether random enchanting can still pick an enchantment for a book */
+    static boolean canBePicked(RegistryEntry<Enchantment> enchantment) {
+        return containsEnchant(
+            EnchantmentHelper.getPossibleEntries(30, new ItemStack(Items.BOOK), Stream.of(enchantment)), enchantment);
     }
 
     /** counts distinct enchantments including curses */

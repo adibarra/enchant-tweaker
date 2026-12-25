@@ -28,20 +28,22 @@ public abstract class EnforceExistingMixin {
 
     /** single-enchantment lookups such as Unbreaking, Looting and Mending */
     @ModifyReturnValue(
-        method = "getLevel(Lnet/minecraft/enchantment/Enchantment;Lnet/minecraft/item/ItemStack;)I",
+        method = "getLevel(Lnet/minecraft/registry/entry/RegistryEntry;Lnet/minecraft/item/ItemStack;)I",
         at = @At("RETURN"))
-    private static int enchanttweaker$enforceExisting$getLevel(int level, Enchantment enchantment, ItemStack stack) {
-        return ADUtils.enforcedLevel(enchantment, level);
+    private static int enchanttweaker$enforceExisting$getLevel(int level, RegistryEntry<Enchantment> enchantment,
+        ItemStack stack) {
+        return ADUtils.enforcedLevel(enchantment.value(), level);
     }
 
     /** summed effects such as protection and attack damage, and on-hit effects */
     @ModifyExpressionValue(
         method = {
-                "forEachEnchantment(Lnet/minecraft/enchantment/EnchantmentHelper$Consumer;Lnet/minecraft/item/ItemStack;)V",
-                "onAttack"},
+                "forEachEnchantment(Lnet/minecraft/item/ItemStack;Lnet/minecraft/enchantment/EnchantmentHelper$Consumer;)V",
+                "forEachEnchantment(Lnet/minecraft/item/ItemStack;Lnet/minecraft/entity/EquipmentSlot;Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/enchantment/EnchantmentHelper$ContextAwareConsumer;)V",
+                "chooseEquipmentWith", "hasAnyEnchantmentsIn"},
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/component/type/ItemEnchantmentsComponent;getEnchantmentsMap()Ljava/util/Set;"))
+            target = "Lnet/minecraft/component/type/ItemEnchantmentsComponent;getEnchantmentEntries()Ljava/util/Set;"))
     private static Set<Object2IntMap.Entry<RegistryEntry<Enchantment>>> enchanttweaker$enforceExisting$entries(
         Set<Object2IntMap.Entry<RegistryEntry<Enchantment>>> entries) {
         if (!ETConfig.enabled("enforce_existing"))

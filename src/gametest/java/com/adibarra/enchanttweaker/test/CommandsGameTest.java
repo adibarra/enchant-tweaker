@@ -451,10 +451,10 @@ public class CommandsGameTest implements FabricGameTest {
             ETTestHelper.setEnchantCap("sharpness", 10);
             helper.assertTrue(dispatch(server, "et config mod_enabled false") == 1, "saving the switch should succeed");
             helper.assertFalse(ETConfig.storage().getOrDefault("mod_enabled", true), "the new preference is saved");
-            helper.assertTrue(net.minecraft.enchantment.Enchantments.SHARPNESS.getMaxLevel() == 10,
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 10,
                 "the currently installed gameplay must stay active until restart");
             helper.assertTrue(dispatch(server, "et config reset mod_enabled") == 1, "reset should succeed");
-            helper.assertTrue(net.minecraft.enchantment.Enchantments.SHARPNESS.getMaxLevel() == 10,
+            helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 10,
                 "resetting the startup preference must preserve the active gameplay");
         } finally {
             ETConfig.storage().setAllAndPersist(originalConfig);
