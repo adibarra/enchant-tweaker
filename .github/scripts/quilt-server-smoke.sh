@@ -89,7 +89,7 @@ quilt_installer_version=$(read_property quilt_installer_version)
 mod_jar="$project_root/build/libs/enchanttweaker-$mod_version+mc$minecraft_version.jar"
 # pinned to versions in gradle.properties
 quilt_installer_sha256=f0c6e04e7f3b932d801b9e783ae17c960ff3cadc0f0109d6cc9be5240e99d455
-fabric_api_sha256=7ec0e5a11e77957fe1ed0328487921a8211bb7eace14298cd74635bec61a3f26
+fabric_api_sha256=45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d
 
 
 for value in minecraft_version mod_version fabric_version quilt_loader_version quilt_installer_version; do

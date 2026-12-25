@@ -12,7 +12,7 @@ import net.minecraft.world.gen.WorldPresets;
 import net.minecraft.world.level.LevelInfo;
 
 /**
- * drives the client tests that GameTests can't reach on 1.21. it covers the
+ * drives the client tests that GameTests can't reach on 1.21.1. it covers the
  * config screen through real mouse and keyboard input in a wide and a narrow
  * window, item tooltips, creative search tab books and any installed recipe
  * viewer. run ./gradlew runClientTest, which opens a game window, makes a
