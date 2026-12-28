@@ -58,6 +58,12 @@ record ETConfigCategoryTab(String category) implements Tab {
         return uiText((category.isEmpty() ? "category.all" : "category." + category) + ".tab");
     }
 
+    /** narrators need no hint beyond the title */
+    @Override
+    public Text getNarratedHint() {
+        return Text.empty();
+    }
+
     /** the settings list is shared by every tab */
     @Override
     public void forEachChild(Consumer<ClickableWidget> consumer) {

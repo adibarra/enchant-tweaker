@@ -283,29 +283,29 @@ public final class ETConfigScreen extends Screen {
         int pending = model.count("", Filter.PENDING);
         if (saveFailed) {
             statusText = uiText("save_failed");
-            statusColor = 0xFF5555;
+            statusColor = 0xFFFF5555;
         } else if (scopeFailed) {
             statusText = uiText("scope.switch_failed");
-            statusColor = 0xFF5555;
+            statusColor = 0xFFFF5555;
         } else if (restartRequired("mod_enabled")) {
             statusText = uiText("restart");
-            statusColor = 0xFFAAFF;
+            statusColor = 0xFFFFAAFF;
         } else if (model.remote()) {
             statusText = uiText(switch (ETConfig.connectionState()) {
                 case WAITING -> "connection.waiting";
                 case UNSUPPORTED -> "connection.unsupported";
                 case LOCAL, SYNCED -> "read_only";
             });
-            statusColor = 0xFFFF55;
+            statusColor = 0xFFFFFF55;
         } else if (ETConfig.worldFailed()) {
             statusText = uiText("scope.failed");
-            statusColor = 0xFF5555;
+            statusColor = 0xFFFF5555;
         } else if (pending > 0) {
             statusText = pending == 1 ? uiText("pending.one") : uiText("pending", pending);
-            statusColor = 0xFFFF55;
+            statusColor = 0xFFFFFF55;
         } else {
             statusText = uiText(ETConfig.worldSettings() ? "scope.world.status" : "scope.global.status");
-            statusColor = 0xAAAAAA;
+            statusColor = 0xFFAAAAAA;
         }
         statusLabel = textRenderer.trimToWidth(statusText.getString(), width - 16);
     }
@@ -458,11 +458,12 @@ public final class ETConfigScreen extends Screen {
         if (search.getText().isEmpty()) {
             context.drawTextWithShadow(textRenderer,
                 textRenderer.trimToWidth(uiText("search.placeholder").getString(), search.getInnerWidth() - 6),
-                search.getX() + (search.isFocused() ? 6 + textRenderer.getWidth("_") : 4), search.getY() + 6, 0x707070);
+                search.getX() + (search.isFocused() ? 6 + textRenderer.getWidth("_") : 4), search.getY() + 6,
+                0xFF707070);
         }
         if (settings.children().isEmpty()) {
             context.drawCenteredTextWithShadow(textRenderer, emptyLabel, settings.getX() + settings.getWidth() / 2,
-                settings.getY() + 10, 0xFFFFFF);
+                settings.getY() + 10, 0xFFFFFFFF);
         }
         context.drawCenteredTextWithShadow(textRenderer, statusLabel, width / 2, height - 66, statusColor);
         if (panel != null)

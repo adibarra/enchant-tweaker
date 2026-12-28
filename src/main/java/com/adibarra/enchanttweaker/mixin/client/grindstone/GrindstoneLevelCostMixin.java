@@ -45,6 +45,6 @@ public abstract class GrindstoneLevelCostMixin extends HandledScreen<GrindstoneS
         int left = right - textRenderer.getWidth(text) - 4;
         context.fill(left, y + 67, right, y + 79, 0x4F000000);
         context.drawTextWithShadow(textRenderer, text, left + 2, y + 69,
-            player.experienceLevel >= cost ? 0x80FF20 : 0xFF6060);
+            player.experienceLevel >= cost ? 0xFF80FF20 : 0xFFFF6060);
     }
 }

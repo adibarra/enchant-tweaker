@@ -51,6 +51,8 @@ final class ConfigScreenChecks {
         hover(layout);
         pendingDot();
         resetAndUndo();
+        presets();
+        resetAll();
         slider();
         textBox(layout);
         escape();
@@ -136,6 +138,36 @@ final class ConfigScreenChecks {
             script.check("the undo button undoes the first edit", undone && !config.model().canUndo(),
                 TOGGLE + " draft " + config.value(TOGGLE) + " changes " + config.model().changes());
         });
+    }
+
+    private void presets() {
+        script.step("click presets", 4, () -> input.click(config.button("config.enchanttweaker.presets")));
+        script.step("check presets", 1, () -> {
+            script.check("the presets button opens the presets",
+                client.currentScreen.getTitle().getString().equals(ConfigScreenDriver.text("presets.title")),
+                "screen " + ConfigScreenDriver.describe(client.currentScreen));
+            script.shot("presets");
+            input.click(config.button("config.enchanttweaker.bulk.confirm"));
+        });
+        script.step("check applied preset", 4,
+            () -> script.check("applying a preset changes the draft",
+                client.currentScreen == config.opened() && config.model().isDirty(),
+                "changes " + config.model().changes()));
+    }
+
+    private void resetAll() {
+        script.step("click reset all", 4, () -> input.click(config.button("config.enchanttweaker.reset_all")));
+        script.step("check reset all", 1, () -> {
+            script.check("reset all asks first",
+                client.currentScreen.getTitle().getString().equals(ConfigScreenDriver.text("reset_all.title")),
+                "screen " + ConfigScreenDriver.describe(client.currentScreen));
+            script.shot("reset-all");
+            input.click(config.button("config.enchanttweaker.bulk.confirm"));
+        });
+        script.step("check everything reset", 4,
+            () -> script.check("reset all puts every default back",
+                client.currentScreen == config.opened() && !config.model().isDirty(),
+                "changes " + config.model().changes()));
     }
 
     private void slider() {

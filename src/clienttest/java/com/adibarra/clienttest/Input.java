@@ -3,8 +3,10 @@ package com.adibarra.clienttest;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.OrderedText;
 import org.lwjgl.glfw.GLFW;
@@ -18,6 +20,7 @@ import com.adibarra.clienttest.mixin.MouseInvoker;
  */
 public final class Input {
     public static final Set<Integer> HELD = ConcurrentHashMap.newKeySet();
+    static final Set<String> INVISIBLE = ConcurrentHashMap.newKeySet();
     static volatile String tooltip = "";
 
     private final MinecraftClient client;
@@ -29,15 +32,23 @@ public final class Input {
 
     /** remember the last tooltip as plain text, one line per row */
     public static void captureTooltip(List<OrderedText> lines) {
+        tooltip = lines.stream().map(line -> plain(line) + "\n").collect(Collectors.joining());
+    }
+
+    /** remember text one of the mod's own screens failed to show */
+    public static void captureInvisible(OrderedText text) {
+        Screen screen = MinecraftClient.getInstance().currentScreen;
+        if (screen != null && screen.getClass().getName().startsWith("com.adibarra."))
+            INVISIBLE.add(plain(text));
+    }
+
+    private static String plain(OrderedText line) {
         StringBuilder text = new StringBuilder();
-        for (OrderedText line : lines) {
-            line.accept((index, style, codePoint) -> {
-                text.appendCodePoint(codePoint);
-                return true;
-            });
-            text.append('\n');
-        }
-        tooltip = text.toString();
+        line.accept((index, style, codePoint) -> {
+            text.appendCodePoint(codePoint);
+            return true;
+        });
+        return text.toString();
     }
 
     private long window() {

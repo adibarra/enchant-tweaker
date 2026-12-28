@@ -154,7 +154,7 @@ public class EnforceExistingGameTest implements ETGameTest {
             assertOxygenBonus(helper, wearer, 3, "before the reload");
             Files.createDirectories(tag.getParent());
             Files.writeString(pack.resolve("pack.mcmeta"),
-                "{\"pack\": {\"pack_format\": 71, \"description\": \"reload test\"}}");
+                "{\"pack\": {\"pack_format\": 80, \"description\": \"reload test\"}}");
             Files.writeString(tag, "{\"values\": [\"minecraft:respiration\"]}");
             server.getDataPackManager().scanPacks();
             List<String> withPack = new ArrayList<>(enabled);

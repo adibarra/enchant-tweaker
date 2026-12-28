@@ -21,10 +21,12 @@ import net.minecraft.entity.projectile.TridentEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.item.RangedWeaponItem;
-import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.storage.NbtReadView;
+import net.minecraft.storage.NbtWriteView;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -131,11 +133,11 @@ public class EnhancedRangedGameTest implements ETGameTest {
         ArrowEntity original = new ArrowEntity(world, pos.getX(), pos.getY(), pos.getZ(), new ItemStack(Items.ARROW),
             bow);
         original.setOnFireFor(10);
-        NbtCompound nbt = new NbtCompound();
-        original.writeNbt(nbt);
+        NbtWriteView saved = NbtWriteView.create(ErrorReporter.EMPTY, world.getRegistryManager());
+        original.writeData(saved);
 
         ArrowEntity restored = new ArrowEntity(EntityType.ARROW, world);
-        restored.readNbt(nbt);
+        restored.readData(NbtReadView.create(ErrorReporter.EMPTY, world.getRegistryManager(), saved.getNbt()));
         restored.setOnFireFor(10);
         ZombieEntity target = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 0));
         ETTestHelper.hitEntity(restored, target);

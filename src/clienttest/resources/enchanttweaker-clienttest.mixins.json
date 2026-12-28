@@ -4,12 +4,12 @@
   "required": true,
   "client": [
     "CreativeInventoryScreenInvoker",
+    "DrawContextMixin",
     "EntryListWidgetInvoker",
     "InputUtilMixin",
     "KeyboardInvoker",
     "MinecraftClientMixin",
     "MouseInvoker",
-    "ScreenMixin",
     "TextFieldWidgetAccessor"
   ],
   "injectors": {

@@ -15,6 +15,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
@@ -24,7 +25,6 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.ElementListWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.render.RenderLayer;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
@@ -85,7 +85,7 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
             @Override
             protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
                 super.renderWidget(context, mouseX, mouseY, delta);
-                context.drawGuiTexture(RenderLayer::getGuiTextured, active ? RESET : RESET_DISABLED, getX() + 4,
+                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, active ? RESET : RESET_DISABLED, getX() + 4,
                     getY() + 3, 12, 14);
             }
         };
@@ -135,12 +135,12 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
         if (typed.equals(value)) {
             field.setCursorToStart(false);
         } else {
-            field.setEditableColor(0xFF5555);
+            field.setEditableColor(0xFFFF5555);
             field.setCursorToEnd(false);
         }
         field.setChangedListener(text -> {
             boolean valid = ETConfigSchema.normalizeValue(key, text) != null;
-            field.setEditableColor(valid ? TextFieldWidget.DEFAULT_EDITABLE_COLOR : 0xFF5555);
+            field.setEditableColor(valid ? TextFieldWidget.DEFAULT_EDITABLE_COLOR : 0xFFFF5555);
             model.setTyped(key, valid ? null : text);
             if (valid && model.setValue(key, text))
                 changed();
@@ -227,9 +227,9 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
             context.fill(x + 4, y + 9, x + 9, y + 10, 0xFF808080);
         }
         context.drawTextWithShadow(textRenderer, Language.getInstance().reorder(fit(label, labelWidth - indent)),
-            x + indent, y + 6, 0xFFFFFF);
+            x + indent, y + 6, 0xFFFFFFFF);
         if (hovered && mouseX < x + labelWidth && !screen.hasPanel())
-            screen.setTooltip(tooltip);
+            context.drawTooltip(tooltip, mouseX, mouseY);
         editor.setPosition(x + rowWidth - RESET_WIDTH - 4 - editor.getWidth(), y);
         reset.setPosition(x + rowWidth - RESET_WIDTH, y);
         editor.render(context, mouseX, mouseY, delta);

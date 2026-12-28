@@ -244,7 +244,7 @@ final class ETConfigListScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFF);
+        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFFFF);
     }
 
     /** scrolling list of checkboxes */
@@ -305,7 +305,8 @@ final class ETConfigListScreen extends Screen {
             int mouseY, boolean hovered, float delta) {
             checkbox.setPosition(x, y);
             checkbox.render(context, mouseX, mouseY, delta);
-            context.drawTextWithShadow(textRenderer, id, x + rowWidth - textRenderer.getWidth(id) - 4, y + 6, 0x707070);
+            context.drawTextWithShadow(textRenderer, id, x + rowWidth - textRenderer.getWidth(id) - 4, y + 6,
+                0xFF707070);
         }
 
         /** the checkbox */
