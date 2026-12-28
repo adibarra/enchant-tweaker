@@ -1,10 +1,10 @@
 package com.adibarra.enchanttweaker.test;
 
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.village.MerchantInventory;
 import net.minecraft.village.TradeOffer;
@@ -13,8 +13,7 @@ import net.minecraft.world.GameMode;
 
 public class TradeLimitsGameTest implements ETGameTest {
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsMaxUsesEnabled(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "3");
@@ -23,12 +22,12 @@ public class TradeLimitsGameTest implements ETGameTest {
         offer.use();
         offer.use();
         offer.use();
-        helper.assertTrue(offer.isDisabled(), "Enchantment trade should be disabled after 3 uses (max_uses=3)");
+        ETTestHelper.assertTrue(helper, offer.isDisabled(),
+            "Enchantment trade should be disabled after 3 uses (max_uses=3)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsPerEnchantOverride(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "-1");
@@ -37,23 +36,23 @@ public class TradeLimitsGameTest implements ETGameTest {
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();
-        helper.assertTrue(offer.isDisabled(), "Sharpness trade should be disabled after 2 uses (trade_sharpness=2)");
+        ETTestHelper.assertTrue(helper, offer.isDisabled(),
+            "Sharpness trade should be disabled after 2 uses (trade_sharpness=2)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsDisabledEnchantment(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("trade_mending", "0");
         ItemStack book = ETTestHelper.enchantedBook(Enchants.MENDING, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
-        helper.assertTrue(offer.isDisabled(), "Mending trade should be disabled immediately when trade_mending=0");
+        ETTestHelper.assertTrue(helper, offer.isDisabled(),
+            "Mending trade should be disabled immediately when trade_mending=0");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsRestockEnabled(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_restock", "true");
@@ -62,13 +61,12 @@ public class TradeLimitsGameTest implements ETGameTest {
         offer.use();
         offer.use();
         offer.resetUses();
-        helper.assertTrue(offer.getUses() == 0,
+        ETTestHelper.assertTrue(helper, offer.getUses() == 0,
             "Enchantment trade should restock when enchant_trade_restock=true (uses=" + offer.getUses() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsRestockDisabled(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_restock", "false");
@@ -77,13 +75,12 @@ public class TradeLimitsGameTest implements ETGameTest {
         offer.use();
         offer.use();
         offer.resetUses();
-        helper.assertTrue(offer.getUses() == 2,
+        ETTestHelper.assertTrue(helper, offer.getUses() == 2,
             "Enchantment trade should NOT restock when enchant_trade_restock=false (uses=" + offer.getUses() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsNoRestockList(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_restock", "true");
@@ -96,15 +93,14 @@ public class TradeLimitsGameTest implements ETGameTest {
         TradeOffer mendingOffer = new TradeOffer(new TradedItem(Items.EMERALD, 10), mendingBook, 12, 1, 0.2f);
         mendingOffer.use();
         mendingOffer.resetUses();
-        helper.assertTrue(sharpOffer.getUses() == 1,
+        ETTestHelper.assertTrue(helper, sharpOffer.getUses() == 1,
             "Sharpness trade in no_restock list should NOT restock (uses=" + sharpOffer.getUses() + ")");
-        helper.assertTrue(mendingOffer.getUses() == 0,
+        ETTestHelper.assertTrue(helper, mendingOffer.getUses() == 0,
             "Mending trade NOT in no_restock list should restock (uses=" + mendingOffer.getUses() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsNonEnchantedUnaffected(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "1");
@@ -114,14 +110,14 @@ public class TradeLimitsGameTest implements ETGameTest {
         offer.use();
         offer.use();
         offer.resetUses();
-        helper.assertTrue(offer.getUses() == 0,
+        ETTestHelper.assertTrue(helper, offer.getUses() == 0,
             "Non-enchanted trade should still restock normally (uses=" + offer.getUses() + ")");
-        helper.assertFalse(offer.isDisabled(), "Non-enchanted trade should not be affected by enchant_trade_max_uses");
+        ETTestHelper.assertFalse(helper, offer.isDisabled(),
+            "Non-enchanted trade should not be affected by enchant_trade_max_uses");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsMostRestrictiveWins(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "-1");
@@ -132,15 +128,15 @@ public class TradeLimitsGameTest implements ETGameTest {
         sword.addEnchantment(Enchants.LOOTING, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sword, 12, 1, 0.2f);
         offer.use();
-        helper.assertFalse(offer.isDisabled(), "After 1 use the trade should still be enabled (min limit 2)");
+        ETTestHelper.assertFalse(helper, offer.isDisabled(),
+            "After 1 use the trade should still be enabled (min limit 2)");
         offer.use();
-        helper.assertTrue(offer.isDisabled(),
+        ETTestHelper.assertTrue(helper, offer.isDisabled(),
             "After 2 uses the most-restrictive limit (min(5,2)=2) should disable the trade");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsGlobalFallbackParticipatesInMinimum(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "3");
@@ -152,14 +148,13 @@ public class TradeLimitsGameTest implements ETGameTest {
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sword, 12, 1, 0.2f);
         offer.use();
         offer.use();
-        helper.assertFalse(offer.isDisabled(), "Global fallback should allow two uses");
+        ETTestHelper.assertFalse(helper, offer.isDisabled(), "Global fallback should allow two uses");
         offer.use();
-        helper.assertTrue(offer.isDisabled(), "Global fallback should cap the trade at three uses");
+        ETTestHelper.assertTrue(helper, offer.isDisabled(), "Global fallback should cap the trade at three uses");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsMostRestrictiveZeroDisables(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "-1");
@@ -169,23 +164,23 @@ public class TradeLimitsGameTest implements ETGameTest {
         sword.addEnchantment(Enchants.SHARPNESS, 1);
         sword.addEnchantment(Enchants.LOOTING, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), sword, 12, 1, 0.2f);
-        helper.assertTrue(offer.isDisabled(), "trade_looting=0 should disable the multi-enchant trade immediately");
+        ETTestHelper.assertTrue(helper, offer.isDisabled(),
+            "trade_looting=0 should disable the multi-enchant trade immediately");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsGlobalZeroDisablesAll(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "0");
         ItemStack book = ETTestHelper.enchantedBook(Enchants.SHARPNESS, 1);
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
-        helper.assertTrue(offer.isDisabled(), "enchant_trade_max_uses=0 should disable an enchant trade at 0 uses");
+        ETTestHelper.assertTrue(helper, offer.isDisabled(),
+            "enchant_trade_max_uses=0 should disable an enchant trade at 0 uses");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsOverridesVanillaMaxUses(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "-1");
@@ -194,14 +189,14 @@ public class TradeLimitsGameTest implements ETGameTest {
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         for (int i = 0; i < 49; i++)
             offer.use();
-        helper.assertFalse(offer.isDisabled(), "After 49 uses the trade should remain below the configured maxUses 50");
+        ETTestHelper.assertFalse(helper, offer.isDisabled(),
+            "After 49 uses the trade should remain below the configured maxUses 50");
         offer.use();
-        helper.assertTrue(offer.isDisabled(), "The trade should disable on its configured 50th use");
+        ETTestHelper.assertTrue(helper, offer.isDisabled(), "The trade should disable on its configured 50th use");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsUnderLimitEnabled(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "3");
@@ -209,12 +204,11 @@ public class TradeLimitsGameTest implements ETGameTest {
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();
-        helper.assertFalse(offer.isDisabled(), "2 uses under a limit of 3 should stay enabled");
+        ETTestHelper.assertFalse(helper, offer.isDisabled(), "2 uses under a limit of 3 should stay enabled");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsNoRestockListEdges(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_restock", "true");
@@ -231,16 +225,16 @@ public class TradeLimitsGameTest implements ETGameTest {
         sharpness.resetUses();
         looting.use();
         looting.resetUses();
-        helper.assertTrue(mending.getUses() == 1, "Mending is in the no-restock list (uses=" + mending.getUses() + ")");
-        helper.assertTrue(sharpness.getUses() == 1,
+        ETTestHelper.assertTrue(helper, mending.getUses() == 1,
+            "Mending is in the no-restock list (uses=" + mending.getUses() + ")");
+        ETTestHelper.assertTrue(helper, sharpness.getUses() == 1,
             "Sharpness is in the no-restock list (uses=" + sharpness.getUses() + ")");
-        helper.assertTrue(looting.getUses() == 0,
+        ETTestHelper.assertTrue(helper, looting.getUses() == 0,
             "Looting is not listed and should restock (uses=" + looting.getUses() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsGarbagePerEnchant(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "-1");
@@ -250,7 +244,7 @@ public class TradeLimitsGameTest implements ETGameTest {
         neg.use();
         neg.use();
         neg.use();
-        helper.assertFalse(neg.isDisabled(),
+        ETTestHelper.assertFalse(helper, neg.isDisabled(),
             "Negative per-enchant value should fall back to global (-1) -> not disabled");
 
         ETTestHelper.setConfigValue("trade_sharpness", "abc");
@@ -258,13 +252,12 @@ public class TradeLimitsGameTest implements ETGameTest {
         garbage.use();
         garbage.use();
         garbage.use();
-        helper.assertFalse(garbage.isDisabled(),
+        ETTestHelper.assertFalse(helper, garbage.isDisabled(),
             "Non-numeric per-enchant value should fall back to global (-1) -> not disabled");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsRealPurchasability(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", true);
         PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
@@ -272,19 +265,18 @@ public class TradeLimitsGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "0");
         MerchantInventory disabledInv = ETTestHelper.buildMerchantInventory(player, book.copy());
         disabledInv.updateOffers();
-        helper.assertTrue(disabledInv.getStack(2).isEmpty(),
+        ETTestHelper.assertTrue(helper, disabledInv.getStack(2).isEmpty(),
             "A disabled enchant trade should leave the merchant output slot empty");
 
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "3");
         MerchantInventory enabledInv = ETTestHelper.buildMerchantInventory(player, book.copy());
         enabledInv.updateOffers();
-        helper.assertFalse(enabledInv.getStack(2).isEmpty(),
+        ETTestHelper.assertFalse(helper, enabledInv.getStack(2).isEmpty(),
             "An under-limit enchant trade should populate the merchant output slot");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void tradeLimitsMasterSwitchGatesBothFacets(TestContext helper) {
         ETTestHelper.setFeature("villager_trade_limits", false);
         ETTestHelper.setConfigValue("enchant_trade_max_uses", "1");
@@ -294,10 +286,10 @@ public class TradeLimitsGameTest implements ETGameTest {
         TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
         offer.use();
         offer.use();
-        helper.assertFalse(offer.isDisabled(),
+        ETTestHelper.assertFalse(helper, offer.isDisabled(),
             "Switch OFF: max_uses=1 must be ignored (trade still enabled after 2 uses)");
         offer.resetUses();
-        helper.assertTrue(offer.getUses() == 0,
+        ETTestHelper.assertTrue(helper, offer.getUses() == 0,
             "Switch OFF: restock=false and no_restock must be ignored (vanilla restock runs, uses=" + offer.getUses()
                 + ")");
         helper.complete();

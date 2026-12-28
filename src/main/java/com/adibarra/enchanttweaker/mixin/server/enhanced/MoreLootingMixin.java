@@ -20,7 +20,7 @@ import com.adibarra.utils.ADUtils;
 public abstract class MoreLootingMixin {
 
     @Shadow
-    protected PlayerEntity attackingPlayer;
+    public abstract PlayerEntity getAttackingPlayer();
 
     @ModifyArg(
         method = "dropExperience(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/entity/Entity;)V",
@@ -29,7 +29,10 @@ public abstract class MoreLootingMixin {
             target = "Lnet/minecraft/entity/ExperienceOrbEntity;spawn(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/util/math/Vec3d;I)V"),
         index = 2)
     private int enchanttweaker$moreLooting$modifyXp(int xp) {
-        if (!ETConfig.enabled("more_looting") || attackingPlayer == null)
+        if (!ETConfig.enabled("more_looting"))
+            return xp;
+        PlayerEntity attackingPlayer = getAttackingPlayer();
+        if (attackingPlayer == null)
             return xp;
         int lootingLevel = ADUtils.equipmentLevel(Enchantments.LOOTING, attackingPlayer);
         double multiplier = ETConfig.getOrDefault("more_looting_multiplier", 0.5);

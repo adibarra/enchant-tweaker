@@ -3,6 +3,7 @@ package com.adibarra.enchanttweaker.test;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.EquipmentSlot;
@@ -13,7 +14,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -30,38 +30,36 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         return MendingCost.of(sword, repaired, repaired / 2);
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingEnabled(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setConfigValue("more_mending_step", "0.05");
         ETTestHelper.setConfigValue("more_mending_floor", "0.1");
 
         int levelOneCost = mendingCost(1, 100);
-        helper.assertTrue(levelOneCost == 55,
+        ETTestHelper.assertTrue(helper, levelOneCost == 55,
             "MoreMending level 1 should reduce the repair cost to 55 (got " + levelOneCost + ")");
 
         int integerBoundaryCost = mendingCost(6, 10);
-        helper.assertTrue(integerBoundaryCost == 3,
+        ETTestHelper.assertTrue(helper, integerBoundaryCost == 3,
             "MoreMending level 6 should preserve the exact integer boundary (got " + integerBoundaryCost + ")");
 
         int floorCost = mendingCost(10, 100);
-        helper.assertTrue(floorCost == 10,
+        ETTestHelper.assertTrue(helper, floorCost == 10,
             "MoreMending level 10 should clamp the repair cost to the configured floor of 10 (got " + floorCost + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingDisabled(TestContext helper) {
         ETTestHelper.setFeature("more_mending", false);
         int cost = mendingCost(1, 100);
-        helper.assertTrue(cost == 50, "the vanilla cost of 100 durability should return 50 (got " + cost + ")");
+        ETTestHelper.assertTrue(helper, cost == 50,
+            "the vanilla cost of 100 durability should return 50 (got " + cost + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingHighLevel(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setConfigValue("more_mending_step", "0.05");
@@ -76,13 +74,12 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         player.getInventory().setStack(0, mendingSword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
         int remaining = ETTestHelper.repairPlayerGears(orb, player, 100);
-        helper.assertTrue(remaining == 80,
+        ETTestHelper.assertTrue(helper, remaining == 80,
             "MoreMending level 10 should leave exactly 80 XP (remaining=" + remaining + "; vanilla would be 0)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingBetterMendingCombined(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setFeature("better_mending", true);
@@ -97,84 +94,79 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         player.getInventory().setStack(0, mendingSword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
         int remaining = ETTestHelper.repairPlayerGears(orb, player, 100);
-        helper.assertTrue(remaining == 86,
+        ETTestHelper.assertTrue(helper, remaining == 86,
             "Combined MoreMending+BetterMending should use the item's actual Mending level (remaining=" + remaining
                 + ", expected 86; the old level-0 bug would give 76)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingFloorClampNoCrash(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setConfigValue("more_mending_step", "0.05");
         ETTestHelper.setConfigValue("more_mending_floor", "0.9");
         int cost = mendingCost(1, 100);
-        helper.assertTrue(cost == 60,
+        ETTestHelper.assertTrue(helper, cost == 60,
             "MoreMending with floor=0.9 (>0.6) should clamp the floor to 0.6 and return 60 without crashing (got "
                 + cost + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingCustomStepAndFloor(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setConfigValue("more_mending_step", "0.1");
         ETTestHelper.setConfigValue("more_mending_floor", "0.05");
         int cost = mendingCost(1, 100);
-        helper.assertTrue(cost == 50, "MoreMending with step 0.1 should cost 50 at level 1 (got " + cost + ")");
+        ETTestHelper.assertTrue(helper, cost == 50,
+            "MoreMending with step 0.1 should cost 50 at level 1 (got " + cost + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreLootingEnabled(TestContext helper) {
         ETTestHelper.setFeature("more_looting", true);
         ETTestHelper.setConfigValue("more_looting_multiplier", "0.5");
         int base = 10;
         int total = lootingXp(helper, 3, base);
-        helper.assertTrue(total == 25, "MoreLooting (Looting III, x0.5) should boost 10 XP to 25 (got " + total + ")");
+        ETTestHelper.assertTrue(helper, total == 25,
+            "MoreLooting (Looting III, x0.5) should boost 10 XP to 25 (got " + total + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreLootingDisabled(TestContext helper) {
         ETTestHelper.setFeature("more_looting", false);
         int base = 10;
         int total = lootingXp(helper, 3, base);
-        helper.assertTrue(total == base,
+        ETTestHelper.assertTrue(helper, total == base,
             "MoreLooting disabled should not boost XP: expected " + base + " (got " + total + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreLootingCustomMultiplier(TestContext helper) {
         ETTestHelper.setFeature("more_looting", true);
         ETTestHelper.setConfigValue("more_looting_multiplier", "1.0");
         int base = 10;
         int total = lootingXp(helper, 2, base);
-        helper.assertTrue(total == 30,
+        ETTestHelper.assertTrue(helper, total == 30,
             "MoreLooting with multiplier=1.0 and Looting II should give 30 XP (got " + total + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreLootingNegativeMultiplier(TestContext helper) {
         ETTestHelper.setFeature("more_looting", true);
         ETTestHelper.setConfigValue("more_looting_multiplier", "-1.0");
         int base = 10;
         int total = lootingXp(helper, 3, base);
-        helper.assertTrue(total == base,
+        ETTestHelper.assertTrue(helper, total == base,
             "Negative more_looting_multiplier should clamp to 0 -> XP unchanged at " + base + " (got " + total + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingLevelScalingRealPath(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setFeature("better_mending", false);
@@ -192,16 +184,15 @@ public class EnhancedExperienceGameTest implements ETGameTest {
             player.getInventory().setStack(0, sword);
             ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
             int remaining = ETTestHelper.repairPlayerGears(orb, player, 100);
-            helper.assertTrue(remaining == expected[idx],
+            ETTestHelper.assertTrue(helper, remaining == expected[idx],
                 "MoreMending level " + levels[idx] + " should leave " + expected[idx] + " XP (got " + remaining + ")");
-            helper.assertTrue(sword.getDamage() == 0, "MoreMending level " + levels[idx]
+            ETTestHelper.assertTrue(helper, sword.getDamage() == 0, "MoreMending level " + levels[idx]
                 + " should fully repair the sword (damage=" + sword.getDamage() + ")");
         }
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingNegativeFloorFreeRepair(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setFeature("better_mending", false);
@@ -216,15 +207,14 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         player.getInventory().setStack(0, sword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
         int remaining = ETTestHelper.repairPlayerGears(orb, player, 100);
-        helper.assertTrue(remaining == 100,
+        ETTestHelper.assertTrue(helper, remaining == 100,
             "Negative floor clamps to 0 -> factor 0 -> free repair, all 100 XP kept (got " + remaining + ")");
-        helper.assertTrue(sword.getDamage() == 0,
+        ETTestHelper.assertTrue(helper, sword.getDamage() == 0,
             "Free repair should fully mend the sword (damage=" + sword.getDamage() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingZeroStepNoScaling(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setFeature("better_mending", false);
@@ -239,13 +229,12 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         player.getInventory().setStack(0, sword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 100);
         int remaining = ETTestHelper.repairPlayerGears(orb, player, 100);
-        helper.assertTrue(remaining == 40,
+        ETTestHelper.assertTrue(helper, remaining == 40,
             "step=0 pins factor at 0.6 -> cost 60 -> remaining 40 (got " + remaining + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreMendingMultiItemRecursion(TestContext helper) {
         ETTestHelper.setFeature("more_mending", true);
         ETTestHelper.setFeature("better_mending", false);
@@ -260,32 +249,30 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         sword.addEnchantment(Enchants.MENDING, 5);
         sword.setDamage(40);
-        player.getInventory().armor.set(3, helmet);
+        player.getInventory().setStack(39, helmet);
         player.getInventory().setStack(0, sword);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 1000);
         int remaining = ETTestHelper.repairPlayerGears(orb, player, 1000);
-        helper.assertTrue(remaining == 975,
+        ETTestHelper.assertTrue(helper, remaining == 975,
             "Per-item capture: cost 11 (L1 helmet) + 14 (L5 sword) -> remaining 975 (got " + remaining + ")");
-        helper.assertTrue(helmet.getDamage() == 0 && sword.getDamage() == 0,
+        ETTestHelper.assertTrue(helper, helmet.getDamage() == 0 && sword.getDamage() == 0,
             "Both Mending items should be fully repaired (helmet=" + helmet.getDamage() + ", sword=" + sword.getDamage()
                 + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreLootingZeroLevelGuard(TestContext helper) {
         ETTestHelper.setFeature("more_looting", true);
         ETTestHelper.setConfigValue("more_looting_multiplier", "0.5");
         int base = 10;
         int total = lootingXp(helper, 0, base);
-        helper.assertTrue(total == base,
+        ETTestHelper.assertTrue(helper, total == base,
             "lootingLevel<=0 guard should leave XP unchanged at " + base + " (got " + total + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreLootingCapmodLevel5(TestContext helper) {
         ETTestHelper.setFeature("more_looting", true);
         ETTestHelper.setConfigValue("more_looting_multiplier", "0.5");
@@ -293,18 +280,18 @@ public class EnhancedExperienceGameTest implements ETGameTest {
         ETTestHelper.setEnchantCap("looting", 5);
         int base = 10;
         int total = lootingXp(helper, 5, base);
-        helper.assertTrue(total == 35, "Looting 5 (capmod) with multiplier 0.5 should give 35 XP (got " + total + ")");
+        ETTestHelper.assertTrue(helper, total == 35,
+            "Looting 5 (capmod) with multiplier 0.5 should give 35 XP (got " + total + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void moreLootingTruncation(TestContext helper) {
         ETTestHelper.setFeature("more_looting", true);
         ETTestHelper.setConfigValue("more_looting_multiplier", "0.5");
         int base = 3;
         int total = lootingXp(helper, 1, base);
-        helper.assertTrue(total == 4,
+        ETTestHelper.assertTrue(helper, total == 4,
             "Looting 1 x0.5 on 3 XP should truncate the boosted total to 4 (got " + total + ")");
         helper.complete();
     }
@@ -326,12 +313,7 @@ public class EnhancedExperienceGameTest implements ETGameTest {
                 zombie.equipStack(slot, ItemStack.EMPTY);
             }
             zombie.setBaby(false);
-            Field attackingPlayerField = LivingEntity.class.getDeclaredField("attackingPlayer");
-            attackingPlayerField.setAccessible(true);
-            attackingPlayerField.set(zombie, killer);
-            Field playerHitTimerField = LivingEntity.class.getDeclaredField("playerHitTimer");
-            playerHitTimerField.setAccessible(true);
-            playerHitTimerField.setInt(zombie, 100);
+            zombie.setAttacking(killer, 100);
             Field xpField = net.minecraft.entity.mob.MobEntity.class.getDeclaredField("experiencePoints");
             xpField.setAccessible(true);
             xpField.setInt(zombie, baseXp);
@@ -347,7 +329,7 @@ public class EnhancedExperienceGameTest implements ETGameTest {
             pickingCount.setAccessible(true);
             int total = 0;
             for (ExperienceOrbEntity orb : world.getEntitiesByClass(ExperienceOrbEntity.class, searchBox, e -> true))
-                total += orb.getExperienceAmount() * pickingCount.getInt(orb);
+                total += orb.getValue() * pickingCount.getInt(orb);
             return total;
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);

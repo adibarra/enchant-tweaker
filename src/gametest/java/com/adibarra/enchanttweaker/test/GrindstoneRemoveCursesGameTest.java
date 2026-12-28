@@ -2,6 +2,7 @@ package com.adibarra.enchanttweaker.test;
 
 import java.util.Map;
 
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.ExperienceOrbEntity;
@@ -11,7 +12,6 @@ import net.minecraft.screen.GrindstoneScreenHandler;
 import net.minecraft.screen.ScreenHandlerContext;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -19,8 +19,7 @@ import net.minecraft.world.GameMode;
 
 public class GrindstoneRemoveCursesGameTest implements ETGameTest {
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void disabledRemovalKeepsCursesAndCharges(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_remove_curses", "false", "grindstone_curse_cost", "5"));
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -29,17 +28,16 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
         ETTestHelper.placeAndUpdate(handler, cursedSword(), ItemStack.EMPTY);
 
         ItemEnchantmentsComponent result = EnchantmentHelper.getEnchantments(ETTestHelper.resultStack(handler));
-        helper.assertTrue(
+        ETTestHelper.assertTrue(helper,
             result.getLevel(Enchants.BINDING_CURSE) == 1 && result.getLevel(Enchants.VANISHING_CURSE) == 1
                 && result.getLevel(Enchants.SHARPNESS) == 0,
             "With curse removal off the grindstone must keep both curses and strip only Sharpness");
         ETTestHelper.pickupResult(helper, handler, player);
-        helper.assertTrue(player.experienceLevel == 10, "Vanilla grinding must not charge levels");
+        ETTestHelper.assertTrue(helper, player.experienceLevel == 10, "Vanilla grinding must not charge levels");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void removalChargesCostPerCurseAndSkipsExperience(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -48,7 +46,7 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory(),
             ScreenHandlerContext.create(helper.getWorld(), pos));
         ETTestHelper.placeAndUpdate(handler, cursedSword(), ItemStack.EMPTY);
-        helper.assertTrue(
+        ETTestHelper.assertTrue(helper,
             ETTestHelper.resultStack(handler).isOf(Items.DIAMOND_SWORD)
                 && EnchantmentHelper.getEnchantments(ETTestHelper.resultStack(handler)).isEmpty(),
             "Curse removal must strip both curses along with Sharpness");
@@ -56,17 +54,17 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
         int orbCount = helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size();
 
         ETTestHelper.pickupResult(helper, handler, player);
-        helper.assertTrue(player.experienceLevel == 2,
+        ETTestHelper.assertTrue(helper, player.experienceLevel == 2,
             "Removing two curses at 5 levels each must cost 10 levels (left " + player.experienceLevel + ")");
-        helper.assertTrue(handler.getSlot(0).getStack().isEmpty(), "Taking the result must consume the input");
-        helper.assertTrue(
+        ETTestHelper.assertTrue(helper, handler.getSlot(0).getStack().isEmpty(),
+            "Taking the result must consume the input");
+        ETTestHelper.assertTrue(helper,
             helper.getWorld().getEntitiesByClass(ExperienceOrbEntity.class, search, orb -> true).size() == orbCount,
             "A paid curse removal must not also drop grindstone XP");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void removalRejectsPlayerWithoutEnoughLevels(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -78,21 +76,20 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
 
         handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
         handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.QUICK_MOVE, player);
-        helper.assertTrue(handler.getCursorStack().isEmpty() && player.getInventory().isEmpty(),
+        ETTestHelper.assertTrue(helper, handler.getCursorStack().isEmpty() && player.getInventory().isEmpty(),
             "Neither a click nor a quick move may take the result with 9 of 10 levels");
-        helper.assertTrue(
+        ETTestHelper.assertTrue(helper,
             ItemStack.areEqual(original, handler.getSlot(0).getStack()) && !ETTestHelper.resultStack(handler).isEmpty()
                 && player.experienceLevel == 9,
             "A refused removal must keep the input, the preview and the player's levels");
 
         player.experienceLevel = 10;
         ETTestHelper.pickupResult(helper, handler, player);
-        helper.assertTrue(player.experienceLevel == 0, "Exactly enough levels must allow the removal");
+        ETTestHelper.assertTrue(helper, player.experienceLevel == 0, "Exactly enough levels must allow the removal");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void creativeRemovalIsFree(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
@@ -101,14 +98,13 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
         ETTestHelper.placeAndUpdate(handler, cursedSword(), ItemStack.EMPTY);
 
         ETTestHelper.pickupResult(helper, handler, player);
-        helper.assertTrue(EnchantmentHelper.getEnchantments(handler.getCursorStack()).isEmpty(),
+        ETTestHelper.assertTrue(helper, EnchantmentHelper.getEnchantments(handler.getCursorStack()).isEmpty(),
             "Creative players must get the curse-free item");
-        helper.assertTrue(player.experienceLevel == 3, "Creative players must not pay for curse removal");
+        ETTestHelper.assertTrue(helper, player.experienceLevel == 3, "Creative players must not pay for curse removal");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void quickMoveChargesSameCost(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -118,17 +114,17 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
 
         handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.QUICK_MOVE, player);
         ItemStack moved = ETTestHelper.findInInventory(player, Items.DIAMOND_SWORD);
-        helper.assertTrue(
+        ETTestHelper.assertTrue(helper,
             player.getInventory().count(Items.DIAMOND_SWORD) == 1 && EnchantmentHelper.getEnchantments(moved).isEmpty(),
             "Quick move must deliver one curse-free sword");
-        helper.assertTrue(player.experienceLevel == 2,
+        ETTestHelper.assertTrue(helper, player.experienceLevel == 2,
             "Quick move must charge the same 10 levels as a click (left " + player.experienceLevel + ")");
-        helper.assertTrue(handler.getSlot(0).getStack().isEmpty(), "Quick move must consume the input once");
+        ETTestHelper.assertTrue(helper, handler.getSlot(0).getStack().isEmpty(),
+            "Quick move must consume the input once");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void cursedBookBecomesPlainBook(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -136,15 +132,14 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
         GrindstoneScreenHandler handler = new GrindstoneScreenHandler(0, player.getInventory());
         ETTestHelper.placeAndUpdate(handler, ETTestHelper.enchantedBook(Enchants.VANISHING_CURSE, 1), ItemStack.EMPTY);
 
-        helper.assertTrue(ETTestHelper.resultStack(handler).isOf(Items.BOOK),
+        ETTestHelper.assertTrue(helper, ETTestHelper.resultStack(handler).isOf(Items.BOOK),
             "A book holding only a curse must grind into a plain book");
         ETTestHelper.pickupResult(helper, handler, player);
-        helper.assertTrue(player.experienceLevel == 0, "Removing one curse must cost 5 levels");
+        ETTestHelper.assertTrue(helper, player.experienceLevel == 0, "Removing one curse must cost 5 levels");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void disenchantToBookRemovesCursesFromKeptItem(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_keep_item", "true",
             "grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
@@ -154,22 +149,22 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
         ETTestHelper.placeAndUpdate(handler, new ItemStack(Items.BOOK), cursedSword());
 
         ItemEnchantmentsComponent book = EnchantmentHelper.getEnchantments(ETTestHelper.resultStack(handler));
-        helper.assertTrue(
+        ETTestHelper.assertTrue(helper,
             book.getLevel(Enchants.SHARPNESS) == 3 && ETTestHelper.enchantCount(ETTestHelper.resultStack(handler)) == 1,
             "The book must carry only Sharpness 3");
         ETTestHelper.pickupResult(helper, handler, player);
         ItemStack kept = ETTestHelper.findInInventory(player, Items.DIAMOND_SWORD);
-        helper.assertTrue(!kept.isEmpty() && EnchantmentHelper.getEnchantments(kept).isEmpty(),
+        ETTestHelper.assertTrue(helper, !kept.isEmpty() && EnchantmentHelper.getEnchantments(kept).isEmpty(),
             "The kept sword must come back without its curses");
-        helper.assertTrue(player.experienceLevel == 1,
+        ETTestHelper.assertTrue(helper, player.experienceLevel == 1,
             "Removing two curses while disenchanting must cost 10 levels (left " + player.experienceLevel + ")");
-        helper.assertTrue(handler.getSlot(0).getStack().isEmpty() && handler.getSlot(1).getStack().isEmpty(),
+        ETTestHelper.assertTrue(helper,
+            handler.getSlot(0).getStack().isEmpty() && handler.getSlot(1).getStack().isEmpty(),
             "Disenchanting must consume both inputs once");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void disenchantWithoutKeptItemChargesNothing(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_disenchant", "true", "grindstone_disenchant_keep_item", "false",
             "grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
@@ -179,13 +174,13 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
         ETTestHelper.placeAndUpdate(handler, new ItemStack(Items.BOOK), cursedSword());
 
         ETTestHelper.pickupResult(helper, handler, player);
-        helper.assertTrue(player.experienceLevel == 4 && player.getInventory().count(Items.DIAMOND_SWORD) == 0,
+        ETTestHelper.assertTrue(helper,
+            player.experienceLevel == 4 && player.getInventory().count(Items.DIAMOND_SWORD) == 0,
             "When the source is used up its curses are not removed, so nothing is charged");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void costChangeRejectsStalePreview(TestContext helper) {
         ETTestHelper.setConfig(Map.of("grindstone_remove_curses", "true", "grindstone_curse_cost", "5"));
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -195,10 +190,10 @@ public class GrindstoneRemoveCursesGameTest implements ETGameTest {
 
         ETTestHelper.setConfigValue("grindstone_curse_cost", "8");
         handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
-        helper.assertTrue(handler.getCursorStack().isEmpty() && player.experienceLevel == 20,
+        ETTestHelper.assertTrue(helper, handler.getCursorStack().isEmpty() && player.experienceLevel == 20,
             "A cost change must reject the open preview without charging");
         ETTestHelper.pickupResult(helper, handler, player);
-        helper.assertTrue(player.experienceLevel == 4,
+        ETTestHelper.assertTrue(helper, player.experienceLevel == 4,
             "The next take must charge the new cost of 8 per curse (left " + player.experienceLevel + ")");
         helper.complete();
     }

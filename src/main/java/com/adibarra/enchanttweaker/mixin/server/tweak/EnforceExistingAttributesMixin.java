@@ -1,9 +1,12 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
+import java.util.Map;
+
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -28,13 +31,8 @@ public abstract class EnforceExistingAttributesMixin {
     private boolean enchanttweaker$enforced;
 
     @Shadow
-    private ItemStack syncedBodyArmorStack;
-
-    @Shadow
-    protected abstract ItemStack getSyncedHandStack(EquipmentSlot slot);
-
-    @Shadow
-    protected abstract ItemStack getSyncedArmorStack(EquipmentSlot slot);
+    @Final
+    private Map<EquipmentSlot, ItemStack> lastEquipmentStacks;
 
     @Shadow
     public abstract ItemStack getEquippedStack(EquipmentSlot slot);
@@ -54,11 +52,7 @@ public abstract class EnforceExistingAttributesMixin {
             return;
         LivingEntity self = (LivingEntity) (Object) this;
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack applied = switch (slot.getType()) {
-                case HAND -> getSyncedHandStack(slot);
-                case HUMANOID_ARMOR -> getSyncedArmorStack(slot);
-                case ANIMAL_ARMOR -> syncedBodyArmorStack;
-            };
+            ItemStack applied = lastEquipmentStacks.get(slot);
             if (applied.isEmpty())
                 continue;
             EnforcedAttributes.remove(self, slot, applied);

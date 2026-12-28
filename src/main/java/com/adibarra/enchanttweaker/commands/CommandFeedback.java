@@ -82,9 +82,8 @@ public final class CommandFeedback {
     public static MutableText commandLink(String args) {
         String cmd = "/" + ETCommands.BASE_CMD + " " + args;
         return Text.literal(cmd)
-            .setStyle(Style.EMPTY.withColor(Formatting.AQUA)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, cmd))
-                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal("Click to run " + cmd))));
+            .setStyle(Style.EMPTY.withColor(Formatting.AQUA).withClickEvent(new ClickEvent.RunCommand(cmd))
+                .withHoverEvent(new HoverEvent.ShowText(Text.literal("Click to run " + cmd))));
     }
 
     /**

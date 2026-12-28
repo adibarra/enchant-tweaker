@@ -44,6 +44,7 @@ import net.minecraft.server.PlayerManager;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
+import net.minecraft.text.Text;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.village.MerchantInventory;
@@ -57,7 +58,7 @@ import net.minecraft.world.World;
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
-class ETTestHelper {
+public class ETTestHelper {
     static MinecraftServer server;
 
     static void setCapmod(boolean enabled) {
@@ -74,6 +75,16 @@ class ETTestHelper {
 
     static void setConfigValue(String key, String value) {
         setConfig(Map.of(key, value));
+    }
+
+    /** fails the test with the message unless the condition holds */
+    public static void assertTrue(TestContext helper, boolean condition, String message) {
+        helper.assertTrue(condition, Text.literal(message));
+    }
+
+    /** fails the test with the message when the condition holds */
+    public static void assertFalse(TestContext helper, boolean condition, String message) {
+        helper.assertFalse(condition, Text.literal(message));
     }
 
     /** writes config values in memory only and republishes them to gameplay */
@@ -197,7 +208,7 @@ class ETTestHelper {
 
     static boolean containsEnchant(List<EnchantmentLevelEntry> entries, RegistryEntry<Enchantment> enchantment) {
         for (EnchantmentLevelEntry entry : entries) {
-            if (entry.enchantment.equals(enchantment))
+            if (entry.enchantment().equals(enchantment))
                 return true;
         }
         return false;
@@ -384,9 +395,10 @@ class ETTestHelper {
     static void pickupResult(TestContext helper, GrindstoneScreenHandler handler, ServerPlayerEntity player) {
         ItemStack expected = resultStack(handler).copy();
         handler.onSlotClick(GrindstoneScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
-        helper.assertTrue(!expected.isEmpty() && ItemStack.areEqual(expected, handler.getCursorStack()),
+        ETTestHelper.assertTrue(helper, !expected.isEmpty() && ItemStack.areEqual(expected, handler.getCursorStack()),
             "Taking the grindstone result must actually deliver the complete preview to the cursor");
-        helper.assertTrue(resultStack(handler).isEmpty(), "Taking the result must not leave another output behind");
+        ETTestHelper.assertTrue(helper, resultStack(handler).isEmpty(),
+            "Taking the result must not leave another output behind");
     }
 
     /** applies the attributes of newly equipped items right away */
@@ -445,7 +457,7 @@ class ETTestHelper {
         try {
             Field rg = World.class.getDeclaredField("rainGradient");
             rg.setAccessible(true);
-            Field rgp = World.class.getDeclaredField("rainGradientPrev");
+            Field rgp = World.class.getDeclaredField("lastRainGradient");
             rgp.setAccessible(true);
             return new float[]{rg.getFloat(world), rgp.getFloat(world)};
         } catch (ReflectiveOperationException e) {
@@ -458,7 +470,7 @@ class ETTestHelper {
             Field rg = World.class.getDeclaredField("rainGradient");
             rg.setAccessible(true);
             rg.setFloat(world, gradients[0]);
-            Field rgp = World.class.getDeclaredField("rainGradientPrev");
+            Field rgp = World.class.getDeclaredField("lastRainGradient");
             rgp.setAccessible(true);
             rgp.setFloat(world, gradients[1]);
         } catch (ReflectiveOperationException e) {

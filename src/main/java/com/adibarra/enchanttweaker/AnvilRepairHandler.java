@@ -33,7 +33,7 @@ public final class AnvilRepairHandler {
         BlockState state = world.getBlockState(pos);
         if (!state.isOf(Blocks.DAMAGED_ANVIL) && !state.isOf(Blocks.CHIPPED_ANVIL))
             return ActionResult.PASS;
-        if (!world.canPlayerModifyAt(player, pos))
+        if (!world.canEntityModifyAt(player, pos))
             return ActionResult.PASS;
 
         int ingotCost = ETConfig.getOrDefault("anvil_repair_ingot_cost", 9);

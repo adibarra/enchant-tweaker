@@ -3,6 +3,7 @@ package com.adibarra.enchanttweaker.test;
 import java.util.List;
 import java.util.Map;
 
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.block.Blocks;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.EntityType;
@@ -19,7 +20,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
@@ -28,8 +28,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.world.GameMode;
 
 public class TweakGameTest implements ETGameTest {
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void betterMendingPreservesInventoryTierPriority(TestContext helper) {
         ETTestHelper.setConfig(Map.of("better_mending", "true", "more_mending", "false"));
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -42,52 +41,50 @@ public class TweakGameTest implements ETGameTest {
             item.addEnchantment(Enchants.MENDING, 1);
             item.setDamage(2);
         }
-        player.getInventory().offHand.set(0, offhand);
-        player.getInventory().armor.set(0, armor);
-        player.getInventory().main.set(1, hotbar);
-        player.getInventory().main.set(20, inventory);
+        player.getInventory().setStack(40, offhand);
+        player.getInventory().setStack(36, armor);
+        player.getInventory().setStack(1, hotbar);
+        player.getInventory().setStack(20, inventory);
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 1);
         for (int tier = 0; tier < tiers.size(); tier++) {
             int leftover = ETTestHelper.repairPlayerGears(orb, player, 1);
-            helper.assertTrue(leftover == 0, "Repairing two durability must consume exactly one experience point");
+            ETTestHelper.assertTrue(helper, leftover == 0,
+                "Repairing two durability must consume exactly one experience point");
             for (int item = 0; item < tiers.size(); item++) {
-                helper.assertTrue(tiers.get(item).getDamage() == (item <= tier ? 0 : 2),
+                ETTestHelper.assertTrue(helper, tiers.get(item).getDamage() == (item <= tier ? 0 : 2),
                     "Only the first damaged matching inventory tier may receive each repair");
             }
         }
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void axesNotToolsEnabled(TestContext helper) {
         ETTestHelper.setFeature("axes_not_tools", true);
         ServerWorld world = helper.getWorld();
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         ZombieEntity target = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
         ZombieEntity attacker = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
-        axe.getItem().postDamageEntity(axe, target, attacker);
-        helper.assertTrue(axe.getDamage() == 1,
+        axe.postDamageEntity(target, attacker);
+        ETTestHelper.assertTrue(helper, axe.getDamage() == 1,
             "Axe should take 1 durability with axes_not_tools enabled (got " + axe.getDamage() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void axesNotToolsDisabled(TestContext helper) {
         ETTestHelper.setFeature("axes_not_tools", false);
         ServerWorld world = helper.getWorld();
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         ZombieEntity target = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
         ZombieEntity attacker = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
-        axe.getItem().postDamageEntity(axe, target, attacker);
-        helper.assertTrue(axe.getDamage() == 2,
+        axe.postDamageEntity(target, attacker);
+        ETTestHelper.assertTrue(helper, axe.getDamage() == 2,
             "Axe should take 2 durability with axes_not_tools disabled (got " + axe.getDamage() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void noThornsBacklashEnabled(TestContext helper) {
         ETTestHelper.setFeature("no_thorns_backlash", true);
         ZombieEntity user = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
@@ -98,15 +95,14 @@ public class TweakGameTest implements ETGameTest {
         float attackerHealth = attacker.getHealth();
         EnchantmentHelper.onTargetDamaged(helper.getWorld(), user,
             helper.getWorld().getDamageSources().mobAttack(attacker));
-        helper.assertTrue(attacker.getHealth() < attackerHealth,
+        ETTestHelper.assertTrue(helper, attacker.getHealth() < attackerHealth,
             "NoThornsBacklash must still let Thorns hurt the attacker");
-        helper.assertTrue(user.getEquippedStack(EquipmentSlot.CHEST).getDamage() == 0,
+        ETTestHelper.assertTrue(helper, user.getEquippedStack(EquipmentSlot.CHEST).getDamage() == 0,
             "NoThornsBacklash must stop Thorns from wearing down the armor");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void noThornsBacklashDisabled(TestContext helper) {
         ETTestHelper.setFeature("no_thorns_backlash", false);
         ZombieEntity user = helper.spawnMob(EntityType.ZOMBIE, new BlockPos(0, 2, 0));
@@ -120,18 +116,17 @@ public class TweakGameTest implements ETGameTest {
                 helper.getWorld().getDamageSources().mobAttack(attacker));
             armorDamage = user.getEquippedStack(EquipmentSlot.CHEST).getDamage();
         }
-        helper.assertTrue(armorDamage > 0, "Vanilla Thorns should damage armor when backlash is enabled");
+        ETTestHelper.assertTrue(helper, armorDamage > 0, "Vanilla Thorns should damage armor when backlash is enabled");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsEnabled(TestContext helper) {
         ETTestHelper.setFeature("loyal_void_tridents", true);
         TridentEntity trident = spawnThrownTrident(helper, 1, helper.getWorld().getBottomY() - 5.0);
         try {
             trident.tick();
-            helper.assertTrue(ETTestHelper.tridentDealtDamage(trident),
+            ETTestHelper.assertTrue(helper, ETTestHelper.tridentDealtDamage(trident),
                 "dealtDamage should be true below world bottom when loyal_void_tridents enabled");
         } finally {
             trident.discard();
@@ -139,14 +134,13 @@ public class TweakGameTest implements ETGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsDisabled(TestContext helper) {
         ETTestHelper.setFeature("loyal_void_tridents", false);
         TridentEntity trident = spawnThrownTrident(helper, 1, helper.getWorld().getBottomY() - 5.0);
         try {
             trident.tick();
-            helper.assertFalse(ETTestHelper.tridentDealtDamage(trident),
+            ETTestHelper.assertFalse(helper, ETTestHelper.tridentDealtDamage(trident),
                 "dealtDamage should stay false when loyal_void_tridents disabled");
         } finally {
             trident.discard();
@@ -154,8 +148,7 @@ public class TweakGameTest implements ETGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void noSoulSpeedBacklashEnabled(TestContext helper) {
         ETTestHelper.setFeature("no_soul_speed_backlash", true);
         helper.setBlockState(new BlockPos(0, 1, 0), Blocks.SOUL_SAND.getDefaultState());
@@ -164,14 +157,13 @@ public class TweakGameTest implements ETGameTest {
         boots.addEnchantment(Enchants.SOUL_SPEED, 1);
         zombie.equipStack(EquipmentSlot.FEET, boots);
         walkOnSoulSand(helper.getWorld(), zombie);
-        helper.assertTrue(zombie.getEquippedStack(EquipmentSlot.FEET).getDamage() == 0,
+        ETTestHelper.assertTrue(helper, zombie.getEquippedStack(EquipmentSlot.FEET).getDamage() == 0,
             "Soul Speed boots should not take damage when no_soul_speed_backlash enabled (got "
                 + zombie.getEquippedStack(EquipmentSlot.FEET).getDamage() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void noSoulSpeedBacklashDisabled(TestContext helper) {
         ETTestHelper.setFeature("no_soul_speed_backlash", false);
         helper.setBlockState(new BlockPos(0, 1, 0), Blocks.SOUL_SAND.getDefaultState());
@@ -180,7 +172,8 @@ public class TweakGameTest implements ETGameTest {
         boots.addEnchantment(Enchants.SOUL_SPEED, 1);
         zombie.equipStack(EquipmentSlot.FEET, boots);
         walkOnSoulSand(helper.getWorld(), zombie);
-        helper.assertTrue(boots.getDamage() > 0, "Vanilla Soul Speed should wear down boots on soul sand");
+        ETTestHelper.assertTrue(helper, boots.getDamage() > 0,
+            "Vanilla Soul Speed should wear down boots on soul sand");
         helper.complete();
     }
 
@@ -191,8 +184,7 @@ public class TweakGameTest implements ETGameTest {
             EnchantmentHelper.applyLocationBasedEffects(world, entity);
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void betterMendingEnabled(TestContext helper) {
         ETTestHelper.setFeature("better_mending", true);
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -204,13 +196,12 @@ public class TweakGameTest implements ETGameTest {
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 50);
         ETTestHelper.repairPlayerGears(orb, player, 50);
 
-        helper.assertTrue(player.getInventory().getStack(20).getDamage() < 100,
+        ETTestHelper.assertTrue(helper, player.getInventory().getStack(20).getDamage() < 100,
             "BetterMending should repair inventory item (not just equipped items)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void betterMendingDisabled(TestContext helper) {
         ETTestHelper.setFeature("better_mending", false);
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -221,13 +212,12 @@ public class TweakGameTest implements ETGameTest {
 
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 50);
         ETTestHelper.repairPlayerGears(orb, player, 50);
-        helper.assertTrue(player.getInventory().getStack(20).getDamage() == 100,
+        ETTestHelper.assertTrue(helper, player.getInventory().getStack(20).getDamage() == 100,
             "Vanilla mending should NOT repair non-equipped inventory item when better_mending disabled");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void betterMendingMainHandPriority(TestContext helper) {
         ETTestHelper.setFeature("better_mending", true);
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
@@ -243,15 +233,14 @@ public class TweakGameTest implements ETGameTest {
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 5);
         ETTestHelper.repairPlayerGears(orb, player, 5);
 
-        helper.assertTrue(player.getInventory().getStack(0).getDamage() < 100,
+        ETTestHelper.assertTrue(helper, player.getInventory().getStack(0).getDamage() < 100,
             "BetterMending should prioritize mainhand over inventory");
-        helper.assertTrue(player.getInventory().getStack(20).getDamage() == 100,
+        ETTestHelper.assertTrue(helper, player.getInventory().getStack(20).getDamage() == 100,
             "BetterMending should NOT repair inventory item when mainhand needs repair");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void bowInfinityFixEnabled(TestContext helper) {
         ETTestHelper.setFeature("bow_infinity_fix", true);
         ServerWorld world = helper.getWorld();
@@ -260,12 +249,12 @@ public class TweakGameTest implements ETGameTest {
         bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         ActionResult result = bow.getItem().use(world, player, Hand.MAIN_HAND);
-        helper.assertTrue(result.isAccepted(), "BowInfinityFix should allow Infinity bow to fire without arrows");
+        ETTestHelper.assertTrue(helper, result.isAccepted(),
+            "BowInfinityFix should allow Infinity bow to fire without arrows");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void bowInfinityFixDisabled(TestContext helper) {
         ETTestHelper.setFeature("bow_infinity_fix", false);
         ServerWorld world = helper.getWorld();
@@ -274,13 +263,12 @@ public class TweakGameTest implements ETGameTest {
         bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         ActionResult result = bow.getItem().use(world, player, Hand.MAIN_HAND);
-        helper.assertTrue(result.isAccepted() == false,
+        ETTestHelper.assertTrue(helper, result.isAccepted() == false,
             "Vanilla bow with Infinity should NOT fire without arrows when bow_infinity_fix disabled");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void bowInfinityFixNoInfinity(TestContext helper) {
         ETTestHelper.setFeature("bow_infinity_fix", true);
         ServerWorld world = helper.getWorld();
@@ -288,13 +276,12 @@ public class TweakGameTest implements ETGameTest {
         ItemStack bow = new ItemStack(Items.BOW);
         player.getInventory().setStack(0, bow);
         ActionResult result = bow.getItem().use(world, player, Hand.MAIN_HAND);
-        helper.assertTrue(result.isAccepted() == false,
+        ETTestHelper.assertTrue(helper, result.isAccepted() == false,
             "Bow without Infinity should NOT fire without arrows even with bow_infinity_fix enabled");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void bowInfinityFixSuppressedByMoreInfinity(TestContext helper) {
         ETTestHelper.setFeature("bow_infinity_fix", true);
         ETTestHelper.setFeature("more_infinity", true);
@@ -304,12 +291,12 @@ public class TweakGameTest implements ETGameTest {
         bow.addEnchantment(Enchants.INFINITY, 1);
         player.getInventory().setStack(0, bow);
         ActionResult result = bow.getItem().use(world, player, Hand.MAIN_HAND);
-        helper.assertFalse(result.isAccepted(), "BowInfinityFix should be suppressed when more_infinity is enabled");
+        ETTestHelper.assertFalse(helper, result.isAccepted(),
+            "BowInfinityFix should be suppressed when more_infinity is enabled");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void bowInfinityFixFiresArrow(TestContext helper) {
         ETTestHelper.setFeature("bow_infinity_fix", true);
         ETTestHelper.setFeature("more_infinity", false);
@@ -326,19 +313,18 @@ public class TweakGameTest implements ETGameTest {
         bow.getItem().onStoppedUsing(bow, world, player, 0);
 
         int arrowsAfter = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
-        helper.assertTrue(arrowsAfter == arrowsBefore + 1,
+        ETTestHelper.assertTrue(helper, arrowsAfter == arrowsBefore + 1,
             "Infinity bow with no arrows should spawn exactly one arrow on release (before=" + arrowsBefore + ", after="
                 + arrowsAfter + ")");
-        helper.assertTrue(player.getInventory().count(Items.ARROW) == 0,
+        ETTestHelper.assertTrue(helper, player.getInventory().count(Items.ARROW) == 0,
             "Firing an Infinity bow with no arrows must not add or consume inventory arrows (got "
                 + player.getInventory().count(Items.ARROW) + ")");
-        helper.assertTrue(bow.getDamage() == 1,
+        ETTestHelper.assertTrue(helper, bow.getDamage() == 1,
             "Bow should take 1 durability after firing (confirms shootAll ran; got " + bow.getDamage() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void bowInfinityFixDisabledDoesNotFire(TestContext helper) {
         ETTestHelper.setFeature("bow_infinity_fix", false);
         ETTestHelper.setFeature("more_infinity", false);
@@ -354,20 +340,19 @@ public class TweakGameTest implements ETGameTest {
         bow.getItem().use(world, player, Hand.MAIN_HAND);
         bow.getItem().onStoppedUsing(bow, world, player, 0);
         int arrowsAfter = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
-        helper.assertTrue(arrowsAfter == arrowsBefore,
+        ETTestHelper.assertTrue(helper, arrowsAfter == arrowsBefore,
             "Infinity bow with feature disabled must NOT fire without arrows (before=" + arrowsBefore + ", after="
                 + arrowsAfter + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsNoLoyalty(TestContext helper) {
         ETTestHelper.setFeature("loyal_void_tridents", true);
         TridentEntity trident = spawnThrownTrident(helper, 0, helper.getWorld().getBottomY() - 5.0);
         try {
             trident.tick();
-            helper.assertFalse(ETTestHelper.tridentDealtDamage(trident),
+            ETTestHelper.assertFalse(helper, ETTestHelper.tridentDealtDamage(trident),
                 "Trident WITHOUT Loyalty should NOT have dealtDamage set in void");
         } finally {
             trident.discard();
@@ -375,8 +360,7 @@ public class TweakGameTest implements ETGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsOwnerlessFallsIntoVoid(TestContext helper) {
         TridentEntity trident = null;
         try {
@@ -390,7 +374,7 @@ public class TweakGameTest implements ETGameTest {
             trident.setVelocity(0, -2.0, 0);
             world.spawnEntity(trident);
             trident.tick();
-            helper.assertTrue(trident.getY() < startY, "Ownerless trident should keep falling");
+            ETTestHelper.assertTrue(helper, trident.getY() < startY, "Ownerless trident should keep falling");
             helper.complete();
         } finally {
             if (trident != null)
@@ -398,8 +382,7 @@ public class TweakGameTest implements ETGameTest {
         }
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsStopsDescending(TestContext helper) {
         ETTestHelper.setFeature("loyal_void_tridents", true);
         double startY = helper.getWorld().getBottomY() - 5.0;
@@ -408,7 +391,7 @@ public class TweakGameTest implements ETGameTest {
             trident.setVelocity(0, -2.0, 0);
             for (int i = 0; i < 5; i++)
                 trident.tick();
-            helper.assertTrue(trident.getY() > startY,
+            ETTestHelper.assertTrue(helper, trident.getY() > startY,
                 "Loyal trident should start returning upward after being rescued from void (Y=" + trident.getY()
                     + ", started at " + startY + ")");
         } finally {
@@ -417,136 +400,126 @@ public class TweakGameTest implements ETGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void axesNotToolsMultipleHits(TestContext helper) {
         ETTestHelper.setFeature("axes_not_tools", true);
         ServerWorld world = helper.getWorld();
         ItemStack axe = new ItemStack(Items.DIAMOND_AXE);
         ZombieEntity target = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
         ZombieEntity attacker = EntityType.ZOMBIE.create(world, SpawnReason.COMMAND);
-        axe.getItem().postDamageEntity(axe, target, attacker);
-        axe.getItem().postDamageEntity(axe, target, attacker);
-        axe.getItem().postDamageEntity(axe, target, attacker);
-        helper.assertTrue(axe.getDamage() == 3,
+        axe.postDamageEntity(target, attacker);
+        axe.postDamageEntity(target, attacker);
+        axe.postDamageEntity(target, attacker);
+        ETTestHelper.assertTrue(helper, axe.getDamage() == 3,
             "3 axe hits with axes_not_tools should cause 3 durability damage (got " + axe.getDamage() + ")");
         helper.complete();
     }
 
     private static final float PB_REDUCED = 3.6f;
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void protectionBypassMagicEnabled(TestContext helper) {
         ETTestHelper.setFeature("protection_bypass_enabled", true);
         ETTestHelper.setConfigValue("protection_bypass_types", "magic,indirect_magic");
         float delta = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().magic(), 10.0f);
-        helper.assertTrue(Math.abs(delta - 10.0f) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(delta - 10.0f) < 0.05f,
             "Magic damage should bypass protection entirely via a real hit (health delta " + delta
                 + ", expected 10.0)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void protectionBypassWitherEnabled(TestContext helper) {
         ETTestHelper.setFeature("protection_bypass_enabled", true);
         ETTestHelper.setConfigValue("protection_bypass_types", "wither");
         float delta = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().wither(), 10.0f);
-        helper.assertTrue(Math.abs(delta - 10.0f) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(delta - 10.0f) < 0.05f,
             "Wither damage should bypass protection entirely via a real hit (health delta " + delta
                 + ", expected 10.0)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void protectionBypassDisabledStillReduces(TestContext helper) {
         ETTestHelper.setFeature("protection_bypass_enabled", false);
         ETTestHelper.setConfigValue("protection_bypass_types", "magic,indirect_magic");
         float delta = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().magic(), 10.0f);
-        helper.assertTrue(Math.abs(delta - PB_REDUCED) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(delta - PB_REDUCED) < 0.05f,
             "Magic damage with bypass disabled should be reduced by protection (health delta " + delta + ", expected ~"
                 + PB_REDUCED + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void protectionBypassGenericNotAffected(TestContext helper) {
         ETTestHelper.setFeature("protection_bypass_enabled", true);
         ETTestHelper.setConfigValue("protection_bypass_types", "magic,indirect_magic,wither,dragon_breath");
         float delta = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().generic(), 10.0f);
-        helper.assertTrue(Math.abs(delta - PB_REDUCED) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(delta - PB_REDUCED) < 0.05f,
             "Generic damage should still be reduced by protection (health delta " + delta + ", expected ~" + PB_REDUCED
                 + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void protectionBypassModdedColonBranch(TestContext helper) {
         ETTestHelper.setFeature("protection_bypass_enabled", true);
         ETTestHelper.setConfigValue("protection_bypass_types", "minecraft:magic");
         float bypassed = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().magic(), 10.0f);
-        helper.assertTrue(Math.abs(bypassed - 10.0f) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(bypassed - 10.0f) < 0.05f,
             "'minecraft:magic' should resolve and bypass protection (health delta " + bypassed + ", expected 10.0)");
 
         ETTestHelper.setConfigValue("protection_bypass_types", "nonexistent:foo");
         float reduced = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().magic(), 10.0f);
-        helper.assertTrue(Math.abs(reduced - PB_REDUCED) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(reduced - PB_REDUCED) < 0.05f,
             "Unknown namespaced id should not crash and should not bypass (health delta " + reduced + ", expected ~"
                 + PB_REDUCED + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void protectionBypassDragonBreath(TestContext helper) {
         ETTestHelper.setFeature("protection_bypass_enabled", true);
         ETTestHelper.setConfigValue("protection_bypass_types", "magic,dragon_breath");
         float delta = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().dragonBreath(), 10.0f);
-        helper.assertTrue(Math.abs(delta - 10.0f) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(delta - 10.0f) < 0.05f,
             "Dragon breath should bypass protection when listed (health delta " + delta + ", expected 10.0)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void protectionBypassWhitespaceTokens(TestContext helper) {
         ETTestHelper.setFeature("protection_bypass_enabled", true);
         ETTestHelper.setConfigValue("protection_bypass_types", "magic , bad id! , wither ,");
         float magic = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().magic(), 10.0f);
-        helper.assertTrue(Math.abs(magic - 10.0f) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(magic - 10.0f) < 0.05f,
             "Whitespace-padded 'magic' should bypass (health delta " + magic + ", expected 10.0)");
         float wither = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().wither(), 10.0f);
-        helper.assertTrue(Math.abs(wither - 10.0f) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(wither - 10.0f) < 0.05f,
             "Whitespace-padded 'wither' should bypass (health delta " + wither + ", expected 10.0)");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void protectionBypassPrecedesMoreProtection(TestContext helper) {
         ETTestHelper.setFeature("more_protection", true);
         ETTestHelper.setConfigValue("more_protection_base", "0.96");
         ETTestHelper.setFeature("protection_bypass_enabled", true);
         ETTestHelper.setConfigValue("protection_bypass_types", "magic");
         float bypassed = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().magic(), 10.0f);
-        helper.assertTrue(Math.abs(bypassed - 10.0f) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(bypassed - 10.0f) < 0.05f,
             "configured damage must bypass MoreProtection as well as vanilla Protection");
 
         float protectedDamage = protectedZombieDamageDelta(helper, helper.getWorld().getDamageSources().generic(),
             10.0f);
         float expected = (float) (10.0 * Math.pow(0.96, 16));
-        helper.assertTrue(Math.abs(protectedDamage - expected) < 0.05f,
+        ETTestHelper.assertTrue(helper, Math.abs(protectedDamage - expected) < 0.05f,
             "unlisted damage should retain MoreProtection scaling (got " + protectedDamage + ", expected ~" + expected
                 + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsAboveBottomNotRescued(TestContext helper) {
         ETTestHelper.setFeature("loyal_void_tridents", true);
         double startY = helper.getWorld().getBottomY() + 10.0;
@@ -554,24 +527,24 @@ public class TweakGameTest implements ETGameTest {
         try {
             trident.setVelocity(0, -1.0, 0);
             trident.tick();
-            helper.assertFalse(ETTestHelper.tridentDealtDamage(trident),
+            ETTestHelper.assertFalse(helper, ETTestHelper.tridentDealtDamage(trident),
                 "A trident above the world bottom should NOT be rescued (dealtDamage stays false)");
-            helper.assertTrue(trident.getY() < startY, "A trident above the world bottom should keep falling (Y="
-                + trident.getY() + ", started " + startY + ")");
+            ETTestHelper.assertTrue(helper, trident.getY() < startY,
+                "A trident above the world bottom should keep falling (Y=" + trident.getY() + ", started " + startY
+                    + ")");
         } finally {
             trident.discard();
         }
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsDisabledLostToVoid(TestContext helper) {
         ETTestHelper.setFeature("loyal_void_tridents", false);
         TridentEntity trident = spawnThrownTrident(helper, 1, helper.getWorld().getBottomY() - 65.0);
         try {
             trident.tick();
-            helper.assertTrue(trident.isRemoved(),
+            ETTestHelper.assertTrue(helper, trident.isRemoved(),
                 "A loyalty trident below the void-kill plane should be discarded when the feature is off");
         } finally {
             trident.discard();
@@ -579,8 +552,7 @@ public class TweakGameTest implements ETGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsEnabledSurvivesVoid(TestContext helper) {
         ETTestHelper.setFeature("loyal_void_tridents", true);
         double startY = helper.getWorld().getBottomY() - 1.0;
@@ -589,8 +561,9 @@ public class TweakGameTest implements ETGameTest {
             trident.setVelocity(0, -2.0, 0);
             for (int i = 0; i < 10 && trident.getY() <= startY; i++)
                 trident.tick();
-            helper.assertFalse(trident.isRemoved(), "A rescued loyalty trident must NOT be discarded to the void");
-            helper.assertTrue(trident.getY() > startY,
+            ETTestHelper.assertFalse(helper, trident.isRemoved(),
+                "A rescued loyalty trident must NOT be discarded to the void");
+            ETTestHelper.assertTrue(helper, trident.getY() > startY,
                 "A rescued loyalty trident should climb back toward its owner (Y=" + trident.getY() + ", started "
                     + startY + ")");
         } finally {
@@ -599,14 +572,13 @@ public class TweakGameTest implements ETGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void loyalVoidTridentsExactBoundary(TestContext helper) {
         ETTestHelper.setFeature("loyal_void_tridents", true);
         TridentEntity trident = spawnThrownTrident(helper, 1, helper.getWorld().getBottomY());
         try {
             trident.tick();
-            helper.assertTrue(ETTestHelper.tridentDealtDamage(trident),
+            ETTestHelper.assertTrue(helper, ETTestHelper.tridentDealtDamage(trident),
                 "Y == bottomY should trigger the rescue (dealtDamage true)");
         } finally {
             trident.discard();
@@ -614,8 +586,7 @@ public class TweakGameTest implements ETGameTest {
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void bowInfinityFixShortDrawBail(TestContext helper) {
         ETTestHelper.setFeature("bow_infinity_fix", true);
         ETTestHelper.setFeature("more_infinity", false);
@@ -631,15 +602,14 @@ public class TweakGameTest implements ETGameTest {
         bow.getItem().use(world, player, Hand.MAIN_HAND);
         bow.getItem().onStoppedUsing(bow, world, player, bow.getMaxUseTime(player));
         int arrowsAfter = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
-        helper.assertTrue(arrowsAfter == arrowsBefore,
+        ETTestHelper.assertTrue(helper, arrowsAfter == arrowsBefore,
             "A barely-drawn Infinity bow must NOT fire (before=" + arrowsBefore + ", after=" + arrowsAfter + ")");
-        helper.assertTrue(bow.getDamage() == 0,
+        ETTestHelper.assertTrue(helper, bow.getDamage() == 0,
             "A barely-drawn bow should take no durability damage (got " + bow.getDamage() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void betterMendingLeftoverXpNoOverRepair(TestContext helper) {
         ETTestHelper.setFeature("better_mending", true);
         ETTestHelper.setFeature("more_mending", false);
@@ -655,16 +625,15 @@ public class TweakGameTest implements ETGameTest {
 
         ExperienceOrbEntity orb = ETTestHelper.experienceOrb(helper, 5);
         ETTestHelper.repairPlayerGears(orb, player, 5);
-        helper.assertTrue(player.getInventory().getStack(0).getDamage() == 0,
+        ETTestHelper.assertTrue(helper, player.getInventory().getStack(0).getDamage() == 0,
             "Mainhand item should be fully repaired first (got " + player.getInventory().getStack(0).getDamage() + ")");
-        helper.assertTrue(player.getInventory().getStack(20).getDamage() == 94,
+        ETTestHelper.assertTrue(helper, player.getInventory().getStack(20).getDamage() == 94,
             "Recursive repair must use the leftover XP (3 -> 6 durability, damage 94), NOT the orb's "
                 + "full budget (would over-repair to 90) (got " + player.getInventory().getStack(20).getDamage() + ")");
         helper.complete();
     }
 
-    @GameTest(
-        templateName = EMPTY_STRUCTURE)
+    @GameTest
     public void bowInfinityFixNoInfinityDoesNotFireArrow(TestContext helper) {
         ETTestHelper.setFeature("bow_infinity_fix", true);
         ETTestHelper.setFeature("more_infinity", false);
@@ -679,10 +648,10 @@ public class TweakGameTest implements ETGameTest {
         bow.getItem().use(world, player, Hand.MAIN_HAND);
         bow.getItem().onStoppedUsing(bow, world, player, 0);
         int arrowsAfter = world.getEntitiesByClass(PersistentProjectileEntity.class, search, e -> true).size();
-        helper.assertTrue(arrowsAfter == arrowsBefore,
+        ETTestHelper.assertTrue(helper, arrowsAfter == arrowsBefore,
             "A non-Infinity bow with no arrows must NOT fire even with the feature on (before=" + arrowsBefore
                 + ", after=" + arrowsAfter + ")");
-        helper.assertTrue(bow.getDamage() == 0,
+        ETTestHelper.assertTrue(helper, bow.getDamage() == 0,
             "A non-Infinity bow that fired nothing should take no durability (got " + bow.getDamage() + ")");
         helper.complete();
     }
