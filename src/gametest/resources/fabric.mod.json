@@ -5,6 +5,7 @@
   "environment": "server",
   "depends": { "enchanttweaker": "*" },
   "entrypoints": {
+    "main": ["com.adibarra.enchanttweaker.test.TaggedEnchantment"],
     "fabric-gametest": [
       "com.adibarra.enchanttweaker.test.CapmodGameTest",
       "com.adibarra.enchanttweaker.test.CapmodTableLevelsGameTest",

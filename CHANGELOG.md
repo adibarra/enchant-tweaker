@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+
+### Added
+
+- Add maximum level, rarity, and villager trade settings for Density, Breach, and Wind Burst
+
 ## 1.6.0
 
 ### Added

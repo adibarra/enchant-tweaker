@@ -1,6 +1,9 @@
 package com.adibarra.enchanttweaker.test;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -8,6 +11,7 @@ import net.minecraft.enchantment.EnchantmentLevelEntry;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -17,6 +21,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.world.GameMode;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.ETConfigSchema;
 
 public class CapmodGameTest implements ETGameTest {
 
@@ -331,5 +336,34 @@ public class CapmodGameTest implements ETGameTest {
             }
         }
         return best;
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void everyVanillaEnchantmentHasItsSettings(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("capmod_enabled", "false", "enchant_weights_enabled", "false",
+            "disable_enchantments_enabled", "false"));
+        Set<String> missing = new TreeSet<>();
+        Set<String> wrong = new TreeSet<>();
+        for (Identifier id : Registries.ENCHANTMENT.getIds()) {
+            if (!Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()))
+                continue;
+            String path = id.getPath();
+            for (String key : List.of(path, "trade_" + path, "weight_" + path)) {
+                if (!ETConfigSchema.defaults().containsKey(key))
+                    missing.add(key);
+            }
+            if (!missing.isEmpty())
+                continue;
+            Enchantment enchantment = Registries.ENCHANTMENT.get(new Identifier(path));
+            if (!ETConfigSchema.descriptionOf(path).arguments().contains(enchantment.getMaxLevel()))
+                wrong.add(path + " maximum is " + enchantment.getMaxLevel());
+            if (!ETConfigSchema.descriptionOf("weight_" + path).arguments().contains(enchantment.getWeight()))
+                wrong.add(path + " weight is " + enchantment.getWeight());
+        }
+
+        helper.assertTrue(missing.isEmpty(), "every vanilla enchantment needs its settings, missing " + missing);
+        helper.assertTrue(wrong.isEmpty(), "descriptions must state the vanilla values, but " + wrong);
+        helper.complete();
     }
 }

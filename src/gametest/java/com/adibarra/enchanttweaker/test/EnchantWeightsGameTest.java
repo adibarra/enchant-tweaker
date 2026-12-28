@@ -1,6 +1,7 @@
 package com.adibarra.enchanttweaker.test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,6 +20,7 @@ import net.minecraft.loot.function.LootFunction;
 import net.minecraft.registry.Registries;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
 
 public class EnchantWeightsGameTest implements ETGameTest {
@@ -121,6 +123,22 @@ public class EnchantWeightsGameTest implements ETGameTest {
         }
 
         helper.assertTrue(unbreaking > 0, "weight 0 must not keep Unbreaking out of loot that picks evenly");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void everyWeightKeyChangesItsOwnEnchantment(TestContext helper) {
+        Map<String, Integer> weights = ETTestHelper.numberedKeys("weight_", 11);
+        Map<String, String> config = new HashMap<>(Map.of("enchant_weights_enabled", "true"));
+        weights.forEach((id, weight) -> config.put("weight_" + id, String.valueOf(weight)));
+        ETTestHelper.setConfig(config);
+
+        weights.forEach((id, weight) -> {
+            int actual = Registries.ENCHANTMENT.get(new Identifier(id)).getWeight();
+            helper.assertTrue(actual == weight,
+                "weight_" + id + "=" + weight + " must set that enchantment's weight (got " + actual + ")");
+        });
         helper.complete();
     }
 }
