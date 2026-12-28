@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.1
+
+### Added
+
+- Add maximum level, rarity, and villager trade settings for Density, Breach, and Wind Burst
+
+### Fixed
+
+- Fix God Weapons not combining Density and Breach with other damage enchantments
+
 ## 1.6.0
 
 ### Added
