@@ -135,8 +135,7 @@ public class WorldSettingsGameTest implements ETGameTest {
             helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 3, "the cap should apply");
             helper.assertTrue(ADUtils.isDisabled(Enchants.MENDING.value()),
                 "the listed enchantment should be disabled");
-            helper.assertTrue(ADUtils.isDisabled(Enchants.DENSITY.value()),
-                "the tagged enchantment should be disabled");
+            helper.assertTrue(ADUtils.isDisabled(Enchants.TAGGED.value()), "the tagged enchantment should be disabled");
 
             helper.assertTrue(dispatch(server, "et config mod_enabled false") == 1, "mod_enabled should save");
             helper.assertFalse(ETConfig.enabled("mod_enabled"), "the mod should be off in this world");
@@ -145,7 +144,7 @@ public class WorldSettingsGameTest implements ETGameTest {
             helper.assertFalse(ETConfig.reason("sharpness").isEmpty(), "the reason should explain the world switch");
             helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 5, "the vanilla max should be back");
             helper.assertFalse(ADUtils.isDisabled(Enchants.MENDING.value()), "the listed enchantment should be back");
-            helper.assertFalse(ADUtils.isDisabled(Enchants.DENSITY.value()), "the tagged enchantment should be back");
+            helper.assertFalse(ADUtils.isDisabled(Enchants.TAGGED.value()), "the tagged enchantment should be back");
 
             helper.assertTrue(dispatch(server, "et config mod_enabled true") == 1, "mod_enabled should save");
             helper.assertTrue(Enchants.SHARPNESS.value().getMaxLevel() == 3, "the cap should apply again");
