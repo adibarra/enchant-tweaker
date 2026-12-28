@@ -100,7 +100,7 @@ public final class ClientTestDriver implements ClientModInitializer {
     }
 
     private static void runAsServer(MinecraftServer server, String command) {
-        server.execute(() -> server.getCommandManager().executeWithPrefix(server.getCommandSource(), command));
+        server.execute(() -> server.getCommandManager().parseAndExecute(server.getCommandSource(), command));
     }
 
     private void stop(MinecraftClient client) {
