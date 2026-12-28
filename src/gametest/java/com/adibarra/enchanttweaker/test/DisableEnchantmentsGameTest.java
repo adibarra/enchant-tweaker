@@ -264,9 +264,9 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         templateName = EMPTY_STRUCTURE)
     public void disableEnchantmentsDatapackTag(TestContext helper) {
         ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "false", "disable_enchantments", ""));
-        helper.assertTrue(Enchants.DENSITY.value().getMaxLevel() == 0,
+        helper.assertTrue(Enchants.TAGGED.value().getMaxLevel() == 0,
             "An enchantment in #enchanttweaker:disabled should have max level 0 with the config list off");
-        helper.assertFalse(librarianSells(helper, Enchants.DENSITY),
+        helper.assertFalse(librarianSells(helper, Enchants.TAGGED),
             "An enchantment in #enchanttweaker:disabled should not appear in book trades");
         helper.assertTrue(Enchants.BREACH.value().getMaxLevel() > 0,
             "Enchantments outside the tag should be unchanged");

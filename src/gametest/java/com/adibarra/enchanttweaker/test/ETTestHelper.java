@@ -55,6 +55,7 @@ import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
 class ETTestHelper {
@@ -80,6 +81,16 @@ class ETTestHelper {
     static void setConfig(Map<String, String> values) {
         ETConfig.storage().setAll(values);
         ETConfig.refresh();
+    }
+
+    /** numbers every enchantment that has a setting with the prefix */
+    static Map<String, Integer> numberedKeys(String prefix, int first) {
+        Map<String, Integer> numbers = new LinkedHashMap<>();
+        for (String key : ETConfigSchema.defaults().keySet()) {
+            if (key.startsWith(prefix))
+                numbers.put(key.substring(prefix.length()), first + numbers.size());
+        }
+        return numbers;
     }
 
     static Map<String, String> snapshotConfig(String... keys) {

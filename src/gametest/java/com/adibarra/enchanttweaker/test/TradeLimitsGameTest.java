@@ -1,5 +1,8 @@
 package com.adibarra.enchanttweaker.test;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
@@ -300,6 +303,29 @@ public class TradeLimitsGameTest implements ETGameTest {
         helper.assertTrue(offer.getUses() == 0,
             "Switch OFF: restock=false and no_restock must be ignored (vanilla restock runs, uses=" + offer.getUses()
                 + ")");
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void everyTradeKeyLimitsItsOwnEnchantment(TestContext helper) {
+        Map<String, Integer> limits = ETTestHelper.numberedKeys("trade_", 1);
+        Map<String, String> config = new HashMap<>(
+            Map.of("villager_trade_limits", "true", "enchant_trade_max_uses", "-1"));
+        limits.forEach((id, limit) -> config.put("trade_" + id, String.valueOf(limit)));
+        ETTestHelper.setConfig(config);
+
+        limits.forEach((id, limit) -> {
+            ItemStack book = ETTestHelper.enchantedBook(Enchants.of(id), 1);
+            TradeOffer offer = new TradeOffer(new TradedItem(Items.EMERALD, 10), book, 12, 1, 0.2f);
+            int uses = 0;
+            while (!offer.isDisabled() && uses <= limits.size()) {
+                offer.use();
+                uses++;
+            }
+            helper.assertTrue(uses == limit,
+                "trade_" + id + "=" + limit + " must allow exactly that many trades (got " + uses + ")");
+        });
         helper.complete();
     }
 }
