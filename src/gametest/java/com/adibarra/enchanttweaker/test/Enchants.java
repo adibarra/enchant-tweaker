@@ -6,6 +6,7 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.Identifier;
 
 /** the vanilla enchantments as loaded by the running test server */
 final class Enchants {
@@ -61,5 +62,10 @@ final class Enchants {
 
     static RegistryEntry<Enchantment> of(RegistryKey<Enchantment> key) {
         return registry().getOrThrow(key);
+    }
+
+    /** the vanilla enchantment a setting's name ends with */
+    static RegistryEntry<Enchantment> of(String path) {
+        return of(RegistryKey.of(RegistryKeys.ENCHANTMENT, Identifier.ofVanilla(path)));
     }
 }

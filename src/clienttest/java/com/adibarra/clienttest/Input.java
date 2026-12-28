@@ -1,5 +1,6 @@
 package com.adibarra.clienttest;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,6 +26,8 @@ public final class Input {
     public static final Set<Integer> HELD = ConcurrentHashMap.newKeySet();
     static final Set<String> INVISIBLE = ConcurrentHashMap.newKeySet();
     static volatile String tooltip = "";
+    static volatile List<String> shown = List.of();
+    private static List<String> frame = new ArrayList<>();
 
     private final MinecraftClient client;
 
@@ -36,6 +39,17 @@ public final class Input {
     /** remember the last tooltip as plain text, one line per row */
     public static void captureTooltip(List<OrderedText> lines) {
         tooltip = lines.stream().map(line -> plain(line) + "\n").collect(Collectors.joining());
+    }
+
+    /** remember text drawn in the current frame */
+    public static void captureText(OrderedText text) {
+        frame.add(plain(text));
+    }
+
+    /** make the finished frame's text the shown text */
+    public static void frameDrawn() {
+        shown = frame;
+        frame = new ArrayList<>();
     }
 
     /** remember text one of the mod's own screens failed to show */

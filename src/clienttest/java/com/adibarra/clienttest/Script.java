@@ -36,7 +36,7 @@ public final class Script {
     private int failed;
 
     /** an action retried every tick until it reports done, then a pause */
-    private record Step(String name, int after, BooleanSupplier action) {
+    private record Step(String name, int after, int limit, BooleanSupplier action) {
     }
 
     /** let the next step run */
@@ -53,7 +53,7 @@ public final class Script {
 
     /** queue an action that runs once, then waits the given ticks */
     void step(String name, int after, Runnable action) {
-        steps.add(new Step(name, after, () -> {
+        steps.add(new Step(name, after, TIMEOUT, () -> {
             action.run();
             return true;
         }));
@@ -61,7 +61,12 @@ public final class Script {
 
     /** queue a condition polled every tick until true or timed out */
     void until(String name, int after, BooleanSupplier done) {
-        steps.add(new Step(name, after, done));
+        until(name, after, TIMEOUT, done);
+    }
+
+    /** queue a condition with its own limit in ticks */
+    void until(String name, int after, int limit, BooleanSupplier done) {
+        steps.add(new Step(name, after, limit, done));
     }
 
     /** queue a new section name for the lines that follow */
@@ -113,8 +118,8 @@ public final class Script {
             check(step.name(), false, "threw " + e);
             done = true;
         }
-        if (!done && ++tries > TIMEOUT) {
-            check(step.name(), false, "gave up after " + TIMEOUT + " ticks");
+        if (!done && ++tries > step.limit()) {
+            check(step.name(), false, "gave up after " + step.limit() + " ticks");
             done = true;
         }
         if (done) {
