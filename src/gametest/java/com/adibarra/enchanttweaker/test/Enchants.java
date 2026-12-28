@@ -6,8 +6,12 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.Identifier;
 
-/** the vanilla enchantments as loaded by the running test server */
+/**
+ * the vanilla enchantments as loaded by the running test server, and one from
+ * the test datapack that its tag disables
+ */
 final class Enchants {
     private Enchants() {
         throw new IllegalStateException("Utility class. Do not instantiate.");
@@ -51,6 +55,8 @@ final class Enchants {
     static final RegistryEntry<Enchantment> SOUL_SPEED = of(Enchantments.SOUL_SPEED);
     static final RegistryEntry<Enchantment> SWEEPING_EDGE = of(Enchantments.SWEEPING_EDGE);
     static final RegistryEntry<Enchantment> SWIFT_SNEAK = of(Enchantments.SWIFT_SNEAK);
+    static final RegistryEntry<Enchantment> TAGGED = of(
+        RegistryKey.of(RegistryKeys.ENCHANTMENT, Identifier.of("enchanttweaker", "tagged")));
     static final RegistryEntry<Enchantment> THORNS = of(Enchantments.THORNS);
     static final RegistryEntry<Enchantment> UNBREAKING = of(Enchantments.UNBREAKING);
     static final RegistryEntry<Enchantment> VANISHING_CURSE = of(Enchantments.VANISHING_CURSE);
@@ -61,5 +67,10 @@ final class Enchants {
 
     static RegistryEntry<Enchantment> of(RegistryKey<Enchantment> key) {
         return registry().getOrThrow(key);
+    }
+
+    /** the vanilla enchantment a setting's name ends with */
+    static RegistryEntry<Enchantment> of(String path) {
+        return of(RegistryKey.of(RegistryKeys.ENCHANTMENT, Identifier.ofVanilla(path)));
     }
 }
