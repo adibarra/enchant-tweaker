@@ -336,7 +336,7 @@ public final class ETConfigScreen extends Screen {
         settings.setRows(rows);
         updateControls();
         if (fromTop)
-            settings.setScrollAmount(0);
+            settings.setScrollY(0);
         else
             restore(view);
     }
@@ -346,7 +346,7 @@ public final class ETConfigScreen extends Screen {
         Element focused = getFocused();
         ETConfigSettingRow row = focused == settings ? settings.getFocused() : null;
         return new View(children().indexOf(focused), row == null ? "" : row.key,
-            row == null ? 0 : Math.max(0, row.widgets.indexOf(row.getFocused())), settings.getScrollAmount());
+            row == null ? 0 : Math.max(0, row.widgets.indexOf(row.getFocused())), settings.getScrollY());
     }
 
     /**
@@ -354,7 +354,7 @@ public final class ETConfigScreen extends Screen {
      * the search field when the remembered one is gone or disabled
      */
     private void restore(View view) {
-        settings.setScrollAmount(view.scroll());
+        settings.setScrollY(view.scroll());
         if (view.child() < 0)
             return;
         Element target = children().get(view.child());
@@ -489,7 +489,7 @@ public final class ETConfigScreen extends Screen {
         panelDetails = details;
         panel.setParagraphs(details);
         if (moved)
-            panel.setScrollAmount(0);
+            panel.setScrollY(0);
     }
 
     /** title followed by the status text */

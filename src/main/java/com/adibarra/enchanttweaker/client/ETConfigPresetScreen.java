@@ -75,7 +75,7 @@ final class ETConfigPresetScreen extends Screen {
                 if (preset != selected) {
                     selected = preset;
                     updatePreview();
-                    preview.setScrollAmount(0);
+                    preview.setScrollY(0);
                 }
             }
         };

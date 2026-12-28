@@ -50,7 +50,7 @@
 
 ### Changed
 
-- Require Minecraft 1.21.3 and Java 21
+- Require Minecraft 1.21.4 and Java 21
 - New mod icon
 
 ## 1.5.0
