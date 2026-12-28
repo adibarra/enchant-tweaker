@@ -8,6 +8,7 @@
     "EntryListWidgetInvoker",
     "InputUtilMixin",
     "KeyboardInvoker",
+    "MinecraftClientMixin",
     "MouseInvoker",
     "TextFieldWidgetAccessor"
   ],
