@@ -15,12 +15,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * a queue of steps run one per client tick, writing PASS, FAIL and SKIP lines
- * to results.txt in the run directory and screenshots next to it
+ * a queue of steps run one per client tick and at most one per drawn frame,
+ * since a slow client runs several ticks between frames. it writes PASS, FAIL
+ * and SKIP lines to results.txt in the run directory and screenshots next to it
  */
-final class Script {
+public final class Script {
     private static final Logger LOGGER = LoggerFactory.getLogger("Enchant Tweaker Client Tests");
     private static final int TIMEOUT = 600;
+    private static boolean drawn = true;
 
     private final MinecraftClient client;
     private final Path results;
@@ -35,6 +37,11 @@ final class Script {
 
     /** an action retried every tick until it reports done, then a pause */
     private record Step(String name, int after, BooleanSupplier action) {
+    }
+
+    /** let the next step run */
+    public static void frameDrawn() {
+        drawn = true;
     }
 
     /** start an empty script that reports into the client's run directory */
@@ -92,9 +99,12 @@ final class Script {
             wait--;
             return false;
         }
+        if (!drawn)
+            return false;
         Step step = steps.peek();
         if (step == null)
             return true;
+        drawn = false;
         boolean done;
         try {
             done = step.action().getAsBoolean();

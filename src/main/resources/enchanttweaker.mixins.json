@@ -37,6 +37,7 @@
     "server.tweak.BowInfinityFixMixin",
     "server.tweak.DisableEnchantmentsMixin",
     "server.tweak.EnforceExistingMixin",
+    "server.tweak.EnforceExistingAttributesMixin",
     "server.tweak.DisableEnchantmentsLootMixin",
     "server.tweak.DisableEnchantmentsTradeMixin",
     "server.tweak.GodArmorMixin",

@@ -95,14 +95,6 @@ public class ADUtils {
         return highest;
     }
 
-    /** the levels of an enchantment added up across an entity's equipment */
-    public static int totalLevel(RegistryKey<Enchantment> key, LivingEntity entity) {
-        int total = 0;
-        for (EquipmentSlot slot : EquipmentSlot.values())
-            total += slotLevel(key, entity, slot);
-        return total;
-    }
-
     /** the level in one slot, or 0 when the enchantment doesn't work there */
     private static int slotLevel(RegistryKey<Enchantment> key, LivingEntity entity, EquipmentSlot slot) {
         ItemEnchantmentsComponent enchantments = entity.getEquippedStack(slot)
