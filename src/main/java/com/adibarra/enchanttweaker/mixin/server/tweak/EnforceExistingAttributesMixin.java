@@ -57,7 +57,7 @@ public abstract class EnforceExistingAttributesMixin {
                 continue;
             EnforcedAttributes.remove(self, slot, applied);
             ItemStack worn = getEquippedStack(slot);
-            if (ItemStack.areEqual(applied, worn) && self.getWorld() instanceof ServerWorld world)
+            if (ItemStack.areEqual(applied, worn) && self.getEntityWorld() instanceof ServerWorld world)
                 EnforcedAttributes.add(world, self, slot, worn);
         }
     }
