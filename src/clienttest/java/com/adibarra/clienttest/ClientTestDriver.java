@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.resource.DataConfiguration;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.GameRules;
@@ -14,13 +15,14 @@ import net.minecraft.world.level.LevelInfo;
 /**
  * drives the client tests that GameTests can't reach on 1.21.10. it covers the
  * config screen through real mouse and keyboard input in a wide and a narrow
- * window, item tooltips, creative search tab books and any installed recipe
- * viewer. run ./gradlew runClientTest, which opens a game window, makes a
- * creative world, runs every check and quits. leave the window alone while it
- * runs. results go to run/clienttest/results.txt as PASS, FAIL and SKIP lines
- * ending with a DONE line, with screenshots in run/clienttest/screenshots. the
- * task fails when a line is FAIL, the DONE line is missing or the game crashes.
- * to cover a recipe viewer, put its jar in run/clienttest/mods
+ * window, item tooltips, creative search tab books, any installed recipe
+ * viewer, anvil and grindstone screens and joining a dedicated server. run
+ * ./gradlew runClientTest, which opens a game window, makes a creative world,
+ * runs every check and quits. leave the window alone while it runs. results go
+ * to run/clienttest/results.txt as PASS, FAIL and SKIP lines ending with a DONE
+ * line, with screenshots in run/clienttest/screenshots. the task fails when a
+ * line is FAIL, the DONE line is missing or the game crashes. to cover a recipe
+ * viewer, put its jar in run/clienttest/mods
  */
 public final class ClientTestDriver implements ClientModInitializer {
     private static final int SETUP_TICKS = 20 * 180;
@@ -91,7 +93,14 @@ public final class ClientTestDriver implements ClientModInitializer {
         screen.plan(Layout.WIDE);
         screen.plan(Layout.NARROW);
         new PickerChecks(client, script, input, config).plan("world");
-        new ItemChecks(client, script, input, config).plan();
+        ItemChecks items = new ItemChecks(client, script, input, config);
+        items.plan();
+        new MenuChecks(client, script, input, command -> runAsServer(client.getServer(), command)).plan("world");
+        new ServerChecks(client, script, input, items).plan();
+    }
+
+    private static void runAsServer(MinecraftServer server, String command) {
+        server.execute(() -> server.getCommandManager().executeWithPrefix(server.getCommandSource(), command));
     }
 
     private void stop(MinecraftClient client) {
