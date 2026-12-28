@@ -81,7 +81,8 @@ final class ItemChecks {
         creative("mending", Enchantments.MENDING, 0);
     }
 
-    private void creative(String query, RegistryKey<Enchantment> enchantment, int max) {
+    /** queue searching the creative inventory for books up to a level */
+    void creative(String query, RegistryKey<Enchantment> enchantment, int max) {
         script.step("open the creative inventory", 10, () -> client.setScreen(new CreativeInventoryScreen(client.player,
             client.player.networkHandler.getEnabledFeatures(), client.options.getOperatorItemsTab().getValue())));
         script.step("search for " + query, 5, () -> {
@@ -99,7 +100,8 @@ final class ItemChecks {
         });
     }
 
-    private void tooltip(RegistryKey<Enchantment> enchantment, int level, String expected) {
+    /** queue reading a sword's tooltip for an exact line */
+    void tooltip(RegistryKey<Enchantment> enchantment, int level, String expected) {
         script.step("check tooltip " + expected, 1, () -> {
             ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
             sword.addEnchantment(entry(enchantment), level);

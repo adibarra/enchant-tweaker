@@ -131,11 +131,13 @@ tasks.named("runClientTest") {
     def config = clientTestDir.file("config/enchant-tweaker.properties").asFile
     def saves = clientTestDir.dir("saves").asFile
     def screenshots = clientTestDir.dir("screenshots").asFile
+    def server = clientTestDir.dir("server").asFile
     doFirst {
         results.delete()
         config.delete()
         saves.deleteDir()
         screenshots.deleteDir()
+        server.deleteDir()
     }
     doLast {
         def lines = results.exists() ? results.readLines("UTF-8") : []

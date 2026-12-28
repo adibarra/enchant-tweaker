@@ -56,6 +56,7 @@ import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 
 public class ETTestHelper {
@@ -91,6 +92,16 @@ public class ETTestHelper {
     static void setConfig(Map<String, String> values) {
         ETConfig.storage().setAll(values);
         ETConfig.refresh();
+    }
+
+    /** numbers every enchantment that has a setting with the prefix */
+    static Map<String, Integer> numberedKeys(String prefix, int first) {
+        Map<String, Integer> numbers = new LinkedHashMap<>();
+        for (String key : ETConfigSchema.defaults().keySet()) {
+            if (key.startsWith(prefix))
+                numbers.put(key.substring(prefix.length()), first + numbers.size());
+        }
+        return numbers;
     }
 
     static Map<String, String> snapshotConfig(String... keys) {
@@ -152,7 +163,7 @@ public class ETTestHelper {
             if (playerManager.getPlayer(player.getUuid()) == player) {
                 playerManager.remove(player);
             } else {
-                ServerWorld world = player.getWorld();
+                ServerWorld world = player.getEntityWorld();
                 if (!player.isRemoved() && !world.getPlayers(entity -> entity == player).isEmpty()) {
                     world.removePlayer(player, Entity.RemovalReason.DISCARDED);
                 }

@@ -1,5 +1,6 @@
 package com.adibarra.clienttest;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -8,6 +9,9 @@ import java.util.stream.Collectors;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.client.input.MouseInput;
 import net.minecraft.text.OrderedText;
 import org.lwjgl.glfw.GLFW;
 
@@ -22,6 +26,8 @@ public final class Input {
     public static final Set<Integer> HELD = ConcurrentHashMap.newKeySet();
     static final Set<String> INVISIBLE = ConcurrentHashMap.newKeySet();
     static volatile String tooltip = "";
+    static volatile List<String> shown = List.of();
+    private static List<String> frame = new ArrayList<>();
 
     private final MinecraftClient client;
 
@@ -33,6 +39,17 @@ public final class Input {
     /** remember the last tooltip as plain text, one line per row */
     public static void captureTooltip(List<OrderedText> lines) {
         tooltip = lines.stream().map(line -> plain(line) + "\n").collect(Collectors.joining());
+    }
+
+    /** remember text drawn in the current frame */
+    public static void captureText(OrderedText text) {
+        frame.add(plain(text));
+    }
+
+    /** make the finished frame's text the shown text */
+    public static void frameDrawn() {
+        shown = frame;
+        frame = new ArrayList<>();
     }
 
     /** remember text one of the mod's own screens failed to show */
@@ -71,12 +88,12 @@ public final class Input {
 
     /** press the left mouse button */
     void press() {
-        mouse().clienttest$button(window(), GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_PRESS, 0);
+        mouse().clienttest$button(window(), new MouseInput(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0), GLFW.GLFW_PRESS);
     }
 
     /** release the left mouse button */
     void release() {
-        mouse().clienttest$button(window(), GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_RELEASE, 0);
+        mouse().clienttest$button(window(), new MouseInput(GLFW.GLFW_MOUSE_BUTTON_LEFT, 0), GLFW.GLFW_RELEASE);
     }
 
     /** left click a point */
@@ -103,22 +120,26 @@ public final class Input {
     }
 
     private void key(int key, int modifiers) {
-        client.keyboard.onKey(window(), key, 0, GLFW.GLFW_PRESS, modifiers);
-        client.keyboard.onKey(window(), key, 0, GLFW.GLFW_RELEASE, modifiers);
+        send(key, GLFW.GLFW_PRESS, modifiers);
+        send(key, GLFW.GLFW_RELEASE, modifiers);
+    }
+
+    private void send(int key, int action, int modifiers) {
+        ((KeyboardInvoker) client.keyboard).clienttest$key(window(), action, new KeyInput(key, 0, modifiers));
     }
 
     /** press a key while holding control */
     void ctrl(int key) {
         HELD.add(GLFW.GLFW_KEY_LEFT_CONTROL);
-        client.keyboard.onKey(window(), GLFW.GLFW_KEY_LEFT_CONTROL, 0, GLFW.GLFW_PRESS, GLFW.GLFW_MOD_CONTROL);
+        send(GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_PRESS, GLFW.GLFW_MOD_CONTROL);
         key(key, GLFW.GLFW_MOD_CONTROL);
-        client.keyboard.onKey(window(), GLFW.GLFW_KEY_LEFT_CONTROL, 0, GLFW.GLFW_RELEASE, 0);
+        send(GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_RELEASE, 0);
         HELD.remove(GLFW.GLFW_KEY_LEFT_CONTROL);
     }
 
     /** type text one character at a time */
     void type(String text) {
         KeyboardInvoker keyboard = (KeyboardInvoker) client.keyboard;
-        text.codePoints().forEach(codePoint -> keyboard.clienttest$typeChar(window(), codePoint, 0));
+        text.codePoints().forEach(codePoint -> keyboard.clienttest$typeChar(window(), new CharInput(codePoint, 0)));
     }
 }

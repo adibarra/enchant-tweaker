@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import com.adibarra.clienttest.Input;
 import com.adibarra.clienttest.Script;
 
 /** tells the script when a frame has been drawn */
@@ -17,6 +18,7 @@ public abstract class MinecraftClientMixin {
         method = "render(Z)V",
         at = @At("TAIL"))
     private void clienttest$frameDrawn(CallbackInfo ci) {
+        Input.frameDrawn();
         Script.frameDrawn();
     }
 }

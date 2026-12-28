@@ -1,6 +1,7 @@
 package com.adibarra.clienttest.mixin;
 
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.Window;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -17,7 +18,7 @@ public abstract class InputUtilMixin {
         method = "isKeyPressed",
         at = @At("HEAD"),
         cancellable = true)
-    private static void clienttest$heldKeys(long handle, int key, CallbackInfoReturnable<Boolean> cir) {
+    private static void clienttest$heldKeys(Window window, int key, CallbackInfoReturnable<Boolean> cir) {
         if (Input.HELD.contains(key))
             cir.setReturnValue(true);
     }

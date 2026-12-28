@@ -13,7 +13,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.adibarra.clienttest.Input;
 
-/** records what the screen draws: its tooltip and any text without opacity */
+/**
+ * records what the screen draws: its tooltip, its text and any text without
+ * opacity
+ */
 @Mixin(DrawContext.class)
 public abstract class DrawContextMixin {
 
@@ -26,7 +29,7 @@ public abstract class DrawContextMixin {
         Input.captureTooltip(lines);
     }
 
-    /** remember text the game skips because its color has no opacity */
+    /** remember text, apart from what the game skips for having no opacity */
     @Inject(
         method = "drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/OrderedText;IIIZ)V",
         at = @At("HEAD"))
@@ -34,5 +37,7 @@ public abstract class DrawContextMixin {
         CallbackInfo ci) {
         if (color >>> 24 == 0)
             Input.captureInvisible(text);
+        else
+            Input.captureText(text);
     }
 }
