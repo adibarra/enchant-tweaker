@@ -164,6 +164,24 @@ public class EnchantCompatibilityGameTest implements ETGameTest {
     }
 
     @GameTest
+    public void godWeaponsMace(TestContext helper) {
+        ETTestHelper.setFeature("god_weapons", true);
+        ETTestHelper.assertTrue(helper, Enchantment.canBeCombined(Enchants.DENSITY, Enchants.BREACH),
+            "Density accepts Breach");
+        ETTestHelper.assertTrue(helper, Enchantment.canBeCombined(Enchants.SMITE, Enchants.DENSITY),
+            "Smite accepts Density");
+        ETTestHelper.assertTrue(helper, Enchantment.canBeCombined(Enchants.BREACH, Enchants.BANE_OF_ARTHROPODS),
+            "Breach accepts Bane of Arthropods");
+        ETTestHelper.assertFalse(helper, Enchantment.canBeCombined(Enchants.DENSITY, Enchants.DENSITY),
+            "Density must NOT accept itself");
+
+        ETTestHelper.setFeature("god_weapons", false);
+        ETTestHelper.assertFalse(helper, Enchantment.canBeCombined(Enchants.DENSITY, Enchants.BREACH),
+            "Density must not accept Breach when disabled");
+        helper.complete();
+    }
+
+    @GameTest
     public void godWeaponsRemoveConflicts(TestContext helper) {
         EnchantmentLevelEntry picked = new EnchantmentLevelEntry(Enchants.SMITE, 1);
 
