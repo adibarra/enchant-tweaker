@@ -14,7 +14,9 @@ permissions: {}
 
 jobs:
   release:
-    if: github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main'
+    if: >-
+      github.triggering_actor == github.repository_owner
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/mc/'))
     name: 🚀 Release
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -124,6 +126,7 @@ jobs:
           --target "$GITHUB_SHA"
           --title "Enchant Tweaker ${MOD}+mc${MC}"
           --notes-file build/release-notes.md
+          --latest=${{ github.ref == 'refs/heads/main' }}
           build/libs/enchanttweaker-${MOD}+mc${MC}.jar
           build/libs/enchanttweaker-${MOD}+mc${MC}-sources.jar
       - name: Report dry run
