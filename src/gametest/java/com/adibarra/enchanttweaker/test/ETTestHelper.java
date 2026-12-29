@@ -125,7 +125,7 @@ public class ETTestHelper {
         return player;
     }
 
-    private static void trackServerPlayer(TestContext helper, ServerPlayerEntity player) {
+    static void trackServerPlayer(TestContext helper, ServerPlayerEntity player) {
         synchronized (CREATED_SERVER_PLAYERS) {
             List<ServerPlayerEntity> players = CREATED_SERVER_PLAYERS.get(helper);
             if (players != null) {

@@ -5,7 +5,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentEffectContext;
 import net.minecraft.enchantment.Enchantments;
-import net.minecraft.enchantment.effect.AllOfEnchantmentEffects;
 import net.minecraft.enchantment.effect.EnchantmentEntityEffect;
 import net.minecraft.enchantment.effect.TargetedEnchantmentEffect;
 import net.minecraft.enchantment.effect.entity.ChangeItemDamageEnchantmentEffect;
@@ -13,10 +12,10 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.server.world.ServerWorld;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.EnchantmentEffects;
 import com.adibarra.utils.ADUtils;
 
 /**
@@ -38,18 +37,8 @@ public abstract class NoThornsBacklashMixin {
         TargetedEnchantmentEffect<EnchantmentEntityEffect> applied = effect;
         if (ETConfig.enabled("no_thorns_backlash") && ADUtils.is((Enchantment) (Object) this, Enchantments.THORNS))
             applied = new TargetedEnchantmentEffect<>(effect.enchanted(), effect.affected(),
-                enchanttweaker$withoutWear(effect.effect()), effect.requirements());
+                EnchantmentEffects.without(effect.effect(), ChangeItemDamageEnchantmentEffect.class),
+                effect.requirements());
         original.call(applied, world, level, context, user, source);
-    }
-
-    /** the effect without the parts that wear down the item */
-    @Unique
-    private static EnchantmentEntityEffect enchanttweaker$withoutWear(EnchantmentEntityEffect effect) {
-        if (effect instanceof ChangeItemDamageEnchantmentEffect)
-            return AllOfEnchantmentEffects.allOf(new EnchantmentEntityEffect[0]);
-        if (effect instanceof AllOfEnchantmentEffects.EntityEffects all)
-            return new AllOfEnchantmentEffects.EntityEffects(
-                all.effects().stream().filter(part -> !(part instanceof ChangeItemDamageEnchantmentEffect)).toList());
-        return effect;
     }
 }

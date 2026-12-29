@@ -180,6 +180,9 @@ Datapacks can also disable enchantments by adding them to the `enchanttweaker:di
 ### Enforce on Existing Items
 Items that already have a disabled enchantment, or a level above its maximum, act as if the enchantment is gone or at its maximum. The items themselves are not changed, so turning this off restores them. Off by default.
 
+### Free Lunge
+Normally Lunge uses hunger each time it launches you. Enabling this tweak lets it work without using any.
+
 ### God Armor
 Allow the combination of damage negation enchantments that normally can not be added together. Enabling this tweak allows you to combine the following enchantments: Protection, Blast Protection, Fire Protection, and Projectile Protection.
 
@@ -198,8 +201,14 @@ Normally you need to choose between having either Mending or Infinity. Enabling 
 ### Loyal Void Tridents
 Normally tridents enchanted with Loyalty will be lost if thrown into the void. Enabling this tweak will allow those tridents to return to the player.
 
+### Mace Weapons
+Allow the addition of some weapon enchantments that normally can not be added to maces. Enabling this tweak allows you to add the following enchantments to maces: Sharpness, Knockback, and Looting.
+
 ### Multishot Piercing
 Normally you need to choose between having either Multishot or Piercing. Enabling this tweak allows both enchantments to coexist.
+
+### No Lunge Backlash
+Normally your spear will take damage each time Lunge launches you. Enabling this tweak will prevent your spear from taking damage from the enchantment. Hitting something still wears it down.
 
 ### No Mending + Unbreaking
 Normally Mending and Unbreaking can coexist on the same item. Enabling this tweak makes them mutually exclusive.
@@ -246,6 +255,9 @@ Override max uses for individual enchantment trades with `trade_<enchantment>` k
 
 ### Book Prices
 Change what librarians charge for enchanted books with `book_price_enabled`. `book_price_multiplier` scales the vanilla price and `book_price_max` sets the most a book can cost, up to 64 emeralds. Only new trades are affected.
+
+### Librarian Books
+Choose which enchanted books librarians can sell with `librarian_books_enabled`, and list the enchantment IDs in `librarian_books` (e.g. `mending,soul_speed,swift_sneak`). You can include enchantments villagers never sell. Levels stay random, treasure books still cost double, and disabled enchantments are never sold. Only new trades are affected.
 
 </details>
 
