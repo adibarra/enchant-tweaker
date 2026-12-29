@@ -6,12 +6,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
 import net.minecraft.enchantment.Enchantments;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.loot.context.LootContext;
@@ -19,6 +21,8 @@ import net.minecraft.loot.context.LootContextParameterSet;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.function.EnchantRandomlyLootFunction;
 import net.minecraft.loot.function.LootFunction;
+import net.minecraft.loot.function.SetEnchantmentsLootFunction;
+import net.minecraft.loot.provider.number.ConstantLootNumberProvider;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
@@ -284,5 +288,46 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
             "An enchantment in #enchanttweaker:disabled should not appear in book trades");
         helper.assertTrue(Enchantments.BREACH.getMaxLevel() > 0, "Enchantments outside the tag should be unchanged");
         helper.complete();
+    }
+
+    /** trial chambers in the 1.21 preview pack and datapacks use fixed loot */
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void disableEnchantmentsCoversFixedLoot(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "false", "disable_enchantments", "mending"));
+        ItemStack enabled = fixedLoot(helper, Items.BOOK, 0);
+        helper.assertTrue(enabled.isOf(Items.ENCHANTED_BOOK) && level(enabled, Enchantments.MENDING) == 1,
+            "A fixed Mending book should be given while the feature is off");
+        ETTestHelper.setFeature("disable_enchantments_enabled", true);
+        helper.assertTrue(
+            ItemStack.areItemsAndComponentsEqual(fixedLoot(helper, Items.BOOK, 0), new ItemStack(Items.BOOK)),
+            "A book left without enchantments should become a book that stacks with other books");
+        ItemStack book = fixedLoot(helper, Items.BOOK, 3);
+        helper.assertTrue(
+            book.isOf(Items.ENCHANTED_BOOK) && level(book, Enchantments.MENDING) == 0
+                && level(book, Enchantments.UNBREAKING) == 3,
+            "Only the disabled enchantment should be gone from a fixed book");
+        ItemStack boots = fixedLoot(helper, Items.DIAMOND_BOOTS, 2);
+        helper.assertTrue(
+            boots.isOf(Items.DIAMOND_BOOTS) && level(boots, Enchantments.MENDING) == 0
+                && level(boots, Enchantments.UNBREAKING) == 2,
+            "Only the disabled enchantment should be gone from fixed gear");
+        helper.complete();
+    }
+
+    /** an item given Mending, and Unbreaking when its level is above 0 */
+    private static ItemStack fixedLoot(TestContext helper, Item item, int unbreaking) {
+        LootContextParameterSet parameters = new LootContextParameterSet.Builder(helper.getWorld())
+            .build(LootContextTypes.EMPTY);
+        LootContext context = new LootContext.Builder(parameters).random(1).build(Optional.empty());
+        SetEnchantmentsLootFunction.Builder function = new SetEnchantmentsLootFunction.Builder()
+            .enchantment(Enchantments.MENDING, ConstantLootNumberProvider.create(1));
+        if (unbreaking > 0)
+            function.enchantment(Enchantments.UNBREAKING, ConstantLootNumberProvider.create(unbreaking));
+        return function.build().apply(new ItemStack(item), context);
+    }
+
+    private static int level(ItemStack stack, Enchantment enchantment) {
+        return EnchantmentHelper.getEnchantments(stack).getLevel(enchantment);
     }
 }

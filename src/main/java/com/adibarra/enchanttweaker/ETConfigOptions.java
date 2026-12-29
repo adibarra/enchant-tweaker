@@ -138,6 +138,7 @@ final class ETConfigOptions {
         integer(options, "xp_scaling_step", 2, category, Integer.MIN_VALUE, Integer.MAX_VALUE, "XP per level",
             "xp_scaling", null);
         flag(options, "trident_weapons", false, category, "mod_enabled", null);
+        flag(options, "mace_weapons", false, category, "mod_enabled", null);
 
         category = "villager_trade_limits";
         flag(options, "villager_trade_limits", false, category, "mod_enabled", null);
@@ -151,6 +152,8 @@ final class ETConfigOptions {
         flag(options, "book_price_enabled", false, category, "mod_enabled", null);
         decimal(options, "book_price_multiplier", 1.0, category, 0, 10, "multiplier", "book_price_enabled", null);
         integer(options, "book_price_max", 64, category, 1, 64, "emeralds", "book_price_enabled", null);
+        flag(options, "librarian_books_enabled", false, category, "mod_enabled", null);
+        list(options, "librarian_books", category, "librarian_books_enabled");
 
         category = "modify_max_enchantment_levels";
         flag(options, "capmod_enabled", false, category, "mod_enabled", null);
