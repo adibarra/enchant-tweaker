@@ -1,6 +1,9 @@
 package com.adibarra.enchanttweaker.test;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.enchantment.Enchantment;
@@ -16,6 +19,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.world.GameMode;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.ETConfigSchema;
 
 public class CapmodGameTest implements ETGameTest {
 
@@ -326,5 +330,34 @@ public class CapmodGameTest implements ETGameTest {
             }
         }
         return best;
+    }
+
+    @GameTest
+    public void everyVanillaEnchantmentHasItsSettings(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("capmod_enabled", "false", "enchant_weights_enabled", "false",
+            "disable_enchantments_enabled", "false"));
+        Set<String> missing = new TreeSet<>();
+        Set<String> wrong = new TreeSet<>();
+        for (Identifier id : Enchants.registry().getIds()) {
+            if (!Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()))
+                continue;
+            String path = id.getPath();
+            for (String key : List.of(path, "trade_" + path, "weight_" + path)) {
+                if (!ETConfigSchema.defaults().containsKey(key))
+                    missing.add(key);
+            }
+            if (!missing.isEmpty())
+                continue;
+            Enchantment enchantment = Enchants.of(path).value();
+            if (!ETConfigSchema.descriptionOf(path).arguments().contains(enchantment.getMaxLevel()))
+                wrong.add(path + " maximum is " + enchantment.getMaxLevel());
+            if (!ETConfigSchema.descriptionOf("weight_" + path).arguments().contains(enchantment.getWeight()))
+                wrong.add(path + " weight is " + enchantment.getWeight());
+        }
+
+        ETTestHelper.assertTrue(helper, missing.isEmpty(),
+            "every vanilla enchantment needs its settings, missing " + missing);
+        ETTestHelper.assertTrue(helper, wrong.isEmpty(), "descriptions must state the vanilla values, but " + wrong);
+        helper.complete();
     }
 }
