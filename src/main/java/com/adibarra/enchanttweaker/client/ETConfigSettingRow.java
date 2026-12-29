@@ -84,8 +84,8 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
             screen.requestRefresh();
         }, supplier -> resetHint) {
             @Override
-            protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-                super.renderWidget(context, mouseX, mouseY, delta);
+            protected void drawIcon(DrawContext context, int mouseX, int mouseY, float delta) {
+                drawButton(context);
                 context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, active ? RESET : RESET_DISABLED, getX() + 4,
                     getY() + 3, 12, 14);
             }

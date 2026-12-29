@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.CommandOutput;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -292,7 +293,7 @@ public class CommandsGameTest {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
         ServerCommandSource playerSource = player.getCommandSource();
 
-        ETTestHelper.assertTrue(helper, !playerSource.hasPermissionLevel(2),
+        ETTestHelper.assertTrue(helper, !CommandManager.GAMEMASTERS_CHECK.allows(playerSource.getPermissions()),
             "mock player should be below permission level 2");
 
         boolean denied = false;

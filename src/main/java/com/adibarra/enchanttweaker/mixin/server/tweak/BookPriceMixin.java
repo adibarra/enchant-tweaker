@@ -19,11 +19,11 @@ public abstract class BookPriceMixin {
      * check
      */
     @ModifyVariable(
-        method = "create(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/random/Random;)Lnet/minecraft/village/TradeOffer;",
+        method = "create(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/random/Random;)Lnet/minecraft/village/TradeOffer;",
         at = @At(
             value = "LOAD",
             ordinal = 1),
-        index = 4)
+        index = 5)
     private int enchanttweaker$bookPrice$scale(int price) {
         if (!ETConfig.enabled("book_price_enabled"))
             return price;

@@ -132,10 +132,10 @@ public final class ETConfigScreen extends Screen {
         });
         filter = addDrawableChild(CyclingButtonWidget
             .<Filter>builder(value -> uiText("filter.count", uiText("filter." + id(value)),
-                model.count(model.currentCategory(), value)))
-            .values(Filter.values()).initially(model.filter()).omitKeyText()
-            .tooltip(value -> Tooltip.of(uiText("filter.hint." + id(value)))).build(left + searchWidth + 4, 28,
-                contentWidth - searchWidth - 4, 20, uiText("filter"), (button, value) -> {
+                model.count(model.currentCategory(), value)), model.filter())
+            .values(Filter.values()).omitKeyText().tooltip(value -> Tooltip.of(uiText("filter.hint." + id(value))))
+            .build(left + searchWidth + 4, 28, contentWidth - searchWidth - 4, 20, uiText("filter"),
+                (button, value) -> {
                     model.setFilter(value);
                     refreshRows(true);
                 }));
@@ -169,10 +169,10 @@ public final class ETConfigScreen extends Screen {
         int x = left;
         scope = null;
         if (scoped) {
-            scope = addDrawableChild(
-                CyclingButtonWidget.<Boolean>builder(world -> uiText(world ? "scope.world" : "scope.global"))
-                    .values(false, true).initially(ETConfig.worldSettings()).omitKeyText()
-                    .build(left, height - 28, bottomWidth, 20, uiText("scope"), (button, world) -> switchScope(world)));
+            scope = addDrawableChild(CyclingButtonWidget
+                .<Boolean>builder(world -> uiText(world ? "scope.world" : "scope.global"), ETConfig.worldSettings())
+                .values(false, true).omitKeyText()
+                .build(left, height - 28, bottomWidth, 20, uiText("scope"), (button, world) -> switchScope(world)));
             x += bottomWidth + 4;
         }
         button("cancel", x, height - 28, bottomWidth, this::close);

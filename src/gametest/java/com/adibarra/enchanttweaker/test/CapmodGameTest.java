@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.command.permission.LeveledPermissionPredicate;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
@@ -292,13 +293,15 @@ public class CapmodGameTest implements ETGameTest {
         player.getInventory().setStack(0, sword);
         player.getInventory().setSelectedSlot(0);
         MinecraftServer server = helper.getWorld().getServer();
-        server.getCommandManager().parseAndExecute(player.getCommandSource().withLevel(4),
+        server.getCommandManager().parseAndExecute(
+            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
             "enchant @s minecraft:sharpness 11");
         int overCap = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
         ETTestHelper.assertTrue(helper, overCap == 0,
             "Sharpness 11 exceeds the raised cap of 10 and must be rejected (got " + overCap + ")");
 
-        server.getCommandManager().parseAndExecute(player.getCommandSource().withLevel(4),
+        server.getCommandManager().parseAndExecute(
+            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
             "enchant @s minecraft:sharpness 10");
         int atCap = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
         ETTestHelper.assertTrue(helper, atCap == 10,
@@ -313,7 +316,8 @@ public class CapmodGameTest implements ETGameTest {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
         player.getInventory().setStack(0, new ItemStack(Items.NETHERITE_SWORD));
         player.getInventory().setSelectedSlot(0);
-        helper.getWorld().getServer().getCommandManager().parseAndExecute(player.getCommandSource().withLevel(4),
+        helper.getWorld().getServer().getCommandManager().parseAndExecute(
+            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
             "enchant @s minecraft:sharpness 255");
         int level = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
         ETTestHelper.assertTrue(helper, level == 255,

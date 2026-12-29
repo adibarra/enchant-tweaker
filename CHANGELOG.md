@@ -4,7 +4,7 @@
 
 ### Added
 
-- Add maximum level, rarity, and villager trade settings for Density, Breach, and Wind Burst
+- Add maximum level, rarity, and villager trade settings for Density, Breach, Wind Burst, and Lunge
 
 ### Fixed
 
@@ -60,7 +60,7 @@
 
 ### Changed
 
-- Require Minecraft 1.21.10 and Java 21
+- Require Minecraft 1.21.11 and Java 21
 - New mod icon
 
 ## 1.5.0

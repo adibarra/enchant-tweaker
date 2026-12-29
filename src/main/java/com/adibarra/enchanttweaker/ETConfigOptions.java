@@ -33,17 +33,17 @@ final class ETConfigOptions {
         new EnchantmentOption("breach", 4, 2), new EnchantmentOption("density", 5, 5),
         new EnchantmentOption("fire_aspect", 2, 2), new EnchantmentOption("impaling", 5, 2),
         new EnchantmentOption("knockback", 2, 5), new EnchantmentOption("looting", 3, 2),
-        new EnchantmentOption("sharpness", 5, 10), new EnchantmentOption("smite", 5, 5),
-        new EnchantmentOption("sweeping_edge", 3, 2), new EnchantmentOption("wind_burst", 3, 2),
-        new EnchantmentOption("channeling", 1, 1), new EnchantmentOption("flame", 1, 2),
-        new EnchantmentOption("infinity", 1, 1), new EnchantmentOption("loyalty", 3, 5),
-        new EnchantmentOption("multishot", 1, 2), new EnchantmentOption("piercing", 4, 10),
-        new EnchantmentOption("power", 5, 10), new EnchantmentOption("punch", 2, 2),
-        new EnchantmentOption("quick_charge", 3, 5), new EnchantmentOption("riptide", 3, 2),
-        new EnchantmentOption("efficiency", 5, 10), new EnchantmentOption("fortune", 3, 2),
-        new EnchantmentOption("lure", 3, 2), new EnchantmentOption("luck_of_the_sea", 3, 2),
-        new EnchantmentOption("mending", 1, 2), new EnchantmentOption("silk_touch", 1, 1),
-        new EnchantmentOption("unbreaking", 3, 5));
+        new EnchantmentOption("lunge", 3, 5), new EnchantmentOption("sharpness", 5, 10),
+        new EnchantmentOption("smite", 5, 5), new EnchantmentOption("sweeping_edge", 3, 2),
+        new EnchantmentOption("wind_burst", 3, 2), new EnchantmentOption("channeling", 1, 1),
+        new EnchantmentOption("flame", 1, 2), new EnchantmentOption("infinity", 1, 1),
+        new EnchantmentOption("loyalty", 3, 5), new EnchantmentOption("multishot", 1, 2),
+        new EnchantmentOption("piercing", 4, 10), new EnchantmentOption("power", 5, 10),
+        new EnchantmentOption("punch", 2, 2), new EnchantmentOption("quick_charge", 3, 5),
+        new EnchantmentOption("riptide", 3, 2), new EnchantmentOption("efficiency", 5, 10),
+        new EnchantmentOption("fortune", 3, 2), new EnchantmentOption("lure", 3, 2),
+        new EnchantmentOption("luck_of_the_sea", 3, 2), new EnchantmentOption("mending", 1, 2),
+        new EnchantmentOption("silk_touch", 1, 1), new EnchantmentOption("unbreaking", 3, 5));
 
     private ETConfigOptions() {
     }

@@ -26,7 +26,7 @@ public abstract class DisableEnchantmentsTradeMixin {
 
     /** picks again among the enabled enchantments when a disabled one comes up */
     @WrapOperation(
-        method = "create(Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/random/Random;)Lnet/minecraft/village/TradeOffer;",
+        method = "create(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/random/Random;)Lnet/minecraft/village/TradeOffer;",
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/registry/Registry;getRandomEntry(Lnet/minecraft/registry/tag/TagKey;Lnet/minecraft/util/math/random/Random;)Ljava/util/Optional;"))

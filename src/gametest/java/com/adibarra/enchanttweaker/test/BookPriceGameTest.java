@@ -11,6 +11,7 @@ import net.minecraft.item.Items;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.random.Random;
@@ -137,7 +138,7 @@ public class BookPriceGameTest implements ETGameTest {
         Entity anchor = helper.createMockPlayer(GameMode.SURVIVAL);
         int[] prices = new int[SEEDS];
         for (int seed = 0; seed < SEEDS; seed++) {
-            TradeOffer offer = factory.create(anchor, Random.create(seed));
+            TradeOffer offer = factory.create((ServerWorld) anchor.getEntityWorld(), anchor, Random.create(seed));
             ETTestHelper.assertTrue(helper,
                 EnchantmentHelper.getEnchantments(offer.getSellItem()).getLevel(enchantment) == level,
                 "The factory should sell the requested enchantment at level " + level);

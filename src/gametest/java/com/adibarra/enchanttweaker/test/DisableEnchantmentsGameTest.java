@@ -20,6 +20,7 @@ import net.minecraft.loot.function.EnchantRandomlyLootFunction;
 import net.minecraft.loot.function.LootFunction;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.EnchantmentTags;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.MerchantInventory;
@@ -199,7 +200,8 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         Entity anchor = helper.createMockPlayer(GameMode.SURVIVAL);
         Random random = Random.create(0L);
         TradeOffers.Factory factory = new TradeOffers.EnchantBookFactory(1, EnchantmentTags.TRADEABLE);
-        return IntStream.range(0, 500).mapToObj(i -> factory.create(anchor, random)).toList();
+        return IntStream.range(0, 500)
+            .mapToObj(i -> factory.create((ServerWorld) anchor.getEntityWorld(), anchor, random)).toList();
     }
 
     @GameTest

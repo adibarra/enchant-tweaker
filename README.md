@@ -12,7 +12,7 @@
 
 
 # Enchant Tweaker
-Tweak many enchantment related mechanics while keeping the vanilla feel. Currently contains 199 configuration options.
+Tweak many enchantment related mechanics while keeping the vanilla feel. Currently contains 202 configuration options.
 
 
 
