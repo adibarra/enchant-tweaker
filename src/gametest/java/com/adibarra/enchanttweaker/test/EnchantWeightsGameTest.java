@@ -7,53 +7,53 @@ import java.util.Map;
 import java.util.Optional;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.EnchantmentLevelEntry;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.loot.context.LootContext;
-import net.minecraft.loot.context.LootContextTypes;
-import net.minecraft.loot.context.LootWorldContext;
-import net.minecraft.loot.function.EnchantRandomlyLootFunction;
-import net.minecraft.loot.function.LootFunction;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.EnchantmentTags;
-import net.minecraft.test.TestContext;
-import net.minecraft.util.math.random.Random;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.functions.EnchantRandomlyFunction;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 
 public class EnchantWeightsGameTest implements ETGameTest {
     private static final int ROLLS = 200;
 
     /** seeded level 30 enchanting table rolls on a diamond sword */
-    private static List<List<EnchantmentLevelEntry>> tableRolls(TestContext helper) {
-        List<List<EnchantmentLevelEntry>> rolls = new ArrayList<>();
+    private static List<List<EnchantmentInstance>> tableRolls(GameTestHelper helper) {
+        List<List<EnchantmentInstance>> rolls = new ArrayList<>();
         for (int seed = 0; seed < ROLLS; seed++)
-            rolls.add(EnchantmentHelper.generateEnchantments(Random.create(seed), new ItemStack(Items.DIAMOND_SWORD),
-                30, Enchants.registry().getOptional(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow().stream()));
+            rolls.add(EnchantmentHelper.selectEnchantment(RandomSource.create(seed), new ItemStack(Items.DIAMOND_SWORD),
+                30, Enchants.registry().get(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow().stream()));
         return rolls;
     }
 
     /** the rolls as enchantment ids and levels, so two runs can be compared */
-    private static List<List<String>> describe(List<List<EnchantmentLevelEntry>> rolls) {
-        return rolls.stream()
-            .map(roll -> roll.stream().map(entry -> entry.enchantment().getIdAsString() + " " + entry.level()).toList())
+    private static List<List<String>> describe(List<List<EnchantmentInstance>> rolls) {
+        return rolls.stream().map(
+            roll -> roll.stream().map(entry -> entry.enchantment().getRegisteredName() + " " + entry.level()).toList())
             .toList();
     }
 
     /** how many rolls include the enchantment */
-    private static long count(List<List<EnchantmentLevelEntry>> rolls, RegistryEntry<Enchantment> enchantment) {
+    private static long count(List<List<EnchantmentInstance>> rolls, Holder<Enchantment> enchantment) {
         return rolls.stream().filter(roll -> ETTestHelper.containsEnchant(roll, enchantment)).count();
     }
 
     @GameTest
-    public void weightsChangeTableRolls(TestContext helper) {
+    public void weightsChangeTableRolls(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("enchant_weights_enabled", "false", "disable_enchantments_enabled", "false",
             "capmod_enabled", "false"));
-        List<List<EnchantmentLevelEntry>> vanilla = tableRolls(helper);
+        List<List<EnchantmentInstance>> vanilla = tableRolls(helper);
         ETTestHelper
             .setConfig(Map.of("enchant_weights_enabled", "true", "weight_unbreaking", "0", "weight_sharpness", "100"));
-        List<List<EnchantmentLevelEntry>> weighted = tableRolls(helper);
+        List<List<EnchantmentInstance>> weighted = tableRolls(helper);
 
         ETTestHelper.assertTrue(helper, count(vanilla, Enchants.UNBREAKING) > 0,
             "vanilla rolls on a diamond sword must include Unbreaking sometimes");
@@ -63,11 +63,11 @@ public class EnchantWeightsGameTest implements ETGameTest {
             count(weighted, Enchants.SHARPNESS) >= count(vanilla, Enchants.SHARPNESS) * 3 / 2,
             "weight 100 must make Sharpness far more common than vanilla, got " + count(weighted, Enchants.SHARPNESS)
                 + " against " + count(vanilla, Enchants.SHARPNESS));
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void minusOneKeepsVanillaWeight(TestContext helper) {
+    public void minusOneKeepsVanillaWeight(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("enchant_weights_enabled", "false", "disable_enchantments_enabled", "false",
             "capmod_enabled", "false"));
         List<List<String>> vanilla = describe(tableRolls(helper));
@@ -79,11 +79,11 @@ public class EnchantWeightsGameTest implements ETGameTest {
             "-1 must keep the vanilla weights of 10 and 5");
         ETTestHelper.assertTrue(helper, describe(tableRolls(helper)).equals(vanilla),
             "-1 must give the same seeded rolls as vanilla");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void switchOffKeepsVanillaWeight(TestContext helper) {
+    public void switchOffKeepsVanillaWeight(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("enchant_weights_enabled", "false", "weight_unbreaking", "0", "weight_sharpness",
             "100", "disable_enchantments_enabled", "false", "capmod_enabled", "false"));
 
@@ -92,40 +92,41 @@ public class EnchantWeightsGameTest implements ETGameTest {
             "saved weights must not apply while the switch is off");
         ETTestHelper.assertTrue(helper, count(tableRolls(helper), Enchants.UNBREAKING) > 0,
             "Unbreaking must still roll while the switch is off");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void disabledEnchantmentsIgnoreWeight(TestContext helper) {
+    public void disabledEnchantmentsIgnoreWeight(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("enchant_weights_enabled", "true", "weight_sharpness", "100",
             "disable_enchantments_enabled", "true", "disable_enchantments", "sharpness", "capmod_enabled", "false"));
 
         ETTestHelper.assertTrue(helper, count(tableRolls(helper), Enchants.SHARPNESS) == 0,
             "a disabled enchantment must never roll however high its weight is");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void zeroWeightStillComesFromEvenLoot(TestContext helper) {
+    public void zeroWeightStillComesFromEvenLoot(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("enchant_weights_enabled", "true", "weight_unbreaking", "0",
             "disable_enchantments_enabled", "false", "capmod_enabled", "false"));
-        LootWorldContext parameters = new LootWorldContext.Builder(helper.getWorld()).build(LootContextTypes.EMPTY);
-        LootFunction function = EnchantRandomlyLootFunction.create().build();
+        LootParams parameters = new LootParams.Builder(helper.getLevel()).create(LootContextParamSets.EMPTY);
+        LootItemFunction function = EnchantRandomlyFunction.randomEnchantment().build();
         int unbreaking = 0;
         for (int seed = 0; seed < ROLLS; seed++) {
-            LootContext context = new LootContext.Builder(parameters).random(seed).build(Optional.empty());
+            LootContext context = new LootContext.Builder(parameters).withOptionalRandomSeed(seed)
+                .create(Optional.empty());
             ItemStack result = function.apply(new ItemStack(Items.DIAMOND_SWORD), context);
-            if (EnchantmentHelper.getLevel(Enchants.UNBREAKING, result) > 0)
+            if (EnchantmentHelper.getItemEnchantmentLevel(Enchants.UNBREAKING, result) > 0)
                 unbreaking++;
         }
 
         ETTestHelper.assertTrue(helper, unbreaking > 0,
             "weight 0 must not keep Unbreaking out of loot that picks evenly");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void everyWeightKeyChangesItsOwnEnchantment(TestContext helper) {
+    public void everyWeightKeyChangesItsOwnEnchantment(GameTestHelper helper) {
         Map<String, Integer> weights = ETTestHelper.numberedKeys("weight_", 11);
         Map<String, String> config = new HashMap<>(Map.of("enchant_weights_enabled", "true"));
         weights.forEach((id, weight) -> config.put("weight_" + id, String.valueOf(weight)));
@@ -136,6 +137,6 @@ public class EnchantWeightsGameTest implements ETGameTest {
             ETTestHelper.assertTrue(helper, actual == weight,
                 "weight_" + id + "=" + weight + " must set that enchantment's weight (got " + actual + ")");
         });
-        helper.complete();
+        helper.succeed();
     }
 }

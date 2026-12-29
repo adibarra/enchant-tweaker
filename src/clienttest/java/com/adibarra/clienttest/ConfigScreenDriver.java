@@ -11,23 +11,23 @@ import java.util.List;
 import java.util.Properties;
 import java.util.stream.IntStream;
 
+import com.mojang.blaze3d.platform.Window;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.EntryListWidget;
-import net.minecraft.client.gui.widget.TabButtonWidget;
-import net.minecraft.client.gui.widget.TabNavigationWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.util.Window;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
-import net.minecraft.util.Language;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractSelectionList;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.TabButton;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
-import com.adibarra.clienttest.mixin.EntryListWidgetInvoker;
-import com.adibarra.clienttest.mixin.TextFieldWidgetAccessor;
+import com.adibarra.clienttest.mixin.EditBoxAccessor;
+import com.adibarra.clienttest.mixin.SelectionListInvoker;
 import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.client.ETConfigScreen;
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel;
@@ -40,13 +40,13 @@ final class ConfigScreenDriver {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("enchant-tweaker.properties");
     private static final int RED = 0xFFFF5555;
 
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final Script script;
     private final Input input;
     private ETConfigScreen opened;
 
     /** drive config screens on the client with the given input */
-    ConfigScreenDriver(MinecraftClient client, Script script, Input input) {
+    ConfigScreenDriver(Minecraft client, Script script, Input input) {
         this.client = client;
         this.script = script;
         this.input = input;
@@ -74,12 +74,12 @@ final class ConfigScreenDriver {
 
     /** a setting's name in the current language */
     static String name(String key) {
-        return ETConfigSchema.option(key).name().resolve(Language.getInstance()::get);
+        return ETConfigSchema.option(key).name().resolve(Language.getInstance()::getOrDefault);
     }
 
     /** the english text of one of the mod's screen labels */
     static String text(String key) {
-        return Text.translatable("config.enchanttweaker." + key).getString();
+        return Component.translatable("config.enchanttweaker." + key).getString();
     }
 
     /** a value in the saved config file, or null when the key is missing */
@@ -115,7 +115,7 @@ final class ConfigScreenDriver {
 
     /** the open config screen */
     ETConfigScreen screen() {
-        return (ETConfigScreen) client.currentScreen;
+        return (ETConfigScreen) client.screen;
     }
 
     /** the draft behind the open config screen */
@@ -139,22 +139,22 @@ final class ConfigScreenDriver {
     }
 
     /** the settings list */
-    EntryListWidget<?> list() {
-        return (EntryListWidget<?>) read(screen(), "settings");
+    AbstractSelectionList<?> list() {
+        return (AbstractSelectionList<?>) read(screen(), "settings");
     }
 
     /** the tab buttons, all first and then one per category */
-    List<TabButtonWidget> tabs() {
-        TabNavigationWidget navigation = (TabNavigationWidget) read(screen(), "tabs");
-        return navigation.children().stream().map(TabButtonWidget.class::cast).toList();
+    List<TabButton> tabs() {
+        TabNavigationBar navigation = (TabNavigationBar) read(screen(), "tabs");
+        return navigation.children().stream().map(TabButton.class::cast).toList();
     }
 
     /** whether exactly one tab is selected and the list shows its settings */
     boolean onTab(int tab) {
         String category = category(tab);
-        List<TabButtonWidget> tabs = tabs();
+        List<TabButton> tabs = tabs();
         List<String> keys = rowKeys();
-        boolean current = IntStream.range(0, tabs.size()).allMatch(i -> tabs.get(i).isCurrentTab() == (i == tab));
+        boolean current = IntStream.range(0, tabs.size()).allMatch(i -> tabs.get(i).isSelected() == (i == tab));
         boolean listed = !keys.isEmpty() && keys.stream().allMatch(key -> inCategory(key, category));
         return current && listed && model().currentCategory().equals(category);
     }
@@ -165,15 +165,14 @@ final class ConfigScreenDriver {
 
     /** the selected category, selected tabs and number of rows */
     String tabState() {
-        List<TabButtonWidget> tabs = tabs();
-        List<Integer> selected = IntStream.range(0, tabs.size()).filter(i -> tabs.get(i).isCurrentTab()).boxed()
-            .toList();
+        List<TabButton> tabs = tabs();
+        List<Integer> selected = IntStream.range(0, tabs.size()).filter(i -> tabs.get(i).isSelected()).boxed().toList();
         return "category '" + model().currentCategory() + "' selected tabs " + selected + " rows " + rowKeys().size();
     }
 
     /** the tabs whose label ends with the unsaved changes dot */
     List<Integer> dottedTabs() {
-        List<TabButtonWidget> tabs = tabs();
+        List<TabButton> tabs = tabs();
         return IntStream.range(0, tabs.size()).filter(i -> tabs.get(i).getMessage().getString().endsWith("•")).boxed()
             .toList();
     }
@@ -185,70 +184,70 @@ final class ConfigScreenDriver {
 
     /** a row's editor in slot 0 or its reset button in slot 1 */
     @SuppressWarnings("unchecked")
-    ClickableWidget widget(String key, int slot) {
+    AbstractWidget widget(String key, int slot) {
         Object row = list().children().get(rowKeys().indexOf(key));
-        return ((List<ClickableWidget>) read(row, "widgets")).get(slot);
+        return ((List<AbstractWidget>) read(row, "widgets")).get(slot);
     }
 
     /** a row's top edge, worked out the same way the list draws it */
     int rowTop(String key) {
-        return ((EntryListWidgetInvoker) list()).clienttest$rowTop(rowKeys().indexOf(key));
+        return ((SelectionListInvoker) list()).clienttest$rowTop(rowKeys().indexOf(key));
     }
 
     /** a row's editor left edge, worked out the same way the row draws it */
     int editorX(String key) {
-        EntryListWidget<?> list = list();
+        AbstractSelectionList<?> list = list();
         return list.getRowLeft() + list.getRowWidth() - 24 - widget(key, 0).getWidth();
     }
 
     /** a row's text field */
-    TextFieldWidget textField(String key) {
-        return (TextFieldWidget) widget(key, 0);
+    EditBox textField(String key) {
+        return (EditBox) widget(key, 0);
     }
 
     /** whether a row's text field shows its text in red */
     boolean red(String key) {
-        return ((TextFieldWidgetAccessor) textField(key)).clienttest$editableColor() == RED;
+        return ((EditBoxAccessor) textField(key)).clienttest$editableColor() == RED;
     }
 
     /** a row's text field contents, colour, focus and draft value */
     String fieldState(String key) {
-        TextFieldWidget field = textField(key);
-        return "text '" + field.getText() + "' red " + red(key) + " focused " + field.isFocused() + " draft "
+        EditBox field = textField(key);
+        return "text '" + field.getValue() + "' red " + red(key) + " focused " + field.isFocused() + " draft "
             + value(key);
     }
 
     /** the button on the open screen labelled by a translation key */
-    ButtonWidget button(String translationKey) {
-        for (Element element : client.currentScreen.children()) {
-            if (element instanceof ButtonWidget button && translationKey.equals(translationKey(button)))
+    Button button(String translationKey) {
+        for (GuiEventListener element : client.screen.children()) {
+            if (element instanceof Button button && translationKey.equals(translationKey(button)))
                 return button;
         }
-        throw new IllegalStateException("no " + translationKey + " button on " + describe(client.currentScreen));
+        throw new IllegalStateException("no " + translationKey + " button on " + describe(client.screen));
     }
 
-    private static String translationKey(ButtonWidget button) {
-        return button.getMessage().getContent() instanceof TranslatableTextContent text ? text.getKey() : "";
+    private static String translationKey(Button button) {
+        return button.getMessage().getContents() instanceof TranslatableContents text ? text.getKey() : "";
     }
 
     /** the window and scaled screen size */
     String window() {
         Window window = client.getWindow();
-        return "window " + window.getWidth() + "x" + window.getHeight() + " scaled " + window.getScaledWidth() + "x"
-            + window.getScaledHeight();
+        return "window " + window.getScreenWidth() + "x" + window.getScreenHeight() + " scaled "
+            + window.getGuiScaledWidth() + "x" + window.getGuiScaledHeight();
     }
 
     /** widgets that leave the screen or overlap another widget */
     List<String> layoutProblems() {
         Screen screen = screen();
-        List<ClickableWidget> widgets = screen.children().stream().filter(ClickableWidget.class::isInstance)
-            .map(ClickableWidget.class::cast).filter(widget -> widget.visible).toList();
+        List<AbstractWidget> widgets = screen.children().stream().filter(AbstractWidget.class::isInstance)
+            .map(AbstractWidget.class::cast).filter(widget -> widget.visible).toList();
         List<String> problems = new ArrayList<>();
         for (int i = 0; i < widgets.size(); i++) {
-            ClickableWidget a = widgets.get(i);
+            AbstractWidget a = widgets.get(i);
             if (a.getX() < 0 || a.getY() < 0 || a.getRight() > screen.width || a.getBottom() > screen.height)
                 problems.add(describe(a) + " is off screen");
-            for (ClickableWidget b : widgets.subList(i + 1, widgets.size())) {
+            for (AbstractWidget b : widgets.subList(i + 1, widgets.size())) {
                 if (a.getX() < b.getRight() && b.getX() < a.getRight() && a.getY() < b.getBottom()
                     && b.getY() < a.getBottom())
                     problems.add(describe(a) + " overlaps " + describe(b));
@@ -262,7 +261,7 @@ final class ConfigScreenDriver {
         if (element == null)
             return "nothing";
         String name = element.getClass().getSimpleName();
-        if (element instanceof ClickableWidget widget)
+        if (element instanceof AbstractWidget widget)
             return name + " '" + widget.getMessage().getString() + "' at " + widget.getX() + "," + widget.getY();
         return name;
     }
@@ -302,7 +301,7 @@ final class ConfigScreenDriver {
 
     /** click a row's reset button */
     void clickReset(String key) {
-        EntryListWidget<?> list = list();
+        AbstractSelectionList<?> list = list();
         input.click(list.getRowLeft() + list.getRowWidth() - 10, rowTop(key) + 10);
     }
 
@@ -314,13 +313,13 @@ final class ConfigScreenDriver {
     private boolean shown(String key) {
         if (!rowKeys().contains(key))
             throw new IllegalStateException(key + " is not listed");
-        EntryListWidget<?> list = list();
+        AbstractSelectionList<?> list = list();
         int top = rowTop(key);
         return top >= list.getY() && top + 20 <= list.getBottom();
     }
 
     private void scrollToward(String key) {
-        EntryListWidget<?> list = list();
+        AbstractSelectionList<?> list = list();
         double amount = rowTop(key) < list.getY() ? 1 : -1;
         input.scroll(list.getX() + list.getWidth() / 2.0, list.getY() + list.getHeight() / 2.0, amount);
     }

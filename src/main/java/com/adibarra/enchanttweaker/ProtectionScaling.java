@@ -1,12 +1,12 @@
 package com.adibarra.enchanttweaker;
 
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.item.enchantment.Enchantment;
 
 /** separates a protection enchantment from the attribute it changes */
 public final class ProtectionScaling {
@@ -25,16 +25,16 @@ public final class ProtectionScaling {
      *            the enchantment to leave out
      * @return the value from every other source
      */
-    public static double valueWithout(LivingEntity entity, RegistryEntry<EntityAttribute> attribute,
-        RegistryKey<Enchantment> enchantment) {
-        EntityAttributeInstance current = entity.getAttributeInstance(attribute);
-        EntityAttributeInstance others = new EntityAttributeInstance(attribute, instance -> {
+    public static double valueWithout(LivingEntity entity, Holder<Attribute> attribute,
+        ResourceKey<Enchantment> enchantment) {
+        AttributeInstance current = entity.getAttribute(attribute);
+        AttributeInstance others = new AttributeInstance(attribute, instance -> {
         });
         others.setBaseValue(current.getBaseValue());
-        String prefix = "enchantment." + enchantment.getValue().getPath() + "/";
-        for (EntityAttributeModifier modifier : current.getModifiers()) {
+        String prefix = "enchantment." + enchantment.identifier().getPath() + "/";
+        for (AttributeModifier modifier : current.getModifiers()) {
             if (!modifier.id().getPath().startsWith(prefix))
-                others.addTemporaryModifier(modifier);
+                others.addTransientModifier(modifier);
         }
         return others.getValue();
     }

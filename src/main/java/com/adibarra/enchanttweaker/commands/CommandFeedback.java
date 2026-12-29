@@ -3,13 +3,13 @@ package com.adibarra.enchanttweaker.commands;
 import java.util.List;
 import java.util.Locale;
 
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.text.ClickEvent;
-import net.minecraft.text.HoverEvent;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.Style;
 
 import com.adibarra.enchanttweaker.ETCommands;
 import com.adibarra.enchanttweaker.EnchantTweaker;
@@ -28,9 +28,10 @@ public final class CommandFeedback {
      *            the message parts in order
      * @return the prefixed message
      */
-    public static MutableText message(List<Text> parts) {
-        MutableText out = Text.empty().append(Text.literal(EnchantTweaker.PREFIX).formatted(Formatting.GREEN));
-        for (Text part : parts)
+    public static MutableComponent message(List<Component> parts) {
+        MutableComponent out = Component.empty()
+            .append(Component.literal(EnchantTweaker.PREFIX).withStyle(ChatFormatting.GREEN));
+        for (Component part : parts)
             out.append(part);
         return out;
     }
@@ -43,9 +44,9 @@ public final class CommandFeedback {
      * @param parts
      *            the message parts in order
      */
-    public static void feedback(ServerCommandSource source, List<Text> parts) {
-        MutableText out = message(parts);
-        source.sendFeedback(() -> out, false);
+    public static void feedback(CommandSourceStack source, List<Component> parts) {
+        MutableComponent out = message(parts);
+        source.sendSuccess(() -> out, false);
     }
 
     /**
@@ -56,7 +57,7 @@ public final class CommandFeedback {
      * @param parts
      *            the message parts in order
      */
-    public static void feedback(ServerCommandSource source, Text... parts) {
+    public static void feedback(CommandSourceStack source, Component... parts) {
         feedback(source, List.of(parts));
     }
 
@@ -68,8 +69,8 @@ public final class CommandFeedback {
      * @param parts
      *            the message parts in order
      */
-    public static void error(ServerCommandSource source, Text... parts) {
-        source.sendError(message(List.of(parts)));
+    public static void error(CommandSourceStack source, Component... parts) {
+        source.sendFailure(message(List.of(parts)));
     }
 
     /**
@@ -79,11 +80,11 @@ public final class CommandFeedback {
      *            the text after `/et `
      * @return the link text
      */
-    public static MutableText commandLink(String args) {
+    public static MutableComponent commandLink(String args) {
         String cmd = "/" + ETCommands.BASE_CMD + " " + args;
-        return Text.literal(cmd)
-            .setStyle(Style.EMPTY.withColor(Formatting.AQUA).withClickEvent(new ClickEvent.RunCommand(cmd))
-                .withHoverEvent(new HoverEvent.ShowText(Text.literal("Click to run " + cmd))));
+        return Component.literal(cmd)
+            .setStyle(Style.EMPTY.withColor(ChatFormatting.AQUA).withClickEvent(new ClickEvent.RunCommand(cmd))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal("Click to run " + cmd))));
     }
 
     /**
@@ -93,13 +94,13 @@ public final class CommandFeedback {
      *            the value to show
      * @return the colored value
      */
-    public static MutableText value(String value) {
+    public static MutableComponent value(String value) {
         if (value.isEmpty())
-            return Text.literal("(empty)").formatted(Formatting.DARK_GRAY);
-        return Text.literal(value).formatted(switch (value.toLowerCase(Locale.ROOT)) {
-            case "true" -> Formatting.GREEN;
-            case "false" -> Formatting.RED;
-            default -> isNumber(value) ? Formatting.BLUE : Formatting.GOLD;
+            return Component.literal("(empty)").withStyle(ChatFormatting.DARK_GRAY);
+        return Component.literal(value).withStyle(switch (value.toLowerCase(Locale.ROOT)) {
+            case "true" -> ChatFormatting.GREEN;
+            case "false" -> ChatFormatting.RED;
+            default -> isNumber(value) ? ChatFormatting.BLUE : ChatFormatting.GOLD;
         });
     }
 

@@ -1,5 +1,5 @@
 {
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "package": "com.adibarra.enchanttweaker.mixin",
   "plugin": "com.adibarra.enchanttweaker.ETMixinPlugin",
   "required": true,
@@ -15,8 +15,8 @@
     "server.grindstone.GrindstoneDisenchantMixin",
     "server.grindstone.GrindstoneInputSlotMixin",
     "server.grindstone.GrindstoneOutputSlotMixin",
-    "server.registry.EnchantmentEntryMixin",
-    "server.registry.RegistryEntryReferenceMixin",
+    "server.registry.EnchantmentHolderMixin",
+    "server.registry.HolderReferenceMixin",
     "server.enhanced.MoreBindingMixin",
     "server.enhanced.MoreChannelingMixin",
     "server.enhanced.MoreChannelingWeatherMixin",

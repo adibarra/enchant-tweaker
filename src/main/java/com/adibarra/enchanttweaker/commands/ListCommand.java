@@ -10,10 +10,10 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
-import net.minecraft.command.CommandSource;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.Component;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
@@ -23,9 +23,9 @@ public final class ListCommand {
     private static final int PAGE_SIZE = 15;
 
     /** suggests `all` and every category */
-    public static final SuggestionProvider<ServerCommandSource> CATEGORY_SUGGESTIONS = (context,
-        builder) -> CommandSource.suggestMatching(Stream.concat(Stream.of("all"), ETConfigSchema.categories().stream()),
-            builder);
+    public static final SuggestionProvider<CommandSourceStack> CATEGORY_SUGGESTIONS = (context,
+        builder) -> SharedSuggestionProvider
+            .suggest(Stream.concat(Stream.of("all"), ETConfigSchema.categories().stream()), builder);
 
     /**
      * lists every category with a link and its key count
@@ -34,14 +34,14 @@ public final class ListCommand {
      *            the command context
      * @return always 1
      */
-    public static int overview(CommandContext<ServerCommandSource> context) {
-        List<Text> msg = new ArrayList<>();
-        msg.add(Text.literal("Config categories:").formatted(Formatting.GRAY));
+    public static int overview(CommandContext<CommandSourceStack> context) {
+        List<Component> msg = new ArrayList<>();
+        msg.add(Component.literal("Config categories:").withStyle(ChatFormatting.GRAY));
         for (String slug : ETConfigSchema.categories()) {
             int count = categoryKeys(slug).size();
-            msg.add(Text.literal("\n  "));
+            msg.add(Component.literal("\n  "));
             msg.add(CommandFeedback.commandLink("config list " + slug));
-            msg.add(Text.literal(" - " + count + " key" + (count == 1 ? "" : "s")).formatted(Formatting.GRAY));
+            msg.add(Component.literal(" - " + count + " key" + (count == 1 ? "" : "s")).withStyle(ChatFormatting.GRAY));
         }
         CommandFeedback.feedback(context.getSource(), msg);
         return Command.SINGLE_SUCCESS;
@@ -54,7 +54,7 @@ public final class ListCommand {
      *            the command context with a `category` argument
      * @return 1 on success, 0 if the category does not exist
      */
-    public static int firstPage(CommandContext<ServerCommandSource> context) {
+    public static int firstPage(CommandContext<CommandSourceStack> context) {
         return list(context.getSource(), StringArgumentType.getString(context, "category"), 1);
     }
 
@@ -65,12 +65,12 @@ public final class ListCommand {
      *            the command context with `category` and `page` arguments
      * @return 1 on success, 0 if the category or page does not exist
      */
-    public static int page(CommandContext<ServerCommandSource> context) {
+    public static int page(CommandContext<CommandSourceStack> context) {
         return list(context.getSource(), StringArgumentType.getString(context, "category"),
             IntegerArgumentType.getInteger(context, "page"));
     }
 
-    private static int list(ServerCommandSource source, String typedCategory, int page) {
+    private static int list(CommandSourceStack source, String typedCategory, int page) {
         String category = typedCategory.toLowerCase(Locale.ROOT);
         List<String> keys = new ArrayList<>();
         if (category.equals("all")) {
@@ -79,26 +79,27 @@ public final class ListCommand {
         } else if (ETConfigSchema.categories().contains(category)) {
             keys = categoryKeys(category);
         } else {
-            CommandFeedback.error(source, Text.literal("Unknown category '").formatted(Formatting.GRAY),
-                Text.literal(category).formatted(Formatting.RED), Text.literal("'.").formatted(Formatting.GRAY));
+            CommandFeedback.error(source, Component.literal("Unknown category '").withStyle(ChatFormatting.GRAY),
+                Component.literal(category).withStyle(ChatFormatting.RED),
+                Component.literal("'.").withStyle(ChatFormatting.GRAY));
             return 0;
         }
 
         int totalPages = Math.max(1, (keys.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         if (page > totalPages) {
-            CommandFeedback.error(source, Text.literal("Page ").formatted(Formatting.GRAY),
-                Text.literal(String.valueOf(page)).formatted(Formatting.RED),
-                Text.literal(" is out of range (1-" + totalPages + ").").formatted(Formatting.GRAY));
+            CommandFeedback.error(source, Component.literal("Page ").withStyle(ChatFormatting.GRAY),
+                Component.literal(String.valueOf(page)).withStyle(ChatFormatting.RED),
+                Component.literal(" is out of range (1-" + totalPages + ").").withStyle(ChatFormatting.GRAY));
             return 0;
         }
 
-        List<Text> msg = new ArrayList<>();
-        msg.add(Text.literal(category).formatted(Formatting.AQUA));
-        msg.add(Text.literal(" (page " + page + "/" + totalPages + ")").formatted(Formatting.GRAY));
+        List<Component> msg = new ArrayList<>();
+        msg.add(Component.literal(category).withStyle(ChatFormatting.AQUA));
+        msg.add(Component.literal(" (page " + page + "/" + totalPages + ")").withStyle(ChatFormatting.GRAY));
         for (String key : keys.subList((page - 1) * PAGE_SIZE, Math.min(page * PAGE_SIZE, keys.size()))) {
-            msg.add(Text.literal("\n  "));
-            msg.add(Text.literal(key));
-            msg.add(Text.literal(": ").formatted(Formatting.GRAY));
+            msg.add(Component.literal("\n  "));
+            msg.add(Component.literal(key));
+            msg.add(Component.literal(": ").withStyle(ChatFormatting.GRAY));
             msg.add(CommandFeedback.value(ETConfig.savedValues().getOrDefault(key, "")));
         }
         CommandFeedback.feedback(source, msg);

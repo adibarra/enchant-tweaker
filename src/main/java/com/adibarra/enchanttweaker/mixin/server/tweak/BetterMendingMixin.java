@@ -2,12 +2,12 @@ package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import java.util.concurrent.ThreadLocalRandom;
 
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -27,17 +27,17 @@ import com.adibarra.utils.ADUtils;
  * @environment server
  */
 @Mixin(
-    value = ExperienceOrbEntity.class)
+    value = ExperienceOrb.class)
 public abstract class BetterMendingMixin {
 
     @Shadow
-    protected abstract int repairPlayerGears(ServerPlayerEntity player, int amount);
+    protected abstract int repairPlayerItems(ServerPlayer player, int amount);
 
     @Inject(
-        method = "repairPlayerGears(Lnet/minecraft/server/network/ServerPlayerEntity;I)I",
+        method = "repairPlayerItems(Lnet/minecraft/server/level/ServerPlayer;I)I",
         at = @At("HEAD"),
         cancellable = true)
-    private void enchanttweaker$betterMending$modifyRepairPlayerGears(ServerPlayerEntity player, int amount,
+    private void enchanttweaker$betterMending$modifyRepairPlayerGears(ServerPlayer player, int amount,
         CallbackInfoReturnable<Integer> cir) {
         if (!ETConfig.enabled("better_mending"))
             return;
@@ -47,32 +47,32 @@ public abstract class BetterMendingMixin {
             return;
         }
 
-        int repairable = EnchantmentHelper.getRepairWithExperience(player.getEntityWorld(), repairItem, amount);
-        int repaired = Math.min(repairable, repairItem.getDamage());
+        int repairable = EnchantmentHelper.modifyDurabilityToRepairFromXp(player.level(), repairItem, amount);
+        int repaired = Math.min(repairable, repairItem.getDamageValue());
         if (repaired <= 0) {
             cir.setReturnValue(0);
             return;
         }
-        repairItem.setDamage(repairItem.getDamage() - repaired);
+        repairItem.setDamageValue(repairItem.getDamageValue() - repaired);
         int left = amount - MendingCost.of(repairItem, repaired, repaired * amount / repairable);
-        cir.setReturnValue(left > 0 ? this.repairPlayerGears(player, left) : 0);
+        cir.setReturnValue(left > 0 ? this.repairPlayerItems(player, left) : 0);
     }
 
     /** picks a random damaged mending item from the first tier that has one */
     @Unique
-    private static @Nullable ItemStack enchanttweaker$findDamagedMendingItem(PlayerInventory inventory) {
-        ItemStack mainHand = inventory.getSelectedStack();
+    private static @Nullable ItemStack enchanttweaker$findDamagedMendingItem(Inventory inventory) {
+        ItemStack mainHand = inventory.getSelectedItem();
         if (enchanttweaker$needsMending(mainHand))
             return mainHand;
-        int hotbar = PlayerInventory.getHotbarSize();
-        int offHand = PlayerInventory.OFF_HAND_SLOT;
+        int hotbar = Inventory.getSelectionSize();
+        int offHand = Inventory.SLOT_OFFHAND;
         ItemStack selected = enchanttweaker$pickRandom(inventory, offHand, offHand + 1);
         if (selected == null)
-            selected = enchanttweaker$pickRandom(inventory, PlayerInventory.MAIN_SIZE, offHand);
+            selected = enchanttweaker$pickRandom(inventory, Inventory.INVENTORY_SIZE, offHand);
         if (selected == null)
             selected = enchanttweaker$pickRandom(inventory, 0, hotbar);
         if (selected == null)
-            selected = enchanttweaker$pickRandom(inventory, hotbar, PlayerInventory.MAIN_SIZE);
+            selected = enchanttweaker$pickRandom(inventory, hotbar, Inventory.INVENTORY_SIZE);
         return selected;
     }
 
@@ -81,11 +81,11 @@ public abstract class BetterMendingMixin {
      * exclusive
      */
     @Unique
-    private static @Nullable ItemStack enchanttweaker$pickRandom(PlayerInventory inventory, int start, int end) {
+    private static @Nullable ItemStack enchanttweaker$pickRandom(Inventory inventory, int start, int end) {
         ItemStack selected = null;
         int matches = 0;
         for (int slot = start; slot < end; slot++) {
-            ItemStack stack = inventory.getStack(slot);
+            ItemStack stack = inventory.getItem(slot);
             if (enchanttweaker$needsMending(stack) && ThreadLocalRandom.current().nextInt(++matches) == 0)
                 selected = stack;
         }

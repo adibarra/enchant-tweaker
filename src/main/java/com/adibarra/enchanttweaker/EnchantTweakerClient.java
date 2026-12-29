@@ -18,7 +18,7 @@ public class EnchantTweakerClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientPlayConnectionEvents.INIT
-            .register((handler, client) -> ETConfig.beginConnection(client.isIntegratedServerRunning()));
+            .register((handler, client) -> ETConfig.beginConnection(client.hasSingleplayerServer()));
 
         ClientPlayNetworking.registerGlobalReceiver(ConfigSyncPayload.ID, (payload, context) -> {
             if (payload.version() != ConfigSyncPayload.PROTOCOL_VERSION) {

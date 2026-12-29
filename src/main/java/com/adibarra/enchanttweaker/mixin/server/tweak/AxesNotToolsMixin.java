@@ -1,9 +1,9 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,10 +22,10 @@ public abstract class AxesNotToolsMixin {
     public abstract Item getItem();
 
     @ModifyExpressionValue(
-        method = "postDamageEntity(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/entity/LivingEntity;)V",
+        method = "postHurtEnemy(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/component/type/WeaponComponent;itemDamagePerAttack()I"))
+            target = "Lnet/minecraft/world/item/component/Weapon;itemDamagePerAttack()I"))
     private int enchanttweaker$axesNotTools$modifySelfDamage(int orig) {
         if (!ETConfig.enabled("axes_not_tools") || !(getItem() instanceof AxeItem))
             return orig;

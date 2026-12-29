@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ConfirmScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConfirmScreen;
 import org.lwjgl.glfw.GLFW;
 
 import com.adibarra.enchanttweaker.ETConfig;
@@ -22,7 +22,7 @@ final class ConfigScreenChecks {
     private static final String TEXT = "nte_max_cost";
     private static final int ANVIL = ConfigScreenDriver.tabIndex("anvil_tweaks");
 
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final Script script;
     private final Input input;
     private final ConfigScreenDriver config;
@@ -30,7 +30,7 @@ final class ConfigScreenChecks {
     private Map<String, String> draft = Map.of();
 
     /** check the screen with the shared input and screen driver */
-    ConfigScreenChecks(MinecraftClient client, Script script, Input input, ConfigScreenDriver config) {
+    ConfigScreenChecks(Minecraft client, Script script, Input input, ConfigScreenDriver config) {
         this.client = client;
         this.script = script;
         this.input = input;
@@ -65,7 +65,7 @@ final class ConfigScreenChecks {
     private void checkLayout(Layout layout, String when) {
         input.move(1, 1);
         List<String> problems = config.layoutProblems();
-        boolean fits = client.currentScreen == config.opened() && config.wide() == layout.wide();
+        boolean fits = client.screen == config.opened() && config.wide() == layout.wide();
         String evidence = config.window() + " side panel " + config.wide() + " problems " + problems;
         script.check("config screen " + when + " in the " + layout.name() + " layout", fits && problems.isEmpty(),
             evidence);
@@ -144,30 +144,26 @@ final class ConfigScreenChecks {
         script.step("click presets", 4, () -> input.click(config.button("config.enchanttweaker.presets")));
         script.step("check presets", 1, () -> {
             script.check("the presets button opens the presets",
-                client.currentScreen.getTitle().getString().equals(ConfigScreenDriver.text("presets.title")),
-                "screen " + ConfigScreenDriver.describe(client.currentScreen));
+                client.screen.getTitle().getString().equals(ConfigScreenDriver.text("presets.title")),
+                "screen " + ConfigScreenDriver.describe(client.screen));
             script.shot("presets");
             input.click(config.button("config.enchanttweaker.bulk.confirm"));
         });
-        script.step("check applied preset", 4,
-            () -> script.check("applying a preset changes the draft",
-                client.currentScreen == config.opened() && config.model().isDirty(),
-                "changes " + config.model().changes()));
+        script.step("check applied preset", 4, () -> script.check("applying a preset changes the draft",
+            client.screen == config.opened() && config.model().isDirty(), "changes " + config.model().changes()));
     }
 
     private void resetAll() {
         script.step("click reset all", 4, () -> input.click(config.button("config.enchanttweaker.reset_all")));
         script.step("check reset all", 1, () -> {
             script.check("reset all asks first",
-                client.currentScreen.getTitle().getString().equals(ConfigScreenDriver.text("reset_all.title")),
-                "screen " + ConfigScreenDriver.describe(client.currentScreen));
+                client.screen.getTitle().getString().equals(ConfigScreenDriver.text("reset_all.title")),
+                "screen " + ConfigScreenDriver.describe(client.screen));
             script.shot("reset-all");
             input.click(config.button("config.enchanttweaker.bulk.confirm"));
         });
-        script.step("check everything reset", 4,
-            () -> script.check("reset all puts every default back",
-                client.currentScreen == config.opened() && !config.model().isDirty(),
-                "changes " + config.model().changes()));
+        script.step("check everything reset", 4, () -> script.check("reset all puts every default back",
+            client.screen == config.opened() && !config.model().isDirty(), "changes " + config.model().changes()));
     }
 
     private void slider() {
@@ -212,14 +208,14 @@ final class ConfigScreenChecks {
             input.type("12x");
         });
         script.step("check invalid text", 1, () -> {
-            boolean shown = "12x".equals(config.textField(TEXT).getText()) && config.red(TEXT);
+            boolean shown = "12x".equals(config.textField(TEXT).getValue()) && config.red(TEXT);
             script.check("invalid text turns red and keeps the last valid draft",
                 shown && "12".equals(config.value(TEXT)), config.fieldState(TEXT));
             script.shot("text-invalid");
             input.key(GLFW.GLFW_KEY_BACKSPACE);
         });
         script.step("check valid text", 1, () -> {
-            boolean shown = "12".equals(config.textField(TEXT).getText()) && !config.red(TEXT);
+            boolean shown = "12".equals(config.textField(TEXT).getValue()) && !config.red(TEXT);
             script.check("valid text sets the draft", shown && "12".equals(config.value(TEXT)),
                 config.fieldState(TEXT));
             input.type("345x");
@@ -240,7 +236,7 @@ final class ConfigScreenChecks {
     }
 
     private boolean typedTextKept() {
-        boolean shown = "12345x".equals(config.textField(TEXT).getText()) && config.red(TEXT);
+        boolean shown = "12345x".equals(config.textField(TEXT).getValue()) && config.red(TEXT);
         return shown && "12345".equals(config.value(TEXT)) && config.textField(TEXT).isFocused();
     }
 
@@ -250,13 +246,13 @@ final class ConfigScreenChecks {
             input.key(GLFW.GLFW_KEY_ESCAPE);
         });
         script.step("check discard question", 2, () -> {
-            script.check("escape with unsaved changes asks first", client.currentScreen instanceof ConfirmScreen,
-                "screen " + ConfigScreenDriver.describe(client.currentScreen));
+            script.check("escape with unsaved changes asks first", client.screen instanceof ConfirmScreen,
+                "screen " + ConfigScreenDriver.describe(client.screen));
             script.shot("discard-question");
             input.click(config.button("config.enchanttweaker.discard.cancel"));
         });
         script.step("check keep editing", 1, () -> {
-            boolean back = client.currentScreen == config.opened() && config.model().changes().equals(draft);
+            boolean back = client.screen == config.opened() && config.model().changes().equals(draft);
             script.check("keep editing goes back with the draft", back, "changes " + config.model().changes());
         });
     }
@@ -267,8 +263,8 @@ final class ConfigScreenChecks {
         script.step("check discard", 1, () -> {
             String saved = ETConfig.savedValues().get(TEXT);
             boolean kept = ETConfigSchema.defaultOf(TEXT).equals(saved);
-            script.check("discard closes without saving", client.currentScreen == null && kept,
-                "screen " + ConfigScreenDriver.describe(client.currentScreen) + " saved " + TEXT + " " + saved);
+            script.check("discard closes without saving", client.screen == null && kept,
+                "screen " + ConfigScreenDriver.describe(client.screen) + " saved " + TEXT + " " + saved);
         });
     }
 
@@ -282,7 +278,7 @@ final class ConfigScreenChecks {
                 .allMatch(change -> ConfigScreenDriver.fileHas(change.getKey(), change.getValue()));
             List<String> file = draft.keySet().stream().map(key -> key + "=" + ConfigScreenDriver.fileValue(key))
                 .toList();
-            script.check("save closes and writes the config file", client.currentScreen == null && written,
+            script.check("save closes and writes the config file", client.screen == null && written,
                 "draft " + draft + " file " + file);
         });
     }

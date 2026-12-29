@@ -1,7 +1,7 @@
 package com.adibarra.enchanttweaker;
 
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 import com.adibarra.utils.ADUtils;
 

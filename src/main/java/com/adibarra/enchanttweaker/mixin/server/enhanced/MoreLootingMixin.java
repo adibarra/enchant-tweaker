@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.enchantment.Enchantments;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,18 +20,18 @@ import com.adibarra.utils.ADUtils;
 public abstract class MoreLootingMixin {
 
     @Shadow
-    public abstract PlayerEntity getAttackingPlayer();
+    public abstract Player getLastHurtByPlayer();
 
     @ModifyArg(
-        method = "dropExperience(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/entity/Entity;)V",
+        method = "dropExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/entity/ExperienceOrbEntity;spawn(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/util/math/Vec3d;I)V"),
+            target = "Lnet/minecraft/world/entity/ExperienceOrb;award(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;I)V"),
         index = 2)
     private int enchanttweaker$moreLooting$modifyXp(int xp) {
         if (!ETConfig.enabled("more_looting"))
             return xp;
-        PlayerEntity attackingPlayer = getAttackingPlayer();
+        Player attackingPlayer = getLastHurtByPlayer();
         if (attackingPlayer == null)
             return xp;
         int lootingLevel = ADUtils.equipmentLevel(Enchantments.LOOTING, attackingPlayer);

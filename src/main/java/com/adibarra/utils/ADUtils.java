@@ -5,27 +5,27 @@ import java.util.List;
 import java.util.Set;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.jetbrains.annotations.Nullable;
 
 import com.adibarra.enchanttweaker.ETConfig;
-import com.adibarra.enchanttweaker.EnchantmentEntryAccess;
+import com.adibarra.enchanttweaker.EnchantmentHolderAccess;
 
 public class ADUtils {
     /** datapack tag of enchantments disabled on top of the config list */
-    public static final TagKey<Enchantment> DISABLED_TAG = TagKey.of(RegistryKeys.ENCHANTMENT,
-        Identifier.of("enchanttweaker", "disabled"));
+    public static final TagKey<Enchantment> DISABLED_TAG = TagKey.create(Registries.ENCHANTMENT,
+        Identifier.fromNamespaceAndPath("enchanttweaker", "disabled"));
 
     private static volatile ParsedIds disabledCache = new ParsedIds("", Set.of());
     private static volatile ParsedPairs compatibleCache = new ParsedPairs("", Set.of());
@@ -34,8 +34,8 @@ public class ADUtils {
         throw new IllegalStateException("Utility class. Do not instantiate.");
     }
 
-    private static @Nullable RegistryEntry<Enchantment> entry(Enchantment enchantment) {
-        return ((EnchantmentEntryAccess) (Object) enchantment).enchanttweaker$getEntry();
+    private static @Nullable Holder<Enchantment> entry(Enchantment enchantment) {
+        return ((EnchantmentHolderAccess) (Object) enchantment).enchanttweaker$getEntry();
     }
 
     /**
@@ -46,14 +46,14 @@ public class ADUtils {
      * @return the id, or null for an unregistered enchantment
      */
     public static @Nullable Identifier id(Enchantment enchantment) {
-        RegistryEntry<Enchantment> entry = entry(enchantment);
-        return entry == null ? null : entry.getKey().map(RegistryKey::getValue).orElse(null);
+        Holder<Enchantment> entry = entry(enchantment);
+        return entry == null ? null : entry.unwrapKey().map(ResourceKey::identifier).orElse(null);
     }
 
     /** checks whether an enchantment is registered under a key */
-    public static boolean is(Enchantment enchantment, RegistryKey<Enchantment> key) {
-        RegistryEntry<Enchantment> entry = entry(enchantment);
-        return entry != null && entry.matchesKey(key);
+    public static boolean is(Enchantment enchantment, ResourceKey<Enchantment> key) {
+        Holder<Enchantment> entry = entry(enchantment);
+        return entry != null && entry.is(key);
     }
 
     /** checks for sharpness, smite and bane of arthropods */
@@ -63,9 +63,9 @@ public class ADUtils {
     }
 
     /** checks whether two enchantments are the given pair in either order */
-    public static boolean isPair(RegistryEntry<Enchantment> first, RegistryEntry<Enchantment> second,
-        RegistryKey<Enchantment> one, RegistryKey<Enchantment> other) {
-        return first.matchesKey(one) && second.matchesKey(other) || first.matchesKey(other) && second.matchesKey(one);
+    public static boolean isPair(Holder<Enchantment> first, Holder<Enchantment> second, ResourceKey<Enchantment> one,
+        ResourceKey<Enchantment> other) {
+        return first.is(one) && second.is(other) || first.is(other) && second.is(one);
     }
 
     /**
@@ -77,18 +77,17 @@ public class ADUtils {
      *            the item
      * @return the level after enforcing limits, or 0 when the item lacks it
      */
-    public static int level(RegistryKey<Enchantment> key, ItemStack stack) {
-        ItemEnchantmentsComponent enchantments = stack.getOrDefault(DataComponentTypes.ENCHANTMENTS,
-            ItemEnchantmentsComponent.DEFAULT);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentEntries()) {
-            if (entry.getKey().matchesKey(key))
+    public static int level(ResourceKey<Enchantment> key, ItemStack stack) {
+        ItemEnchantments enchantments = stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
+            if (entry.getKey().is(key))
                 return enforcedLevel(entry.getKey().value(), entry.getIntValue());
         }
         return 0;
     }
 
     /** the highest level of an enchantment across an entity's equipment */
-    public static int equipmentLevel(RegistryKey<Enchantment> key, LivingEntity entity) {
+    public static int equipmentLevel(ResourceKey<Enchantment> key, LivingEntity entity) {
         int highest = 0;
         for (EquipmentSlot slot : EquipmentSlot.values())
             highest = Math.max(highest, slotLevel(key, entity, slot));
@@ -96,11 +95,11 @@ public class ADUtils {
     }
 
     /** the level in one slot, or 0 when the enchantment doesn't work there */
-    private static int slotLevel(RegistryKey<Enchantment> key, LivingEntity entity, EquipmentSlot slot) {
-        ItemEnchantmentsComponent enchantments = entity.getEquippedStack(slot)
-            .getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentEntries()) {
-            if (entry.getKey().matchesKey(key) && entry.getKey().value().slotMatches(slot))
+    private static int slotLevel(ResourceKey<Enchantment> key, LivingEntity entity, EquipmentSlot slot) {
+        ItemEnchantments enchantments = entity.getItemBySlot(slot).getOrDefault(DataComponents.ENCHANTMENTS,
+            ItemEnchantments.EMPTY);
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
+            if (entry.getKey().is(key) && entry.getKey().value().matchingSlot(slot))
                 return enforcedLevel(entry.getKey().value(), entry.getIntValue());
         }
         return 0;
@@ -228,8 +227,8 @@ public class ADUtils {
     public static boolean isDisabled(Enchantment enchantment) {
         if (containsEnchantment(disabledEnchantments(), enchantment))
             return true;
-        RegistryEntry<Enchantment> entry = entry(enchantment);
-        return entry != null && ETConfig.enabled("mod_enabled") && entry.isIn(DISABLED_TAG);
+        Holder<Enchantment> entry = entry(enchantment);
+        return entry != null && ETConfig.enabled("mod_enabled") && entry.is(DISABLED_TAG);
     }
 
     /**

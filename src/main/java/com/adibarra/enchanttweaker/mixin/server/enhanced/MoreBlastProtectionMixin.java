@@ -2,11 +2,11 @@ package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttribute;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.world.explosion.ExplosionImpl;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.ServerExplosion;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -19,16 +19,16 @@ import com.adibarra.utils.ADUtils;
  * @environment server
  */
 @Mixin(
-    value = ExplosionImpl.class)
+    value = ServerExplosion.class)
 public abstract class MoreBlastProtectionMixin {
 
     @WrapOperation(
-        method = "damageEntities()V",
+        method = "hurtEntities()V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/entity/LivingEntity;getAttributeValue(Lnet/minecraft/registry/entry/RegistryEntry;)D"))
-    private double enchanttweaker$moreBlastProtection$multiplicative(LivingEntity entity,
-        RegistryEntry<EntityAttribute> attribute, Operation<Double> original) {
+            target = "Lnet/minecraft/world/entity/LivingEntity;getAttributeValue(Lnet/minecraft/core/Holder;)D"))
+    private double enchanttweaker$moreBlastProtection$multiplicative(LivingEntity entity, Holder<Attribute> attribute,
+        Operation<Double> original) {
         if (!ETConfig.enabled("more_blast_protection"))
             return original.call(entity, attribute);
         int level = ADUtils.equipmentLevel(Enchantments.BLAST_PROTECTION, entity);

@@ -11,13 +11,13 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EntityEquipment;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityEquipment;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,7 +30,7 @@ import com.adibarra.utils.ADUtils;
  * @environment server
  */
 @Mixin(
-    value = PlayerInventory.class)
+    value = Inventory.class)
 public abstract class MoreBindingMixin {
     @Unique
     private static final Map<UUID, Map<EquipmentSlot, ItemStack>> BOUND_ARMOR = new HashMap<>();
@@ -41,15 +41,15 @@ public abstract class MoreBindingMixin {
 
     static {
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            Map<EquipmentSlot, ItemStack> armorMap = BOUND_ARMOR.remove(oldPlayer.getUuid());
+            Map<EquipmentSlot, ItemStack> armorMap = BOUND_ARMOR.remove(oldPlayer.getUUID());
             if (armorMap == null)
                 return;
-            armorMap.forEach(newPlayer::equipStack);
-            newPlayer.getInventory().markDirty();
-            newPlayer.currentScreenHandler.sendContentUpdates();
+            armorMap.forEach(newPlayer::setItemSlot);
+            newPlayer.getInventory().setChanged();
+            newPlayer.containerMenu.broadcastChanges();
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            BOUND_ARMOR.remove(handler.getPlayer().getUuid());
+            BOUND_ARMOR.remove(handler.getPlayer().getUUID());
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> BOUND_ARMOR.clear());
     }
@@ -59,21 +59,21 @@ public abstract class MoreBindingMixin {
         method = "dropAll()V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/entity/EntityEquipment;dropAll(Lnet/minecraft/entity/LivingEntity;)V"))
+            target = "Lnet/minecraft/world/entity/EntityEquipment;dropAll(Lnet/minecraft/world/entity/LivingEntity;)V"))
     private void enchanttweaker$moreBinding$modifyDropAll(EntityEquipment equipment, LivingEntity owner,
         Operation<Void> original) {
         Map<EquipmentSlot, ItemStack> kept = new EnumMap<>(EquipmentSlot.class);
         if (ETConfig.enabled("more_binding")) {
             for (EquipmentSlot slot : ARMOR_SLOTS) {
                 if (enchanttweaker$bindingKeeps(equipment.get(slot)))
-                    kept.put(slot, equipment.put(slot, ItemStack.EMPTY));
+                    kept.put(slot, equipment.set(slot, ItemStack.EMPTY));
             }
         }
         original.call(equipment, owner);
         kept.forEach((slot, stack) -> {
-            equipment.put(slot, stack);
-            if (owner instanceof ServerPlayerEntity)
-                BOUND_ARMOR.computeIfAbsent(owner.getUuid(), k -> new EnumMap<>(EquipmentSlot.class)).put(slot,
+            equipment.set(slot, stack);
+            if (owner instanceof ServerPlayer)
+                BOUND_ARMOR.computeIfAbsent(owner.getUUID(), k -> new EnumMap<>(EquipmentSlot.class)).put(slot,
                     stack.copy());
         });
     }

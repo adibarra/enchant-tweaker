@@ -1,14 +1,14 @@
 package com.adibarra.enchanttweaker.mixin.server.anvil;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.AnvilScreenHandler;
-import net.minecraft.screen.ForgingScreenHandler;
-import net.minecraft.screen.ScreenHandlerContext;
-import net.minecraft.screen.ScreenHandlerType;
-import net.minecraft.screen.slot.ForgingSlotsManager;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.ItemCombinerMenu;
+import net.minecraft.world.inventory.ItemCombinerMenuSlotDefinition;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,39 +22,39 @@ import com.adibarra.enchanttweaker.ETConfig;
  * instead, an accepted take charges the preview cost through vanilla
  */
 @Mixin(
-    value = AnvilScreenHandler.class)
-public abstract class AnvilOperationMixin extends ForgingScreenHandler {
+    value = AnvilMenu.class)
+public abstract class AnvilOperationMixin extends ItemCombinerMenu {
 
     @Unique
     private long enchanttweaker$previewRevision = -1;
 
-    protected AnvilOperationMixin(ScreenHandlerType<?> type, int syncId, PlayerInventory inventory,
-        ScreenHandlerContext context, ForgingSlotsManager slots) {
+    protected AnvilOperationMixin(MenuType<?> type, int syncId, Inventory inventory, ContainerLevelAccess context,
+        ItemCombinerMenuSlotDefinition slots) {
         super(type, syncId, inventory, context, slots);
     }
 
     @Inject(
-        method = "updateResult()V",
+        method = "createResult()V",
         at = @At("HEAD"))
     private void enchanttweaker$anvil$recordRevision(CallbackInfo ci) {
         enchanttweaker$previewRevision = ETConfig.gameplayRevision();
     }
 
     @ModifyReturnValue(
-        method = "canTakeOutput(Lnet/minecraft/entity/player/PlayerEntity;Z)Z",
+        method = "mayPickup(Lnet/minecraft/world/entity/player/Player;Z)Z",
         at = @At("RETURN"))
     private boolean enchanttweaker$anvil$rejectStale(boolean orig) {
         if (enchanttweaker$previewRevision == ETConfig.gameplayRevision())
             return orig;
-        updateResult();
+        createResult();
         return false;
     }
 
     /** direct quickMove calls skip vanilla's output slot check */
     @Override
-    public ItemStack quickMove(PlayerEntity player, int slot) {
-        if (slot == AnvilScreenHandler.OUTPUT_ID && !canTakeOutput(player, true))
+    public ItemStack quickMoveStack(Player player, int slot) {
+        if (slot == AnvilMenu.RESULT_SLOT && !mayPickup(player, true))
             return ItemStack.EMPTY;
-        return super.quickMove(player, slot);
+        return super.quickMoveStack(player, slot);
     }
 }

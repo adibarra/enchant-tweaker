@@ -13,80 +13,80 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.suggestion.Suggestions;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.RegistryKeys;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.CommandOutput;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.test.TestContext;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.GameMode;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.commands.suggestions.ValueSuggestion;
 
 public class CommandsGameTest {
     @GameTest
-    public void listCategoryExecutes(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void listCategoryExecutes(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         int result = dispatch(server, "et config list all");
         ETTestHelper.assertTrue(helper, result >= 1, "config list all should succeed");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void listInvalidCategoryFails(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void listInvalidCategoryFails(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         int result = dispatch(server, "et config list notacategory");
         ETTestHelper.assertTrue(helper, result == 0, "unknown category should fail (return 0)");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void listNamedCategoryAndPage(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void listNamedCategoryAndPage(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         ETTestHelper.assertTrue(helper, dispatch(server, "et config list anvil_tweaks") >= 1,
             "listing a named category should succeed");
         ETTestHelper.assertTrue(helper, dispatch(server, "et config list all 2") >= 1,
             "listing page 2 of all keys should succeed");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void listOutOfRangePageFails(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void listOutOfRangePageFails(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         ETTestHelper.assertTrue(helper, dispatch(server, "et config list all 9999") == 0,
             "an out-of-range page should fail (return 0)");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void listRendersEmptyValues(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void listRendersEmptyValues(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         CapturingOutput out = new CapturingOutput();
         int result = dispatchCapturing(server, "et config list other_tweaks", out);
         ETTestHelper.assertTrue(helper, result >= 1, "listing other_tweaks should succeed");
         ETTestHelper.assertTrue(helper, out.text().contains("(empty)"),
             "an empty-valued key (disable_enchantments) should render as (empty) (got: " + out.text() + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void getCommandThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void getCommandThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         ETTestHelper.assertTrue(helper, dispatch(server, "et config cheap_names") >= 1,
             "GET of an existing key should succeed");
         ETTestHelper.assertTrue(helper, dispatch(server, "et config does_not_exist") == 0,
             "GET of a nonexistent key should fail (return 0)");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void trailingWhitespaceGetsAndQuotedEmptyClearsList(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void trailingWhitespaceGetsAndQuotedEmptyClearsList(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("disable_enchantments");
         Path path = Path.of(ETConfig.storage().getConfigPath());
         try {
@@ -122,20 +122,20 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void reservedKeyGetAllowed(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void reservedKeyGetAllowed(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         ETTestHelper.assertTrue(helper, dispatch(server, "et config config_version") >= 1,
             "GET of a reserved key should be allowed even though SET/RESET are rejected");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void reloadRereadsDisk(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void reloadRereadsDisk(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("cheap_names");
         try {
             ETTestHelper.setConfigValue("cheap_names", "true");
@@ -149,12 +149,12 @@ public class CommandsGameTest {
         } finally {
             ETTestHelper.setConfig(originalConfig);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void resetSingleKeyRestoresDefault(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void resetSingleKeyRestoresDefault(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("cheap_names");
         try {
             ETTestHelper.setFeature("cheap_names", true);
@@ -166,12 +166,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void resetAllRestoresDefaults(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void resetAllRestoresDefaults(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         String[] keys = ETConfig.storage().getKeys().toArray(new String[0]);
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig(keys);
         try {
@@ -192,22 +192,22 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void resetBareAndNonexistent(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void resetBareAndNonexistent(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         ETTestHelper.assertTrue(helper, dispatch(server, "et config reset") == 1,
             "bare reset should print usage and return SINGLE_SUCCESS");
         ETTestHelper.assertTrue(helper, dispatch(server, "et config reset not_a_real_key") == 0,
             "resetting a nonexistent key should fail (return 0)");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void resetAllPersistsDefaultsToDisk(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void resetAllPersistsDefaultsToDisk(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         String path = ETConfig.storage().getConfigPath();
         String[] keys = ETConfig.storage().getKeys().toArray(new String[0]);
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig(keys);
@@ -229,12 +229,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void configCommandsRejectPersistenceFailure(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void configCommandsRejectPersistenceFailure(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         String path = ETConfig.storage().getConfigPath();
         ETTestHelper.assertTrue(helper, path != null, "config path should be resolvable");
         Path configPath = Path.of(path);
@@ -284,21 +284,21 @@ public class CommandsGameTest {
             }
             ETTestHelper.setConfig(originalConfig);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void permissionLevelTwoGate(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
-        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
-        ServerCommandSource playerSource = player.getCommandSource();
+    public void permissionLevelTwoGate(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        ServerPlayer player = ETTestHelper.createServerPlayer(helper, GameType.CREATIVE);
+        CommandSourceStack playerSource = player.createCommandSourceStack();
 
-        ETTestHelper.assertTrue(helper, !CommandManager.GAMEMASTERS_CHECK.allows(playerSource.getPermissions()),
+        ETTestHelper.assertTrue(helper, !Commands.LEVEL_GAMEMASTERS.check(playerSource.permissions()),
             "mock player should be below permission level 2");
 
         boolean denied = false;
         try {
-            server.getCommandManager().getDispatcher().execute("et config list", playerSource);
+            server.getCommands().getDispatcher().execute("et config list", playerSource);
         } catch (CommandSyntaxException e) {
             denied = true;
         }
@@ -306,12 +306,12 @@ public class CommandsGameTest {
 
         ETTestHelper.assertTrue(helper, dispatch(server, "et config list") >= 1,
             "the level-4 server source should be allowed");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setBoolAliasesThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void setBoolAliasesThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("cheap_names");
         try {
             ETTestHelper.assertTrue(helper, dispatch(server, "et config cheap_names YeS") >= 1,
@@ -327,18 +327,18 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setInvalidValueRejected(TestContext helper) {
-        assertRejectedUnchanged(helper, helper.getWorld().getServer(), "nte_max_cost", "banana");
-        helper.complete();
+    public void setInvalidValueRejected(GameTestHelper helper) {
+        assertRejectedUnchanged(helper, helper.getLevel().getServer(), "nte_max_cost", "banana");
+        helper.succeed();
     }
 
     @GameTest
-    public void setValidValueThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void setValidValueThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("nte_max_cost");
         try {
             int result = dispatch(server, "et config nte_max_cost 500");
@@ -350,12 +350,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setBooleanThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void setBooleanThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("cheap_names");
         try {
             int result = dispatch(server, "et config cheap_names true");
@@ -366,12 +366,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setCommaListThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void setCommaListThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("protection_bypass_types");
         try {
             int result = dispatch(server, "et config protection_bypass_types magic,wither");
@@ -383,52 +383,52 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void integerSchemaRejectionsThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void integerSchemaRejectionsThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         assertRejectedUnchanged(helper, server, "nte_max_cost", "2147483648");
         assertRejectedUnchanged(helper, server, "nte_max_cost", "1.5");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void decimalSchemaRejectionsThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void decimalSchemaRejectionsThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         assertRejectedUnchanged(helper, server, "anvil_damage_chance", "nan");
         assertRejectedUnchanged(helper, server, "anvil_damage_chance", "infinity");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void booleanSchemaRejectionThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void booleanSchemaRejectionThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         assertRejectedUnchanged(helper, server, "cheap_names", "banana");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void resetReservedRejected(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void resetReservedRejected(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         String before = ETConfig.storage().getOrDefault("config_version", null);
         int result = dispatch(server, "et config reset config_version");
         String after = ETConfig.storage().getOrDefault("config_version", null);
         ETTestHelper.assertTrue(helper, result == 0, "resetting a reserved key should fail (return 0)");
         ETTestHelper.assertTrue(helper, java.util.Objects.equals(before, after), "config_version must be unchanged");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setReservedRejected(TestContext helper) {
-        assertRejectedUnchanged(helper, helper.getWorld().getServer(), "config_version", "5");
-        helper.complete();
+    public void setReservedRejected(GameTestHelper helper) {
+        assertRejectedUnchanged(helper, helper.getLevel().getServer(), "config_version", "5");
+        helper.succeed();
     }
 
     @GameTest
-    public void masterSwitchPersistsWithoutChangingCurrentGameplay(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void masterSwitchPersistsWithoutChangingCurrentGameplay(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("mod_enabled", "capmod_enabled", "sharpness");
         try {
             ETTestHelper.setCapmod(true);
@@ -447,12 +447,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void valueSuggestionCandidates(TestContext helper) {
-        DynamicRegistryManager rm = helper.getWorld().getRegistryManager();
+    public void valueSuggestionCandidates(GameTestHelper helper) {
+        RegistryAccess rm = helper.getLevel().registryAccess();
 
         List<String> bools = ValueSuggestion.candidatesFor("cheap_names", rm);
         ETTestHelper.assertTrue(helper, bools.contains("true") && bools.contains("false") && bools.size() == 2,
@@ -472,7 +472,7 @@ public class CommandsGameTest {
         List<String> enchants = ValueSuggestion.candidatesFor("disable_enchantments", rm);
         ETTestHelper.assertTrue(helper, enchants.contains("sharpness"),
             "enchantment candidates should contain 'sharpness'");
-        List<String> expectedEnchantments = rm.getOrThrow(RegistryKeys.ENCHANTMENT).getIds().stream()
+        List<String> expectedEnchantments = rm.lookupOrThrow(Registries.ENCHANTMENT).keySet().stream()
             .map(id -> Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()) ? id.getPath() : id.toString()).sorted()
             .toList();
         ETTestHelper.assertTrue(helper, enchants.equals(expectedEnchantments),
@@ -482,12 +482,12 @@ public class CommandsGameTest {
         ETTestHelper.assertTrue(helper, damageTypes.contains("arrow"),
             "damage-type candidates should contain the bare vanilla path 'arrow'");
 
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void valueSuggestionSegmentCompletionThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void valueSuggestionSegmentCompletionThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
 
         List<String> first = completions(server, "et config disable_enchantments sharp");
         ETTestHelper.assertTrue(helper, first.contains("sharpness"),
@@ -497,12 +497,12 @@ public class CommandsGameTest {
         ETTestHelper.assertTrue(helper, segment.contains("sharpness,mending"),
             "'sharpness,mend' should suggest 'sharpness,mending' (got " + segment + ")");
 
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void valueSuggestionProviderThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void valueSuggestionProviderThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
 
         List<String> bools = completions(server, "et config cheap_names ");
         ETTestHelper.assertTrue(helper, bools.contains("true") && bools.contains("false"),
@@ -524,30 +524,30 @@ public class CommandsGameTest {
         ETTestHelper.assertTrue(helper, unknown.isEmpty(),
             "an unknown key should offer no value completions (got " + unknown + ")");
 
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void enchanttweakerAliasDispatches(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void enchanttweakerAliasDispatches(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         ETTestHelper.assertTrue(helper, dispatch(server, "enchanttweaker config list") >= 1,
             "the enchanttweaker alias should route to the same command tree");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void trivialExecutorsSucceed(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void trivialExecutorsSucceed(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         ETTestHelper.assertTrue(helper, dispatch(server, "et") == 1, "'et' base command should return SINGLE_SUCCESS");
         ETTestHelper.assertTrue(helper, dispatch(server, "et config") == 1,
             "'et config' usage should return SINGLE_SUCCESS");
         ETTestHelper.assertTrue(helper, dispatch(server, "et help") == 1, "'et help' should return SINGLE_SUCCESS");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setUnknownKeyRejected(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void setUnknownKeyRejected(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         CapturingOutput out = new CapturingOutput();
         int result = dispatchCapturing(server, "et config not_a_real_key true", out);
         ETTestHelper.assertTrue(helper, result == 0, "setting an unknown key should fail (return 0)");
@@ -555,12 +555,12 @@ public class CommandsGameTest {
             "an unknown-key SET should report it does not exist (got: " + out.text() + ")");
         ETTestHelper.assertTrue(helper, ETConfig.storage().getOrDefault("not_a_real_key", null) == null,
             "a rejected SET must not create the key");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void keyIsCaseInsensitiveThroughDispatch(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void keyIsCaseInsensitiveThroughDispatch(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("cheap_names");
         ETTestHelper.assertTrue(helper, dispatch(server, "et config CHEAP_NAMES") >= 1,
             "GET of an uppercase key should resolve after lowercasing");
@@ -573,12 +573,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void helpListsAllSubcommands(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void helpListsAllSubcommands(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         CapturingOutput out = new CapturingOutput();
         int result = dispatchCapturing(server, "et help", out);
         ETTestHelper.assertTrue(helper, result == 1, "help should return SINGLE_SUCCESS");
@@ -587,20 +587,20 @@ public class CommandsGameTest {
             ETTestHelper.assertTrue(helper, text.contains("/et " + sub),
                 "help should list the '" + sub + "' subcommand (got: " + text + ")");
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void outOfRangeValuesRejected(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void outOfRangeValuesRejected(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         assertRejectedUnchanged(helper, server, "anvil_damage_chance", "2.0");
         assertRejectedUnchanged(helper, server, "nte_max_cost", "-5");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void commaListStoredVerbatim(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void commaListStoredVerbatim(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("protection_bypass_types");
         try {
             ETTestHelper.assertTrue(helper,
@@ -614,12 +614,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void listKeyClearedViaReset(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void listKeyClearedViaReset(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("disable_enchantments");
         try {
             ETTestHelper.assertTrue(helper, dispatch(server, "et config disable_enchantments sharpness,mending") >= 1,
@@ -636,12 +636,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void clientLocalKeySetFromServer(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void clientLocalKeySetFromServer(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Map<String, String> originalConfig = ETTestHelper.snapshotConfig("roman_numerals");
         try {
             ETTestHelper.assertTrue(helper, dispatch(server, "et config roman_numerals false") >= 1,
@@ -652,12 +652,12 @@ public class CommandsGameTest {
             ETConfig.storage().setAllAndPersist(originalConfig);
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void overviewOmitsReservedOnlyCategory(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void overviewOmitsReservedOnlyCategory(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         CapturingOutput out = new CapturingOutput();
         int result = dispatchCapturing(server, "et config list", out);
         ETTestHelper.assertTrue(helper, result >= 1, "overview should succeed");
@@ -668,20 +668,20 @@ public class CommandsGameTest {
             "overview must not expose the reserved config_version key (got: " + text + ")");
         ETTestHelper.assertFalse(helper, text.contains("internal"),
             "overview must not list the reserved-only 'internal' category (got: " + text + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void perCategoryPageOutOfRange(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void perCategoryPageOutOfRange(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         ETTestHelper.assertTrue(helper, dispatch(server, "et config list anvil_tweaks 2") == 0,
             "an out-of-range page for a single category should fail (return 0)");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void namespacedTradeOverrideSurvivesCommandsAndReload(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void namespacedTradeOverrideSurvivesCommandsAndReload(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Path path = Path.of(ETConfig.storage().getConfigPath());
         String original;
         try {
@@ -719,12 +719,12 @@ public class CommandsGameTest {
             }
             ETConfig.reload(null);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     private static int dispatch(MinecraftServer server, String command) {
         try {
-            return server.getCommandManager().getDispatcher().execute(command, server.getCommandSource());
+            return server.getCommands().getDispatcher().execute(command, server.createCommandSourceStack());
         } catch (CommandSyntaxException e) {
             throw new RuntimeException("command dispatch failed: " + command, e);
         }
@@ -735,9 +735,9 @@ public class CommandsGameTest {
      * message
      */
     private static int dispatchCapturing(MinecraftServer server, String command, CapturingOutput out) {
-        ServerCommandSource source = server.getCommandSource().withOutput(out);
+        CommandSourceStack source = server.createCommandSourceStack().withSource(out);
         try {
-            return server.getCommandManager().getDispatcher().execute(command, source);
+            return server.getCommands().getDispatcher().execute(command, source);
         } catch (CommandSyntaxException e) {
             throw new RuntimeException("command dispatch failed: " + command, e);
         }
@@ -746,7 +746,8 @@ public class CommandsGameTest {
     /**
      * dispatches a rejected set and checks the value remains unchanged
      */
-    private static void assertRejectedUnchanged(TestContext helper, MinecraftServer server, String key, String value) {
+    private static void assertRejectedUnchanged(GameTestHelper helper, MinecraftServer server, String key,
+        String value) {
         String before = ETConfig.storage().getOrDefault(key, null);
         int result = dispatch(server, "et config " + key + " " + value);
         String after = ETConfig.storage().getOrDefault(key, null);
@@ -757,38 +758,38 @@ public class CommandsGameTest {
     }
 
     private static List<String> completions(MinecraftServer server, String command) {
-        ParseResults<ServerCommandSource> parse = server.getCommandManager().getDispatcher().parse(command,
-            server.getCommandSource());
-        Suggestions suggestions = server.getCommandManager().getDispatcher().getCompletionSuggestions(parse).join();
+        ParseResults<CommandSourceStack> parse = server.getCommands().getDispatcher().parse(command,
+            server.createCommandSourceStack());
+        Suggestions suggestions = server.getCommands().getDispatcher().getCompletionSuggestions(parse).join();
         return suggestions.getList().stream().map(Suggestion::getText).toList();
     }
 
-    private static final class CapturingOutput implements CommandOutput {
-        final List<Text> messages = new ArrayList<>();
+    private static final class CapturingOutput implements CommandSource {
+        final List<Component> messages = new ArrayList<>();
 
         @Override
-        public void sendMessage(Text message) {
+        public void sendSystemMessage(Component message) {
             messages.add(message);
         }
 
         @Override
-        public boolean shouldReceiveFeedback() {
+        public boolean acceptsSuccess() {
             return true;
         }
 
         @Override
-        public boolean shouldTrackOutput() {
+        public boolean acceptsFailure() {
             return true;
         }
 
         @Override
-        public boolean shouldBroadcastConsoleToOps() {
+        public boolean shouldInformAdmins() {
             return false;
         }
 
         String text() {
             StringBuilder sb = new StringBuilder();
-            for (Text t : messages) {
+            for (Component t : messages) {
                 sb.append(t.getString()).append('\n');
             }
             return sb.toString();

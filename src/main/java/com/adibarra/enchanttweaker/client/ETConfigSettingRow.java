@@ -13,26 +13,26 @@ import java.util.List;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.Selectable;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.ElementListWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.StringVisitable;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Language;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ContainerObjectSelectionList;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
 import com.adibarra.enchanttweaker.ETConfig;
@@ -47,26 +47,27 @@ import com.adibarra.enchanttweaker.config.ETConfigScreenModel;
  * button, disabled while a parent feature switch is off
  */
 @Environment(EnvType.CLIENT)
-final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRow> {
+final class ETConfigSettingRow extends ContainerObjectSelectionList.Entry<ETConfigSettingRow> {
     private static final int RESET_WIDTH = 20;
-    private static final Identifier RESET = Identifier.of("enchanttweaker", "reset");
-    private static final Identifier RESET_DISABLED = Identifier.of("enchanttweaker", "reset_disabled");
+    private static final Identifier RESET = Identifier.fromNamespaceAndPath("enchanttweaker", "reset");
+    private static final Identifier RESET_DISABLED = Identifier.fromNamespaceAndPath("enchanttweaker",
+        "reset_disabled");
 
     final String key;
     final String parent;
     final boolean child;
-    final List<ClickableWidget> widgets;
+    final List<AbstractWidget> widgets;
     boolean linked;
     boolean last;
     private final ETConfigScreen screen;
     private final ETConfigScreenModel model;
-    private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+    private final Font textRenderer = Minecraft.getInstance().font;
     private final boolean available;
-    private final ClickableWidget editor;
-    private final ButtonWidget reset;
-    private Text label;
-    private List<Text> details;
-    private List<OrderedText> tooltip;
+    private final AbstractWidget editor;
+    private final Button reset;
+    private Component label;
+    private List<Component> details;
+    private List<FormattedCharSequence> tooltip;
 
     ETConfigSettingRow(ETConfigScreen screen, String key) {
         this.screen = screen;
@@ -77,20 +78,20 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
         available = model.canEdit(key) && screen.parentsOn(key);
         editor = editor();
         editor.active = available;
-        MutableText resetHint = uiText("reset_key.hint", optionName(key),
+        MutableComponent resetHint = uiText("reset_key.hint", optionName(key),
             valueText(key, ETConfigSchema.defaultOf(key)));
-        reset = new ButtonWidget(0, 0, RESET_WIDTH, 20, Text.empty(), pressed -> {
+        reset = new Button(0, 0, RESET_WIDTH, 20, Component.empty(), pressed -> {
             model.resetKey(key);
             screen.requestRefresh();
         }, supplier -> resetHint) {
             @Override
-            protected void drawIcon(DrawContext context, int mouseX, int mouseY, float delta) {
-                drawButton(context);
-                context.drawGuiTexture(RenderPipelines.GUI_TEXTURED, active ? RESET : RESET_DISABLED, getX() + 4,
+            protected void extractContents(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+                extractDefaultSprite(context);
+                context.blitSprite(RenderPipelines.GUI_TEXTURED, active ? RESET : RESET_DISABLED, getX() + 4,
                     getY() + 3, 12, 14);
             }
         };
-        reset.setTooltip(Tooltip.of(resetHint));
+        reset.setTooltip(Tooltip.create(resetHint));
         widgets = List.of(editor, reset);
         updateState();
     }
@@ -102,46 +103,45 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
      * number ranges and a validated text field for everything else, including
      * enchantment pairs
      */
-    private ClickableWidget editor() {
+    private AbstractWidget editor() {
         Option option = ETConfigSchema.option(key);
         String value = model.displayedValue(key);
         int width = screen.editorWidth();
         if (option.type() == ValueType.BOOLEAN) {
-            MutableText text = valueText(key, value).copy();
+            MutableComponent text = valueText(key, value).copy();
             if (available)
-                text.formatted(Boolean.parseBoolean(value) ? Formatting.GREEN : Formatting.RED);
-            return ButtonWidget.builder(text, button -> {
+                text.withStyle(Boolean.parseBoolean(value) ? ChatFormatting.GREEN : ChatFormatting.RED);
+            return Button.builder(text, button -> {
                 model.toggle(key);
                 screen.requestRefresh();
-            }).size(width, 20).narrationSupplier(supplier -> optionName(key).append(": ").append(supplier.get()))
-                .build();
+            }).size(width, 20).createNarration(supplier -> optionName(key).append(": ").append(supplier.get())).build();
         }
         if (option.type() == ValueType.LIST) {
-            Text text = value.isBlank()
-                ? uiText("list.none").formatted(Formatting.GRAY)
+            Component text = value.isBlank()
+                ? uiText("list.none").withStyle(ChatFormatting.GRAY)
                 : ETConfigListScreen.summary(key, value);
-            return ButtonWidget
-                .builder(text, button -> MinecraftClient.getInstance().setScreen(new ETConfigListScreen(screen, key)))
-                .size(width, 20).narrationSupplier(supplier -> optionName(key).append(": ").append(supplier.get()))
+            return Button
+                .builder(text, button -> Minecraft.getInstance().setScreen(new ETConfigListScreen(screen, key)))
+                .size(width, 20).createNarration(supplier -> optionName(key).append(": ").append(supplier.get()))
                 .build();
         }
         if (option.type() != ValueType.PAIRS
             && option.maximum() - option.minimum() <= (option.type() == ValueType.INTEGER ? 1000 : 1))
             return new OptionSlider(option, value, width);
-        TextFieldWidget field = new TextFieldWidget(textRenderer, 0, 0, width, 20, optionName(key));
+        EditBox field = new EditBox(textRenderer, 0, 0, width, 20, optionName(key));
         field.setMaxLength(4096);
         String typed = model.typedText(key);
-        field.setText(typed);
+        field.setValue(typed);
         field.setEditable(available);
         if (typed.equals(value)) {
-            field.setCursorToStart(false);
+            field.moveCursorToStart(false);
         } else {
-            field.setEditableColor(0xFFFF5555);
-            field.setCursorToEnd(false);
+            field.setTextColor(0xFFFF5555);
+            field.moveCursorToEnd(false);
         }
-        field.setChangedListener(text -> {
+        field.setResponder(text -> {
             boolean valid = ETConfigSchema.normalizeValue(key, text) != null;
-            field.setEditableColor(valid ? TextFieldWidget.DEFAULT_EDITABLE_COLOR : 0xFFFF5555);
+            field.setTextColor(valid ? EditBox.DEFAULT_TEXT_COLOR : 0xFFFF5555);
             model.setTyped(key, valid ? null : text);
             if (valid && model.setValue(key, text))
                 changed();
@@ -162,55 +162,55 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
     private void updateState() {
         List<String> words = screen.searchWords();
         boolean held = ETConfig.compatOverrides().containsKey(key) || screen.restartRequired(key);
-        MutableText name = highlighted(translated(ETConfigSchema.option(key).name()), words);
+        MutableComponent name = highlighted(translated(ETConfigSchema.option(key).name()), words);
         if (model.isPending(key))
-            label = Text.literal("* ").append(name).formatted(Formatting.YELLOW);
+            label = Component.literal("* ").append(name).withStyle(ChatFormatting.YELLOW);
         else if (held)
-            label = Text.literal("! ").append(name).formatted(Formatting.LIGHT_PURPLE);
+            label = Component.literal("! ").append(name).withStyle(ChatFormatting.LIGHT_PURPLE);
         else
-            label = name.formatted(available || !model.canEdit(key) ? Formatting.WHITE : Formatting.GRAY);
+            label = name.withStyle(available || !model.canEdit(key) ? ChatFormatting.WHITE : ChatFormatting.GRAY);
         reset.active = available && model.isNonDefault(key);
         details = details(words);
-        MutableText joined = Text.empty();
+        MutableComponent joined = Component.empty();
         for (int i = 0; i < details.size(); i++)
-            joined.append(i == 0 ? Text.empty() : Text.literal("\n")).append(details.get(i));
-        tooltip = textRenderer.wrapLines(joined, 240);
+            joined.append(i == 0 ? Component.empty() : Component.literal("\n")).append(details.get(i));
+        tooltip = textRenderer.split(joined, 240);
     }
 
     /**
      * name, description, current effect, warnings, dependency, default and format
      */
-    private List<Text> details(List<String> words) {
+    private List<Component> details(List<String> words) {
         Option option = ETConfigSchema.option(key);
-        List<Text> lines = new ArrayList<>();
-        lines.add(optionName(key).formatted(Formatting.YELLOW));
+        List<Component> lines = new ArrayList<>();
+        lines.add(optionName(key).withStyle(ChatFormatting.YELLOW));
         lines.add(highlighted(translated(option.description()), words));
         ETConfigPreview.Hint preview = ETConfigPreview.effect(key, model::displayedValue);
         if (preview != null) {
-            lines.add(Text.empty());
-            lines.add(uiText("preview." + preview.id(), preview.arguments().toArray()).formatted(Formatting.AQUA));
+            lines.add(Component.empty());
+            lines.add(uiText("preview." + preview.id(), preview.arguments().toArray()).withStyle(ChatFormatting.AQUA));
         }
         if (ETConfig.compatOverrides().containsKey(key)) {
-            lines.add(Text.empty());
-            lines.add(uiText("state.blocked").formatted(Formatting.RED));
+            lines.add(Component.empty());
+            lines.add(uiText("state.blocked").withStyle(ChatFormatting.RED));
         } else if (screen.restartRequired(key)) {
-            lines.add(Text.empty());
-            lines.add(uiText("state.restart").formatted(Formatting.LIGHT_PURPLE));
+            lines.add(Component.empty());
+            lines.add(uiText("state.restart").withStyle(ChatFormatting.LIGHT_PURPLE));
         } else if (key.equals("mod_enabled") && ETConfig.worldSettings() && !ETConfig.startupEnabled()) {
-            lines.add(Text.empty());
-            lines.add(uiText("state.startup_off").formatted(Formatting.LIGHT_PURPLE));
+            lines.add(Component.empty());
+            lines.add(uiText("state.startup_off").withStyle(ChatFormatting.LIGHT_PURPLE));
         }
-        lines.add(Text.empty());
+        lines.add(Component.empty());
         if (child)
-            lines.add(uiText("dependency", optionName(parent)).formatted(Formatting.GRAY));
-        lines.add(uiText("tooltip.default", valueText(key, option.defaultValue())).formatted(Formatting.GRAY));
-        if (editor instanceof TextFieldWidget)
-            lines.add(uiText("tooltip.expected", ETConfigSchema.expected(key)).formatted(Formatting.GRAY));
+            lines.add(uiText("dependency", optionName(parent)).withStyle(ChatFormatting.GRAY));
+        lines.add(uiText("tooltip.default", valueText(key, option.defaultValue())).withStyle(ChatFormatting.GRAY));
+        if (editor instanceof EditBox)
+            lines.add(uiText("tooltip.expected", ETConfigSchema.expected(key)).withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
     /** paragraphs for the description panel */
-    List<Text> details() {
+    List<Component> details() {
         return details;
     }
 
@@ -219,7 +219,7 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
      * tooltip
      */
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float delta) {
+    public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float delta) {
         int x = getX();
         int y = getContentY();
         int rowWidth = getWidth();
@@ -229,33 +229,33 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
             context.fill(x + 3, y - 4, x + 4, last ? y + 10 : y + 20, 0xFF808080);
             context.fill(x + 4, y + 9, x + 9, y + 10, 0xFF808080);
         }
-        context.drawTextWithShadow(textRenderer, Language.getInstance().reorder(fit(label, labelWidth - indent)),
-            x + indent, y + 6, 0xFFFFFFFF);
+        context.text(textRenderer, Language.getInstance().getVisualOrder(fit(label, labelWidth - indent)), x + indent,
+            y + 6, 0xFFFFFFFF);
         if (hovered && mouseX < x + labelWidth && !screen.hasPanel())
-            context.drawTooltip(tooltip, mouseX, mouseY);
+            context.setTooltipForNextFrame(tooltip, mouseX, mouseY);
         editor.setPosition(x + rowWidth - RESET_WIDTH - 4 - editor.getWidth(), y);
         reset.setPosition(x + rowWidth - RESET_WIDTH, y);
-        editor.render(context, mouseX, mouseY, delta);
-        reset.render(context, mouseX, mouseY, delta);
+        editor.extractRenderState(context, mouseX, mouseY, delta);
+        reset.extractRenderState(context, mouseX, mouseY, delta);
     }
 
     /** trims a label to a width and ends it with an ellipsis when it doesn't fit */
-    private StringVisitable fit(Text text, int maxWidth) {
-        if (textRenderer.getWidth(text) <= maxWidth)
+    private FormattedText fit(Component text, int maxWidth) {
+        if (textRenderer.width(text) <= maxWidth)
             return text;
-        return StringVisitable.concat(textRenderer.trimToWidth(text, maxWidth - textRenderer.getWidth("...")),
-            StringVisitable.styled("...", text.getStyle()));
+        return FormattedText.composite(textRenderer.substrByWidth(text, maxWidth - textRenderer.width("...")),
+            FormattedText.of("...", text.getStyle()));
     }
 
     /** the row widgets */
     @Override
-    public List<? extends Element> children() {
+    public List<? extends GuiEventListener> children() {
         return widgets;
     }
 
     /** the row widgets */
     @Override
-    public List<? extends Selectable> selectableChildren() {
+    public List<? extends NarratableEntry> narratables() {
         return widgets;
     }
 
@@ -263,7 +263,7 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
      * slider over a short number range, stepping by 1 for whole numbers and 0.01
      * for decimals
      */
-    private final class OptionSlider extends SliderWidget {
+    private final class OptionSlider extends AbstractSliderButton {
         private final double minimum;
         private final double span;
         private final double unit;
@@ -300,7 +300,7 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
 
         /** arrow keys move exactly one step */
         @Override
-        public boolean keyPressed(KeyInput input) {
+        public boolean keyPressed(KeyEvent input) {
             if (!input.isLeft() && !input.isRight())
                 return super.keyPressed(input);
             long steps = Math.round(value * span / unit) + (input.isLeft() ? -1 : 1);
@@ -312,7 +312,7 @@ final class ETConfigSettingRow extends ElementListWidget.Entry<ETConfigSettingRo
 
         /** option name followed by the value */
         @Override
-        protected MutableText getNarrationMessage() {
+        protected MutableComponent createNarrationMessage() {
             return optionName(key).append(": ").append(getMessage());
         }
     }

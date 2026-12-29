@@ -6,18 +6,18 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.command.permission.LeveledPermissionPredicate;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.EnchantmentLevelEntry;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.test.TestContext;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.GameMode;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.level.GameType;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
@@ -25,30 +25,32 @@ import com.adibarra.enchanttweaker.ETConfigSchema;
 public class CapmodGameTest implements ETGameTest {
 
     @GameTest
-    public void capmodVanillaKeyDoesNotAffectOtherNamespaces(TestContext helper) {
+    public void capmodVanillaKeyDoesNotAffectOtherNamespaces(GameTestHelper helper) {
         ETTestHelper
             .setConfig(Map.of("capmod_enabled", "true", "sharpness", "9", "disable_enchantments_enabled", "false"));
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 9,
             "The bare Sharpness cap should still configure minecraft:sharpness");
-        ETTestHelper.assertTrue(helper, ETConfig.getCapmodLevel(Identifier.of("othermod", "sharpness"), 2) == 2,
+        ETTestHelper.assertTrue(helper,
+            ETConfig.getCapmodLevel(Identifier.fromNamespaceAndPath("othermod", "sharpness"), 2) == 2,
             "A different namespace with the same path must preserve its own vanilla level");
-        ETTestHelper.assertTrue(helper, ETConfig.getCapmodLevel(Identifier.of("othermod", "sharpness"), 6) == 6,
+        ETTestHelper.assertTrue(helper,
+            ETConfig.getCapmodLevel(Identifier.fromNamespaceAndPath("othermod", "sharpness"), 6) == 6,
             "An unsupported namespaced cap must not cache a previous fallback");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodDisabled(TestContext helper) {
+    public void capmodDisabled(GameTestHelper helper) {
         ETTestHelper.setCapmod(false);
         ETTestHelper.setEnchantCap("sharpness", 10);
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 5,
             "Sharpness should be vanilla 5 when capmod disabled (got " + Enchants.SHARPNESS.value().getMaxLevel()
                 + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodVanillaPassthrough(TestContext helper) {
+    public void capmodVanillaPassthrough(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 5,
             "Sharpness -1 should passthrough to vanilla 5");
@@ -60,22 +62,24 @@ public class CapmodGameTest implements ETGameTest {
             "Protection -1 should passthrough to vanilla 4");
         ETTestHelper.assertTrue(helper, Enchants.MENDING.value().getMaxLevel() == 1,
             "Mending -1 should passthrough to vanilla 1");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodPassthroughDoesNotCacheVanillaLevel(TestContext helper) {
+    public void capmodPassthroughDoesNotCacheVanillaLevel(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", -1);
-        ETTestHelper.assertTrue(helper, ETConfig.getCapmodLevel(Identifier.of("minecraft", "sharpness"), 5) == 5,
+        ETTestHelper.assertTrue(helper,
+            ETConfig.getCapmodLevel(Identifier.fromNamespaceAndPath("minecraft", "sharpness"), 5) == 5,
             "a missing cap should preserve vanilla level 5");
-        ETTestHelper.assertTrue(helper, ETConfig.getCapmodLevel(Identifier.of("minecraft", "sharpness"), 10) == 10,
+        ETTestHelper.assertTrue(helper,
+            ETConfig.getCapmodLevel(Identifier.fromNamespaceAndPath("minecraft", "sharpness"), 10) == 10,
             "a missing cap should preserve a later vanilla level 10");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodDamageCustom(TestContext helper) {
+    public void capmodDamageCustom(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", 10);
         ETTestHelper.setEnchantCap("smite", 7);
@@ -84,38 +88,38 @@ public class CapmodGameTest implements ETGameTest {
         ETTestHelper.assertTrue(helper, Enchants.SMITE.value().getMaxLevel() == 7, "Smite should be 7");
         ETTestHelper.assertTrue(helper, Enchants.BANE_OF_ARTHROPODS.value().getMaxLevel() == 8,
             "Bane of Arthropods should be 8");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodDamageClampMax(TestContext helper) {
+    public void capmodDamageClampMax(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", 300);
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 255,
             "Sharpness 300 should clamp to 255");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodDamageZero(TestContext helper) {
+    public void capmodDamageZero(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", 0);
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 0, "Sharpness should be 0");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodGenericCustom(TestContext helper) {
+    public void capmodGenericCustom(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("unbreaking", 10);
         ETTestHelper.setEnchantCap("efficiency", 8);
         ETTestHelper.assertTrue(helper, Enchants.UNBREAKING.value().getMaxLevel() == 10, "Unbreaking should be 10");
         ETTestHelper.assertTrue(helper, Enchants.EFFICIENCY.value().getMaxLevel() == 8, "Efficiency should be 8");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodGenericAllRemaining(TestContext helper) {
+    public void capmodGenericAllRemaining(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("depth_strider", 5);
         ETTestHelper.setEnchantCap("fire_aspect", 4);
@@ -151,11 +155,11 @@ public class CapmodGameTest implements ETGameTest {
         ETTestHelper.assertTrue(helper, Enchants.SWEEPING_EDGE.value().getMaxLevel() == 5, "Sweeping Edge should be 5");
         ETTestHelper.assertTrue(helper, Enchants.SWIFT_SNEAK.value().getMaxLevel() == 5, "Swift Sneak should be 5");
         ETTestHelper.assertTrue(helper, Enchants.THORNS.value().getMaxLevel() == 5, "Thorns should be 5");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodLuckCustom(TestContext helper) {
+    public void capmodLuckCustom(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("looting", 10);
         ETTestHelper.setEnchantCap("fortune", 8);
@@ -164,11 +168,11 @@ public class CapmodGameTest implements ETGameTest {
         ETTestHelper.assertTrue(helper, Enchants.FORTUNE.value().getMaxLevel() == 8, "Fortune should be 8");
         ETTestHelper.assertTrue(helper, Enchants.LUCK_OF_THE_SEA.value().getMaxLevel() == 6,
             "Luck of the Sea should be 6");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodProtectionAllTypes(TestContext helper) {
+    public void capmodProtectionAllTypes(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("protection", 6);
         ETTestHelper.setEnchantCap("fire_protection", 6);
@@ -184,11 +188,11 @@ public class CapmodGameTest implements ETGameTest {
             "Blast Protection should be 6");
         ETTestHelper.assertTrue(helper, Enchants.PROJECTILE_PROTECTION.value().getMaxLevel() == 6,
             "Projectile Protection should be 6");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodSpecialCustom(TestContext helper) {
+    public void capmodSpecialCustom(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("mending", 5);
         ETTestHelper.setEnchantCap("infinity", 3);
@@ -196,11 +200,11 @@ public class CapmodGameTest implements ETGameTest {
         ETTestHelper.assertTrue(helper, Enchants.MENDING.value().getMaxLevel() == 5, "Mending should be 5");
         ETTestHelper.assertTrue(helper, Enchants.INFINITY.value().getMaxLevel() == 3, "Infinity should be 3");
         ETTestHelper.assertTrue(helper, Enchants.SILK_TOUCH.value().getMaxLevel() == 2, "Silk Touch should be 2");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodSpecialAllRemaining(TestContext helper) {
+    public void capmodSpecialAllRemaining(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("aqua_affinity", 3);
         ETTestHelper.setEnchantCap("binding_curse", 5);
@@ -213,29 +217,29 @@ public class CapmodGameTest implements ETGameTest {
         ETTestHelper.assertTrue(helper, Enchants.MULTISHOT.value().getMaxLevel() == 5, "Multishot should be 5");
         ETTestHelper.assertTrue(helper, Enchants.VANISHING_CURSE.value().getMaxLevel() == 3,
             "Vanishing Curse should be 3");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodNegativeClamp(TestContext helper) {
+    public void capmodNegativeClamp(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", -5);
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 5,
             "Sharpness -5 should passthrough to vanilla 5 (got " + Enchants.SHARPNESS.value().getMaxLevel() + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodValueOf1(TestContext helper) {
+    public void capmodValueOf1(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", 1);
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 1,
             "Sharpness 1 should give max level 1 (got " + Enchants.SHARPNESS.value().getMaxLevel() + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodDisableEnchantmentsHeadCancelWins(TestContext helper) {
+    public void capmodDisableEnchantmentsHeadCancelWins(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", 10);
         ETTestHelper.setEnchantCap("smite", 7);
@@ -246,11 +250,11 @@ public class CapmodGameTest implements ETGameTest {
                 + Enchants.SHARPNESS.value().getMaxLevel() + ")");
         ETTestHelper.assertTrue(helper, Enchants.SMITE.value().getMaxLevel() == 7,
             "Non-disabled Smite should still honor capmod cap 7 (got " + Enchants.SMITE.value().getMaxLevel() + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodOverflowNonNumericCap(TestContext helper) {
+    public void capmodOverflowNonNumericCap(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setConfigValue("sharpness", "9999999999");
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 5,
@@ -265,11 +269,11 @@ public class CapmodGameTest implements ETGameTest {
         ETTestHelper.setConfigValue("sharpness", "2147483647");
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 255,
             "Cap Integer.MAX_VALUE should clamp to 255 (got " + Enchants.SHARPNESS.value().getMaxLevel() + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodEnchantTableAboveVanilla(TestContext helper) {
+    public void capmodEnchantTableAboveVanilla(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", 10);
         int raised = maxOfferedLevel(helper, Enchants.SHARPNESS, new ItemStack(Items.BOOK));
@@ -281,54 +285,54 @@ public class CapmodGameTest implements ETGameTest {
         int vanilla = maxOfferedLevel(helper, Enchants.SHARPNESS, new ItemStack(Items.BOOK));
         ETTestHelper.assertTrue(helper, vanilla > 0 && vanilla <= 5,
             "With capmod off, Sharpness enchant-table entries must stay within vanilla 1..5 (got max " + vanilla + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodEnchantCommandRejectsAboveRaisedCap(TestContext helper) {
+    public void capmodEnchantCommandRejectsAboveRaisedCap(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", 10);
-        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
+        ServerPlayer player = ETTestHelper.createServerPlayer(helper, GameType.CREATIVE);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        player.getInventory().setStack(0, sword);
+        player.getInventory().setItem(0, sword);
         player.getInventory().setSelectedSlot(0);
-        MinecraftServer server = helper.getWorld().getServer();
-        server.getCommandManager().parseAndExecute(
-            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
+        MinecraftServer server = helper.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(
+            player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.OWNER),
             "enchant @s minecraft:sharpness 11");
-        int overCap = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
+        int overCap = EnchantmentHelper.getItemEnchantmentLevel(Enchants.SHARPNESS, player.getInventory().getItem(0));
         ETTestHelper.assertTrue(helper, overCap == 0,
             "Sharpness 11 exceeds the raised cap of 10 and must be rejected (got " + overCap + ")");
 
-        server.getCommandManager().parseAndExecute(
-            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
+        server.getCommands().performPrefixedCommand(
+            player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.OWNER),
             "enchant @s minecraft:sharpness 10");
-        int atCap = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
+        int atCap = EnchantmentHelper.getItemEnchantmentLevel(Enchants.SHARPNESS, player.getInventory().getItem(0));
         ETTestHelper.assertTrue(helper, atCap == 10,
             "Sharpness 10 is exactly at the raised cap and must apply (got " + atCap + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void capmodEnchantCommandAppliesHighestCap(TestContext helper) {
+    public void capmodEnchantCommandAppliesHighestCap(GameTestHelper helper) {
         ETTestHelper.setCapmod(true);
         ETTestHelper.setEnchantCap("sharpness", 255);
-        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
-        player.getInventory().setStack(0, new ItemStack(Items.NETHERITE_SWORD));
+        ServerPlayer player = ETTestHelper.createServerPlayer(helper, GameType.CREATIVE);
+        player.getInventory().setItem(0, new ItemStack(Items.NETHERITE_SWORD));
         player.getInventory().setSelectedSlot(0);
-        helper.getWorld().getServer().getCommandManager().parseAndExecute(
-            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
+        helper.getLevel().getServer().getCommands().performPrefixedCommand(
+            player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.OWNER),
             "enchant @s minecraft:sharpness 255");
-        int level = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
+        int level = EnchantmentHelper.getItemEnchantmentLevel(Enchants.SHARPNESS, player.getInventory().getItem(0));
         ETTestHelper.assertTrue(helper, level == 255,
             "Sharpness 255 must apply at the highest cap (got " + level + ")");
-        helper.complete();
+        helper.succeed();
     }
 
-    private static int maxOfferedLevel(TestContext helper, RegistryEntry<Enchantment> target, ItemStack stack) {
+    private static int maxOfferedLevel(GameTestHelper helper, Holder<Enchantment> target, ItemStack stack) {
         int best = 0;
         for (int power = 1; power <= 300; power++) {
-            for (EnchantmentLevelEntry entry : ETTestHelper.tableEntries(stack, power)) {
+            for (EnchantmentInstance entry : ETTestHelper.tableEntries(stack, power)) {
                 if (entry.enchantment().equals(target) && entry.level() > best)
                     best = entry.level();
             }
@@ -337,12 +341,12 @@ public class CapmodGameTest implements ETGameTest {
     }
 
     @GameTest
-    public void everyVanillaEnchantmentHasItsSettings(TestContext helper) {
+    public void everyVanillaEnchantmentHasItsSettings(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("capmod_enabled", "false", "enchant_weights_enabled", "false",
             "disable_enchantments_enabled", "false"));
         Set<String> missing = new TreeSet<>();
         Set<String> wrong = new TreeSet<>();
-        for (Identifier id : Enchants.registry().getIds()) {
+        for (Identifier id : Enchants.registry().keySet()) {
             if (!Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()))
                 continue;
             String path = id.getPath();
@@ -362,6 +366,6 @@ public class CapmodGameTest implements ETGameTest {
         ETTestHelper.assertTrue(helper, missing.isEmpty(),
             "every vanilla enchantment needs its settings, missing " + missing);
         ETTestHelper.assertTrue(helper, wrong.isEmpty(), "descriptions must state the vanilla values, but " + wrong);
-        helper.complete();
+        helper.succeed();
     }
 }

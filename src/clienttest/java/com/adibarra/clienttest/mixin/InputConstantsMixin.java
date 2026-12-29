@@ -1,7 +1,7 @@
 package com.adibarra.clienttest.mixin;
 
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.Window;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -10,12 +10,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.adibarra.clienttest.Input;
 
 /** reports keys the harness holds down as pressed, like a real held key */
-@Mixin(InputUtil.class)
-public abstract class InputUtilMixin {
+@Mixin(InputConstants.class)
+public abstract class InputConstantsMixin {
 
     /** answer for held keys before asking GLFW */
     @Inject(
-        method = "isKeyPressed",
+        method = "isKeyDown",
         at = @At("HEAD"),
         cancellable = true)
     private static void clienttest$heldKeys(Window window, int key, CallbackInfoReturnable<Boolean> cir) {

@@ -8,12 +8,12 @@ import java.util.stream.Stream;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.gui.tab.Tab;
-import net.minecraft.client.gui.tab.TabManager;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.TabNavigationWidget;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.tabs.Tab;
+import net.minecraft.client.gui.components.tabs.TabManager;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.network.chat.Component;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
 
@@ -33,7 +33,7 @@ record ETConfigCategoryTab(String category) implements Tab {
      *            called with the category whenever a tab is selected
      * @return the laid out tab bar
      */
-    static TabNavigationWidget navigation(int width, String current, Consumer<String> select) {
+    static TabNavigationBar navigation(int width, String current, Consumer<String> select) {
         List<ETConfigCategoryTab> tabs = Stream.concat(Stream.of(""), ETConfigSchema.categories().stream())
             .map(ETConfigCategoryTab::new).toList();
         TabManager manager = new TabManager(widget -> {
@@ -45,32 +45,32 @@ record ETConfigCategoryTab(String category) implements Tab {
                 select.accept(((ETConfigCategoryTab) tab).category());
             }
         };
-        TabNavigationWidget navigation = TabNavigationWidget.builder(manager, width).tabs(tabs.toArray(Tab[]::new))
+        TabNavigationBar navigation = TabNavigationBar.builder(manager, width).addTabs(tabs.toArray(Tab[]::new))
             .build();
         navigation.selectTab(tabs.indexOf(new ETConfigCategoryTab(current)), false);
-        navigation.init();
+        navigation.arrangeElements();
         return navigation;
     }
 
     /** short tab label */
     @Override
-    public Text getTitle() {
+    public Component getTabTitle() {
         return uiText((category.isEmpty() ? "category.all" : "category." + category) + ".tab");
     }
 
     /** narrators need no hint beyond the title */
     @Override
-    public Text getNarratedHint() {
-        return Text.empty();
+    public Component getTabExtraNarration() {
+        return Component.empty();
     }
 
     /** the settings list is shared by every tab */
     @Override
-    public void forEachChild(Consumer<ClickableWidget> consumer) {
+    public void visitChildren(Consumer<AbstractWidget> consumer) {
     }
 
     /** nothing to lay out */
     @Override
-    public void refreshGrid(ScreenRect tabArea) {
+    public void doLayout(ScreenRectangle tabArea) {
     }
 }

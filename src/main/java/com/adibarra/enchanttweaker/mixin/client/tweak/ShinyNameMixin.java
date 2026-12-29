@@ -5,11 +5,11 @@ import java.util.concurrent.ThreadLocalRandom;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.EnchantmentTags;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.world.item.enchantment.Enchantment;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -30,13 +30,13 @@ import com.adibarra.utils.ADShiny;
 public abstract class ShinyNameMixin {
 
     @Inject(
-        method = "getName(Lnet/minecraft/registry/entry/RegistryEntry;I)Lnet/minecraft/text/Text;",
+        method = "getFullname(Lnet/minecraft/core/Holder;I)Lnet/minecraft/network/chat/Component;",
         at = @At("TAIL"))
-    private static void enchanttweaker$shinyName$styleName(RegistryEntry<Enchantment> enchantment, int level,
-        CallbackInfoReturnable<Text> cir, @Local MutableText mutableText) {
+    private static void enchanttweaker$shinyName$styleName(Holder<Enchantment> enchantment, int level,
+        CallbackInfoReturnable<Component> cir, @Local MutableComponent mutableText) {
         if (!ETConfig.enabled("shiny_name"))
             return;
         ADShiny.applyNameStyle(mutableText, level, enchantment.value().getMaxLevel(),
-            enchantment.isIn(EnchantmentTags.CURSE), ThreadLocalRandom.current().nextFloat());
+            enchantment.is(EnchantmentTags.CURSE), ThreadLocalRandom.current().nextFloat());
     }
 }

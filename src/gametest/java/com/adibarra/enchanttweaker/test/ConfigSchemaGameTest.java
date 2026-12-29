@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.test.TestContext;
+import net.minecraft.gametest.framework.GameTestHelper;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.EnchantTweaker;
@@ -21,7 +21,7 @@ import com.adibarra.utils.ADConfig;
 
 public class ConfigSchemaGameTest {
     @GameTest
-    public void schemaKeyLookupsNormalize(TestContext helper) {
+    public void schemaKeyLookupsNormalize(GameTestHelper helper) {
         ETTestHelper.assertTrue(helper, ETConfigSchema.typeOf(" CHEAP_NAMES ") == ETConfigSchema.ValueType.BOOLEAN,
             "typeOf should trim and lowercase keys");
         ETTestHelper.assertTrue(helper, ETConfigSchema.isValid(" CHEAP_NAMES ", "true"),
@@ -40,11 +40,11 @@ public class ConfigSchemaGameTest {
         ETTestHelper.assertTrue(helper,
             ETConfigSchema.keysIn(" ANVIL_TWEAKS ").equals(ETConfigSchema.keysIn("anvil_tweaks")),
             "keysIn should normalize category slugs");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void schemaIsValid(TestContext helper) {
+    public void schemaIsValid(GameTestHelper helper) {
         ETTestHelper.assertTrue(helper, ETConfigSchema.isValid("cheap_names", "true"),
             "cheap_names=true should be valid");
         ETTestHelper.assertTrue(helper, ETConfigSchema.isValid("cheap_names", "false"),
@@ -74,11 +74,11 @@ public class ConfigSchemaGameTest {
             "list value should be valid");
         ETTestHelper.assertTrue(helper, ETConfigSchema.isValid("disable_enchantments", ""),
             "empty list value should be valid");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void unknownAndMalformedKeysAreRejected(TestContext helper) {
+    public void unknownAndMalformedKeysAreRejected(GameTestHelper helper) {
         ETTestHelper.assertTrue(helper, ETConfigSchema.option("not_a_real_key") == null,
             "unknown key should have no metadata");
         ETTestHelper.assertFalse(helper, ETConfigSchema.isValid("not_a_real_key", "anything"),
@@ -97,11 +97,11 @@ public class ConfigSchemaGameTest {
             "dynamic overrides accept the inheritance sentinel");
         ETTestHelper.assertFalse(helper, ETConfigSchema.isValid("trade_example:magic/sharpness", "-2"),
             "dynamic overrides share the static trade lower bound");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void numericValidationAndLegacyClamping(TestContext helper) {
+    public void numericValidationAndLegacyClamping(GameTestHelper helper) {
         ETTestHelper.assertTrue(helper, ETConfigSchema.isValid("protection", "-1"),
             "the vanilla cap sentinel must remain valid");
         ETTestHelper.assertTrue(helper, ETConfigSchema.isValid("protection", "255"),
@@ -132,11 +132,11 @@ public class ConfigSchemaGameTest {
             "Infinity is a coefficient with a clamped output, not a bounded input probability");
         ETTestHelper.assertTrue(helper, "true".equals(ETConfigSchema.normalizeValue("cheap_names", " TRUE ")),
             "accepted typed edits must be canonicalized");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void legacyIdentifierListsKeepValidRestrictions(TestContext helper) {
+    public void legacyIdentifierListsKeepValidRestrictions(GameTestHelper helper) {
         String valid = " mending, example:magic/frost ";
         ETTestHelper.assertTrue(helper, valid.equals(ETConfigSchema.normalizeValue("disable_enchantments", valid)),
             "valid string content must not be silently rewritten when accepting an edit");
@@ -148,11 +148,11 @@ public class ConfigSchemaGameTest {
             "an invalid legacy token must not re-enable other disabled enchantments");
         ETTestHelper.assertFalse(helper, ETConfigSchema.isValid("disable_enchantments", "mending\ncheap_names=true"),
             "configuration values must not contain serialized extra lines");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void schemaReservedKeys(TestContext helper) {
+    public void schemaReservedKeys(GameTestHelper helper) {
         ETTestHelper.assertTrue(helper, ETConfigSchema.isReserved("config_version"),
             "config_version should be reserved");
         ETTestHelper.assertTrue(helper, !ETConfigSchema.isReserved("cheap_names"),
@@ -162,11 +162,11 @@ public class ConfigSchemaGameTest {
             "defaults() should exclude reserved keys");
         ETTestHelper.assertTrue(helper, !ETConfigSchema.keysIn("internal").contains("config_version"),
             "keysIn() should exclude reserved keys");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void migrationOrdering(TestContext helper) {
+    public void migrationOrdering(GameTestHelper helper) {
         ADConfig.Migration m1 = new ADConfig.Migration(1, map -> {
             map.put("new_name", map.remove("old_name"));
             map.put("trace", map.getOrDefault("trace", "") + "A");
@@ -190,11 +190,11 @@ public class ConfigSchemaGameTest {
             "migrations should apply in ascending toVersion order (trace=AB)");
         ETTestHelper.assertTrue(helper, "2".equals(config.get(ADConfig.VERSION_KEY)),
             "VERSION_KEY should be stamped 2");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void migrationSkip(TestContext helper) {
+    public void migrationSkip(GameTestHelper helper) {
         ADConfig.Migration m1 = new ADConfig.Migration(1, map -> map.put("new_name", map.remove("old_name")));
         ADConfig.Migration m2 = new ADConfig.Migration(2, map -> map.put("color", "green"));
         List<ADConfig.Migration> migrations = List.of(m1, m2);
@@ -222,11 +222,11 @@ public class ConfigSchemaGameTest {
         ETTestHelper.assertTrue(helper, "red".equals(c.get("color")), "newer config: values should be kept as-is");
         ETTestHelper.assertTrue(helper, "3".equals(c.get(ADConfig.VERSION_KEY)),
             "newer config: VERSION_KEY should remain at the stored version (3)");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void migrateConfigKeyDiff(TestContext helper) {
+    public void migrateConfigKeyDiff(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-migdiff-test-");
         try {
             Files.writeString(tmp, "cheap_names=true\nobsolete_key=stale_value\n");
@@ -250,11 +250,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void migrateConfigPreservesNewerSchema(TestContext helper) {
+    public void migrateConfigPreservesNewerSchema(GameTestHelper helper) {
         Path tmp = null;
         String futureConfig = "config_version=999\nfuture_option=keep\ncheap_names=true\n";
         try {
@@ -273,11 +273,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void newerSchemaDoesNotAliasMalformedNamespacedKeys(TestContext helper) {
+    public void newerSchemaDoesNotAliasMalformedNamespacedKeys(GameTestHelper helper) {
         Path path = ETTestHelper.createConfigFixture("et-newer-namespace-");
         byte[] original = ("# Future trading policy\r\nCONFIG_VERSION = 999\r\n Cheap_Names = TRUE \r\n"
             + " trade_example:sharpness = 0007 \r\ntrade_Example:sharpness=0\r\ntrade_example:Sharpness=1\r\n"
@@ -305,11 +305,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void migrateConfigVersionStamp(TestContext helper) {
+    public void migrateConfigVersionStamp(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-migver-test-");
         try {
             String bundled = readResourceText(REAL_BUNDLED);
@@ -328,11 +328,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void migrateConfigParsePaths(TestContext helper) {
+    public void migrateConfigParsePaths(GameTestHelper helper) {
         Path tmpA = ETTestHelper.createConfigFixture("et-migparse-abc-");
         try {
             String bundled = readResourceText(REAL_BUNDLED);
@@ -367,11 +367,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmpB);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void schemaImmutability(TestContext helper) {
+    public void schemaImmutability(GameTestHelper helper) {
         boolean rejected = false;
         try {
             ETConfigSchema.defaults().put("junk_key", "junk_value");
@@ -386,11 +386,11 @@ public class ConfigSchemaGameTest {
             rejected = true;
         }
         ETTestHelper.assertTrue(helper, rejected, "callers must not mutate category membership");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void schemaMatchesPersistedDefaults(TestContext helper) {
+    public void schemaMatchesPersistedDefaults(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-parity-test-");
         try {
             String bundled = readResourceText(REAL_BUNDLED);
@@ -418,11 +418,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void parseRobustness(TestContext helper) {
+    public void parseRobustness(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-parse-test-");
         try {
             String fixture = String.join("\r\n", "# comment=should_be_ignored", "!bang=hello", "", "     ",
@@ -467,11 +467,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void commentPrefixedKeysAreRejected(TestContext helper) {
+    public void commentPrefixedKeysAreRejected(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-comment-key-test-");
         try {
             Files.writeString(tmp, "safe=before\n#persisted=ignored\n");
@@ -495,11 +495,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void getOrDefaultNormalizesKeyWhitespace(TestContext helper) {
+    public void getOrDefaultNormalizesKeyWhitespace(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-lookup-whitespace-test-");
         try {
             Files.writeString(tmp, "spaced_key=before\n");
@@ -515,11 +515,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void getOrDefaultCoercion(TestContext helper) {
+    public void getOrDefaultCoercion(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-coerce-test-");
         try {
             Files.writeString(tmp, "");
@@ -582,11 +582,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void configRejectsLineBreakValues(TestContext helper) {
+    public void configRejectsLineBreakValues(GameTestHelper helper) {
         Path tmp = ETTestHelper.configDir().resolve("x");
         PathBackup original = null;
         boolean isolated = false;
@@ -622,11 +622,11 @@ public class ConfigSchemaGameTest {
                 }
             }
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void migrationMissingVersionAppends(TestContext helper) {
+    public void migrationMissingVersionAppends(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-mignover-test-");
         try {
             String bundled = readResourceText(REAL_BUNDLED);
@@ -649,11 +649,11 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void migrationInsertsMissingKeysBeforeFooter(TestContext helper) {
+    public void migrationInsertsMissingKeysBeforeFooter(GameTestHelper helper) {
         Path tmp = ETTestHelper.createConfigFixture("et-migplace-test-");
         try {
             String bundled = readResourceText(REAL_BUNDLED);
@@ -675,7 +675,7 @@ public class ConfigSchemaGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     private static final String REAL_BUNDLED = "assets/" + EnchantTweaker.MOD_ID + "/enchant-tweaker.properties";

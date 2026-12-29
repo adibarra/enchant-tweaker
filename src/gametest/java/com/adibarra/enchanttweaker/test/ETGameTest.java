@@ -4,7 +4,7 @@ import java.lang.reflect.Method;
 import java.util.Map;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
-import net.minecraft.test.TestContext;
+import net.minecraft.gametest.framework.GameTestHelper;
 
 import com.adibarra.enchanttweaker.ETConfig;
 
@@ -12,8 +12,8 @@ import com.adibarra.enchanttweaker.ETConfig;
 interface ETGameTest extends CustomTestMethodInvoker {
 
     @Override
-    default void invokeTestMethod(TestContext context, Method method) throws ReflectiveOperationException {
-        ETTestHelper.server = context.getWorld().getServer();
+    default void invokeTestMethod(GameTestHelper context, Method method) throws ReflectiveOperationException {
+        ETTestHelper.server = context.getLevel().getServer();
         Map<String, String> original = ETTestHelper.snapshotConfig(ETConfig.storage().getKeys().toArray(String[]::new));
         try {
             method.invoke(this, context);

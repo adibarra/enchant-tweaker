@@ -1,7 +1,7 @@
 package com.adibarra.enchanttweaker;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * lets the grindstone output slot and config refresh reach the handler's
@@ -9,7 +9,7 @@ import net.minecraft.inventory.Inventory;
  */
 public interface GrindstoneDisenchantAccess {
     /** gets the two-slot input inventory */
-    Inventory enchanttweaker$getInput();
+    Container enchanttweaker$getInput();
 
     /** recomputes only the preview, input items remain in their slots */
     void enchanttweaker$refreshResult();
@@ -33,7 +33,7 @@ public interface GrindstoneDisenchantAccess {
      *            the player who would take the result
      * @return the level cost
      */
-    int enchanttweaker$levelCost(PlayerEntity player);
+    int enchanttweaker$levelCost(Player player);
 
     /**
      * commits a taken disenchant preview by returning the stripped item when kept
@@ -43,5 +43,5 @@ public interface GrindstoneDisenchantAccess {
      *            the player who took the book
      * @return false when the preview was a vanilla grindstone result
      */
-    boolean enchanttweaker$finishDisenchant(PlayerEntity player);
+    boolean enchanttweaker$finishDisenchant(Player player);
 }

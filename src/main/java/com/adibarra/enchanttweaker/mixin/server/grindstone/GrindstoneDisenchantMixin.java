@@ -5,22 +5,22 @@ import java.util.function.Consumer;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.registry.tag.EnchantmentTags;
-import net.minecraft.screen.GrindstoneScreenHandler;
-import net.minecraft.screen.ScreenHandlerContext;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.GrindstoneMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -39,19 +39,19 @@ import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
  * @environment server
  */
 @Mixin(
-    value = GrindstoneScreenHandler.class)
+    value = GrindstoneMenu.class)
 public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantAccess {
 
     @Shadow
     @Final
-    private Inventory result;
+    private Container resultSlots;
 
     @Shadow
     @Final
-    Inventory input;
+    Container repairSlots;
 
     @Unique
-    private DynamicRegistryManager enchanttweaker$registries;
+    private RegistryAccess enchanttweaker$registries;
 
     @Unique
     private int enchanttweaker$bookSlot = -1;
@@ -69,15 +69,15 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
     private int enchanttweaker$moved;
 
     @Inject(
-        method = "<init>(ILnet/minecraft/entity/player/PlayerInventory;Lnet/minecraft/screen/ScreenHandlerContext;)V",
+        method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
         at = @At("TAIL"))
-    private void enchanttweaker$grindstoneDisenchant$rememberRegistries(int syncId, PlayerInventory inventory,
-        ScreenHandlerContext context, CallbackInfo ci) {
-        enchanttweaker$registries = inventory.player.getRegistryManager();
+    private void enchanttweaker$grindstoneDisenchant$rememberRegistries(int syncId, Inventory inventory,
+        ContainerLevelAccess context, CallbackInfo ci) {
+        enchanttweaker$registries = inventory.player.registryAccess();
     }
 
     @Inject(
-        method = "updateResult()V",
+        method = "createResult()V",
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$grindstoneDisenchant$updateResult(CallbackInfo ci) {
@@ -88,117 +88,114 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
         if (!ETConfig.enabled("grindstone_disenchant"))
             return;
 
-        ItemStack first = input.getStack(0);
-        ItemStack second = input.getStack(1);
+        ItemStack first = repairSlots.getItem(0);
+        ItemStack second = repairSlots.getItem(1);
         if (first.getCount() > 1 || second.getCount() > 1)
             return;
         int bookSlot;
-        if (first.isOf(Items.BOOK) && EnchantmentHelper.hasEnchantments(second))
+        if (first.is(Items.BOOK) && EnchantmentHelper.hasAnyEnchantments(second))
             bookSlot = 0;
-        else if (second.isOf(Items.BOOK) && EnchantmentHelper.hasEnchantments(first))
+        else if (second.is(Items.BOOK) && EnchantmentHelper.hasAnyEnchantments(first))
             bookSlot = 1;
         else
             return;
 
-        ItemStack source = input.getStack(1 - bookSlot);
-        boolean splitBook = source.isOf(Items.ENCHANTED_BOOK);
-        ItemEnchantmentsComponent enchantments = EnchantmentHelper.getEnchantments(source);
-        RegistryEntry<Enchantment> split = splitBook ? enchanttweaker$topOfTooltip(enchantments) : null;
-        ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(
-            ItemEnchantmentsComponent.DEFAULT);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : enchantments.getEnchantmentEntries()) {
-            RegistryEntry<Enchantment> enchantment = entry.getKey();
-            if (splitBook ? enchantment.equals(split) : !enchantment.isIn(EnchantmentTags.CURSE))
-                builder.add(enchantment, entry.getIntValue());
+        ItemStack source = repairSlots.getItem(1 - bookSlot);
+        boolean splitBook = source.is(Items.ENCHANTED_BOOK);
+        ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(source);
+        Holder<Enchantment> split = splitBook ? enchanttweaker$topOfTooltip(enchantments) : null;
+        ItemEnchantments.Mutable builder = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
+            Holder<Enchantment> enchantment = entry.getKey();
+            if (splitBook ? enchantment.equals(split) : !enchantment.is(EnchantmentTags.CURSE))
+                builder.upgrade(enchantment, entry.getIntValue());
         }
-        ItemEnchantmentsComponent moved = builder.build();
+        ItemEnchantments moved = builder.toImmutable();
         if (moved.isEmpty())
             return;
 
         ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
-        EnchantmentHelper.set(book, moved);
+        EnchantmentHelper.setEnchantments(book, moved);
         enchanttweaker$bookSlot = bookSlot;
-        enchanttweaker$moved = moved.getSize();
+        enchanttweaker$moved = moved.size();
         boolean keep = ETConfig.getOrDefault("grindstone_disenchant_keep_item", true);
         boolean removeCurses = keep && !splitBook && ETConfig.enabled("grindstone_remove_curses");
         if (removeCurses)
             enchanttweaker$curses = enchanttweaker$countCurses(source);
         enchanttweaker$keptItem = keep ? enchanttweaker$strip(source, moved, removeCurses) : ItemStack.EMPTY;
-        result.setStack(0, book);
-        ((GrindstoneScreenHandler) (Object) this).sendContentUpdates();
+        resultSlots.setItem(0, book);
+        ((GrindstoneMenu) (Object) this).broadcastChanges();
         ci.cancel();
     }
 
     /** the enchantment the game lists first in the tooltip */
     @Unique
-    private RegistryEntry<Enchantment> enchanttweaker$topOfTooltip(ItemEnchantmentsComponent enchantments) {
-        return enchanttweaker$registries.getOrThrow(RegistryKeys.ENCHANTMENT).getOptional(EnchantmentTags.TOOLTIP_ORDER)
-            .stream().flatMap(RegistryEntryList::stream).filter(enchantments.getEnchantments()::contains).findFirst()
-            .orElseGet(() -> enchantments.getEnchantments().iterator().next());
+    private Holder<Enchantment> enchanttweaker$topOfTooltip(ItemEnchantments enchantments) {
+        return enchanttweaker$registries.lookupOrThrow(Registries.ENCHANTMENT).get(EnchantmentTags.TOOLTIP_ORDER)
+            .stream().flatMap(HolderSet::stream).filter(enchantments.keySet()::contains).findFirst()
+            .orElseGet(() -> enchantments.keySet().iterator().next());
     }
 
     @Unique
-    private static ItemStack enchanttweaker$strip(ItemStack source, ItemEnchantmentsComponent moved,
-        boolean removeCurses) {
-        ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(
-            EnchantmentHelper.getEnchantments(source));
-        builder.remove(
-            enchantment -> moved.getLevel(enchantment) > 0 || removeCurses && enchantment.isIn(EnchantmentTags.CURSE));
-        ItemEnchantmentsComponent remaining = builder.build();
-        boolean book = source.isOf(Items.ENCHANTED_BOOK);
+    private static ItemStack enchanttweaker$strip(ItemStack source, ItemEnchantments moved, boolean removeCurses) {
+        ItemEnchantments.Mutable builder = new ItemEnchantments.Mutable(
+            EnchantmentHelper.getEnchantmentsForCrafting(source));
+        builder.removeIf(
+            enchantment -> moved.getLevel(enchantment) > 0 || removeCurses && enchantment.is(EnchantmentTags.CURSE));
+        ItemEnchantments remaining = builder.toImmutable();
+        boolean book = source.is(Items.ENCHANTED_BOOK);
         if (book && remaining.isEmpty()) {
-            ItemStack plain = source.copyComponentsToNewStack(Items.BOOK, source.getCount());
-            plain.remove(DataComponentTypes.REPAIR_COST);
-            plain.remove(DataComponentTypes.STORED_ENCHANTMENTS);
-            plain.remove(DataComponentTypes.ENCHANTMENTS);
+            ItemStack plain = source.transmuteCopy(Items.BOOK, source.getCount());
+            plain.remove(DataComponents.REPAIR_COST);
+            plain.remove(DataComponents.STORED_ENCHANTMENTS);
+            plain.remove(DataComponents.ENCHANTMENTS);
             return plain;
         }
         ItemStack kept = source.copy();
         if (!book)
-            kept.remove(DataComponentTypes.REPAIR_COST);
-        EnchantmentHelper.set(kept, remaining);
+            kept.remove(DataComponents.REPAIR_COST);
+        EnchantmentHelper.setEnchantments(kept, remaining);
         return kept;
     }
 
     @Unique
     private static int enchanttweaker$countCurses(ItemStack stack) {
-        return (int) EnchantmentHelper.getEnchantments(stack).getEnchantments().stream()
-            .filter(enchantment -> enchantment.isIn(EnchantmentTags.CURSE)).count();
+        return (int) EnchantmentHelper.getEnchantmentsForCrafting(stack).keySet().stream()
+            .filter(enchantment -> enchantment.is(EnchantmentTags.CURSE)).count();
     }
 
     @WrapOperation(
-        method = "grind(Lnet/minecraft/item/ItemStack;)Lnet/minecraft/item/ItemStack;",
+        method = "removeNonCursesFrom(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/enchantment/EnchantmentHelper;apply(Lnet/minecraft/item/ItemStack;Ljava/util/function/Consumer;)Lnet/minecraft/component/type/ItemEnchantmentsComponent;"))
-    private ItemEnchantmentsComponent enchanttweaker$grindstoneRemoveCurses$grind(ItemStack stack,
-        Consumer<ItemEnchantmentsComponent.Builder> applier, Operation<ItemEnchantmentsComponent> original) {
+            target = "Lnet/minecraft/world/item/enchantment/EnchantmentHelper;updateEnchantments(Lnet/minecraft/world/item/ItemStack;Ljava/util/function/Consumer;)Lnet/minecraft/world/item/enchantment/ItemEnchantments;"))
+    private ItemEnchantments enchanttweaker$grindstoneRemoveCurses$grind(ItemStack stack,
+        Consumer<ItemEnchantments.Mutable> applier, Operation<ItemEnchantments> original) {
         if (!ETConfig.enabled("grindstone_remove_curses"))
             return original.call(stack, applier);
         enchanttweaker$curses = enchanttweaker$countCurses(stack);
         return original.call(stack,
-            applier.andThen(builder -> builder.remove(enchantment -> enchantment.isIn(EnchantmentTags.CURSE))));
+            applier.andThen(builder -> builder.removeIf(enchantment -> enchantment.is(EnchantmentTags.CURSE))));
     }
 
     @Inject(
-        method = "quickMove(Lnet/minecraft/entity/player/PlayerEntity;I)Lnet/minecraft/item/ItemStack;",
+        method = "quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
         at = @At("HEAD"),
         cancellable = true)
-    private void enchanttweaker$grindstoneDisenchant$guardQuickMove(PlayerEntity player, int slot,
+    private void enchanttweaker$grindstoneDisenchant$guardQuickMove(Player player, int slot,
         CallbackInfoReturnable<ItemStack> cir) {
-        if (slot == GrindstoneScreenHandler.OUTPUT_ID
-            && !((GrindstoneScreenHandler) (Object) this).getSlot(slot).canTakeItems(player))
+        if (slot == GrindstoneMenu.RESULT_SLOT && !((GrindstoneMenu) (Object) this).getSlot(slot).mayPickup(player))
             cir.setReturnValue(ItemStack.EMPTY);
     }
 
     @Override
-    public Inventory enchanttweaker$getInput() {
-        return input;
+    public Container enchanttweaker$getInput() {
+        return repairSlots;
     }
 
     @Override
     public void enchanttweaker$refreshResult() {
-        ((GrindstoneScreenHandler) (Object) this).onContentChanged(input);
+        ((GrindstoneMenu) (Object) this).slotsChanged(repairSlots);
     }
 
     @Override
@@ -215,23 +212,23 @@ public abstract class GrindstoneDisenchantMixin implements GrindstoneDisenchantA
     }
 
     @Override
-    public int enchanttweaker$levelCost(PlayerEntity player) {
-        return player.isInCreativeMode()
+    public int enchanttweaker$levelCost(Player player) {
+        return player.hasInfiniteMaterials()
             ? 0
             : enchanttweaker$curses * ETConfig.getOrDefault("grindstone_curse_cost", 5)
                 + enchanttweaker$moved * ETConfig.getOrDefault("grindstone_disenchant_cost", 0);
     }
 
     @Override
-    public boolean enchanttweaker$finishDisenchant(PlayerEntity player) {
+    public boolean enchanttweaker$finishDisenchant(Player player) {
         int bookSlot = enchanttweaker$bookSlot;
         ItemStack kept = enchanttweaker$keptItem;
         if (bookSlot < 0)
             return false;
-        if (!kept.isEmpty() && !player.getInventory().insertStack(kept))
-            player.dropItem(kept, false);
-        input.removeStack(bookSlot, 1);
-        input.setStack(1 - bookSlot, ItemStack.EMPTY);
+        if (!kept.isEmpty() && !player.getInventory().add(kept))
+            player.drop(kept, false);
+        repairSlots.removeItem(bookSlot, 1);
+        repairSlots.setItem(1 - bookSlot, ItemStack.EMPTY);
         return true;
     }
 }

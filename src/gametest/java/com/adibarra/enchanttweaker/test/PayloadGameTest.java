@@ -10,8 +10,8 @@ import java.util.Map;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.test.TestContext;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
@@ -21,12 +21,12 @@ import com.adibarra.enchanttweaker.network.ConfigSyncPayload;
 public class PayloadGameTest implements ETGameTest {
 
     /** creates a registry-aware buffer for CODEC operations */
-    private static RegistryByteBuf newBuf(TestContext helper) {
-        return new RegistryByteBuf(Unpooled.buffer(), helper.getWorld().getRegistryManager());
+    private static RegistryFriendlyByteBuf newBuf(GameTestHelper helper) {
+        return new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
     }
 
     @GameTest
-    public void acceptedConfigurationsRemainEncodableAcrossProtocolLimits(TestContext helper) {
+    public void acceptedConfigurationsRemainEncodableAcrossProtocolLimits(GameTestHelper helper) {
         Path path = Path.of(ETConfig.storage().getConfigPath());
         StringBuilder defaults = new StringBuilder("config_version=").append(ETConfigSchema.defaultOf("config_version"))
             .append('\n');
@@ -89,10 +89,10 @@ public class PayloadGameTest implements ETGameTest {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        helper.complete();
+        helper.succeed();
     }
 
-    private static void assertRejectedConfigurationUpdate(TestContext helper, Map<String, String> updates)
+    private static void assertRejectedConfigurationUpdate(GameTestHelper helper, Map<String, String> updates)
         throws IOException {
         Path path = Path.of(ETConfig.storage().getConfigPath());
         byte[] original = Files.readAllBytes(path);
@@ -105,9 +105,9 @@ public class PayloadGameTest implements ETGameTest {
             "rejected updates must not alter the authoritative snapshot");
     }
 
-    private static void assertCurrentConfigurationRoundTrips(TestContext helper) {
+    private static void assertCurrentConfigurationRoundTrips(GameTestHelper helper) {
         Map<String, String> authoritative = ETConfig.serverValues();
-        RegistryByteBuf buf = newBuf(helper);
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(authoritative));
             ETTestHelper.assertTrue(helper, ConfigSyncPayload.CODEC.decode(buf).configData().equals(authoritative),
@@ -118,13 +118,13 @@ public class PayloadGameTest implements ETGameTest {
     }
 
     @GameTest
-    public void payloadVersionMismatchGraceful(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void payloadVersionMismatchGraceful(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             int mismatchedVersion = ConfigSyncPayload.PROTOCOL_VERSION + 1;
             buf.writeVarInt(mismatchedVersion);
             buf.writeVarInt(42);
-            buf.writeString("junk");
+            buf.writeUtf("junk");
 
             ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
 
@@ -137,22 +137,22 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void payloadConvenienceConstructor(TestContext helper) {
+    public void payloadConvenienceConstructor(GameTestHelper helper) {
         ConfigSyncPayload payload = new ConfigSyncPayload(Map.of("cheap_names", "true"));
         ETTestHelper.assertTrue(helper, payload.version() == ConfigSyncPayload.PROTOCOL_VERSION,
             "convenience constructor should stamp PROTOCOL_VERSION");
         ETTestHelper.assertTrue(helper,
             ConfigSyncPayload.ID.id().getPath().endsWith("_v" + ConfigSyncPayload.PROTOCOL_VERSION),
             "payload ID should encode the wire protocol version");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void payloadRejectsNullMap(TestContext helper) {
+    public void payloadRejectsNullMap(GameTestHelper helper) {
         boolean rejected = false;
         try {
             new ConfigSyncPayload((Map<String, String>) null);
@@ -160,11 +160,11 @@ public class PayloadGameTest implements ETGameTest {
             rejected = true;
         }
         ETTestHelper.assertTrue(helper, rejected, "payload construction must reject a null config map");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void payloadRejectsNullEntries(TestContext helper) {
+    public void payloadRejectsNullEntries(GameTestHelper helper) {
         Map<String, String> nullKey = new HashMap<>();
         nullKey.put(null, "true");
         Map<String, String> nullValue = new HashMap<>();
@@ -185,11 +185,11 @@ public class PayloadGameTest implements ETGameTest {
 
         ETTestHelper.assertTrue(helper, nullKeyRejected, "payload construction must reject null config keys");
         ETTestHelper.assertTrue(helper, nullValueRejected, "payload construction must reject null config values");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void payloadSnapshotsConfigMap(TestContext helper) {
+    public void payloadSnapshotsConfigMap(GameTestHelper helper) {
         Map<String, String> source = new HashMap<>();
         source.put("cheap_names", "true");
 
@@ -217,7 +217,7 @@ public class PayloadGameTest implements ETGameTest {
         ConfigSyncPayload oversizedPayload = new ConfigSyncPayload(oversized);
         oversized.clear();
 
-        RegistryByteBuf buf = newBuf(helper);
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             boolean rejected = false;
             try {
@@ -231,11 +231,11 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void getConfigMapStripsClientLocalKeys(TestContext helper) {
+    public void getConfigMapStripsClientLocalKeys(GameTestHelper helper) {
         ETTestHelper.setConfigValue("roman_numerals", "true");
         ETTestHelper.setConfigValue("shiny_name", "true");
         ETTestHelper.setConfigValue("cheap_names", "true");
@@ -251,11 +251,11 @@ public class PayloadGameTest implements ETGameTest {
             "cheap_names should carry the value we set (got " + map.get("cheap_names") + ")");
         ETTestHelper.assertTrue(helper, map.containsKey("mod_enabled"),
             "getConfigMap must retain server key mod_enabled");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void remoteSnapshotsReplacePreviousServerValues(TestContext helper) {
+    public void remoteSnapshotsReplacePreviousServerValues(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("cheap_names", "true", "god_armor", "true"));
         try {
             ETConfig.beginConnection(false);
@@ -280,11 +280,11 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             ETConfig.restoreLocalConfig();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void syncPreservesClientLocalPreferences(TestContext helper) {
+    public void syncPreservesClientLocalPreferences(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("roman_numerals", "false", "shiny_name", "false", "cheap_names", "false"));
         try {
             ETConfig.beginConnection(false);
@@ -301,11 +301,11 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             ETConfig.restoreLocalConfig();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void realWirePayloadRoundTrip(TestContext helper) {
+    public void realWirePayloadRoundTrip(GameTestHelper helper) {
         ETTestHelper.setConfigValue("roman_numerals", "true");
         ETTestHelper.setConfigValue("shiny_name", "true");
         Map<String, String> real = ETConfig.serverValues();
@@ -315,7 +315,7 @@ public class PayloadGameTest implements ETGameTest {
         ETTestHelper.assertTrue(helper, real.get("disable_enchantments").isEmpty(),
             "disable_enchantments default is the empty string (got '" + real.get("disable_enchantments") + "')");
 
-        RegistryByteBuf buf = newBuf(helper);
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(real));
             ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
@@ -331,12 +331,12 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void encoderWritesRecordVersion(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void encoderWritesRecordVersion(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             int mismatchedVersion = ConfigSyncPayload.PROTOCOL_VERSION + 1;
             ConfigSyncPayload.CODEC.encode(buf,
@@ -353,11 +353,11 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void remoteCapsUpdateMinecraftConsumers(TestContext helper) {
+    public void remoteCapsUpdateMinecraftConsumers(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "sharpness", "9"));
         try {
             ETConfig.beginConnection(false);
@@ -373,11 +373,11 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             ETConfig.restoreLocalConfig();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void cosmeticSaveDoesNotPersistRemoteGameplay(TestContext helper) throws IOException {
+    public void cosmeticSaveDoesNotPersistRemoteGameplay(GameTestHelper helper) throws IOException {
         Path path = Path.of(ETConfig.storage().getConfigPath());
         String original = Files.readString(path);
         ETTestHelper.setConfig(Map.of("cheap_names", "false", "roman_numerals", "true"));
@@ -397,12 +397,12 @@ public class PayloadGameTest implements ETGameTest {
             Files.writeString(path, original);
             ETConfig.restoreLocalConfig();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void emptyMapRoundTrip(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void emptyMapRoundTrip(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(Map.of()));
             ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
@@ -416,17 +416,17 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void decodeRejectsTrailingBytes(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void decodeRejectsTrailingBytes(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             buf.writeVarInt(ConfigSyncPayload.PROTOCOL_VERSION);
             buf.writeVarInt(1);
-            buf.writeString("cheap_names");
-            buf.writeString("true");
+            buf.writeUtf("cheap_names");
+            buf.writeUtf("true");
             buf.writeByte(0x7F);
 
             boolean rejected = false;
@@ -439,19 +439,19 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void decodeRejectsDuplicateKey(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void decodeRejectsDuplicateKey(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             buf.writeVarInt(ConfigSyncPayload.PROTOCOL_VERSION);
             buf.writeVarInt(2);
-            buf.writeString("cheap_names");
-            buf.writeString("false");
-            buf.writeString("cheap_names");
-            buf.writeString("true");
+            buf.writeUtf("cheap_names");
+            buf.writeUtf("false");
+            buf.writeUtf("cheap_names");
+            buf.writeUtf("true");
 
             boolean rejected = false;
             try {
@@ -464,17 +464,17 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void decodeTruncatedThrows(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void decodeTruncatedThrows(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             buf.writeVarInt(ConfigSyncPayload.PROTOCOL_VERSION);
             buf.writeVarInt(5);
-            buf.writeString("cheap_names");
-            buf.writeString("true");
+            buf.writeUtf("cheap_names");
+            buf.writeUtf("true");
 
             boolean truncated = false;
             try {
@@ -487,12 +487,12 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void decodeRejectsExcessiveEntryCount(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void decodeRejectsExcessiveEntryCount(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             buf.writeVarInt(ConfigSyncPayload.PROTOCOL_VERSION);
             buf.writeVarInt(ConfigSyncLimits.MAX_ENTRIES + 1);
@@ -508,12 +508,12 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void decodeRejectsNegativeEntryCount(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void decodeRejectsNegativeEntryCount(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             buf.writeVarInt(ConfigSyncPayload.PROTOCOL_VERSION);
             buf.writeVarInt(-1);
@@ -528,10 +528,10 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
     @GameTest
-    public void payloadUnicodeAndEmptyValues(TestContext helper) {
+    public void payloadUnicodeAndEmptyValues(GameTestHelper helper) {
         Map<String, String> sample = new HashMap<>();
         sample.put("accented", "café");
         sample.put("cjk", "日本語");
@@ -539,7 +539,7 @@ public class PayloadGameTest implements ETGameTest {
         sample.put("empty_value", "");
         sample.put("unicode_key_日", "value");
 
-        RegistryByteBuf buf = newBuf(helper);
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(sample));
             ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
@@ -554,17 +554,17 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void payloadMaximumMap(TestContext helper) {
+    public void payloadMaximumMap(GameTestHelper helper) {
         Map<String, String> big = new HashMap<>();
         for (int i = 0; i < ConfigSyncLimits.MAX_ENTRIES; i++) {
             big.put("key_" + i, "value_" + i);
         }
 
-        RegistryByteBuf buf = newBuf(helper);
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             ConfigSyncPayload.CODEC.encode(buf, new ConfigSyncPayload(big));
             ConfigSyncPayload decoded = ConfigSyncPayload.CODEC.decode(buf);
@@ -577,11 +577,11 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
     @GameTest
-    public void payloadVersionMismatchEmptyBody(TestContext helper) {
-        RegistryByteBuf buf = newBuf(helper);
+    public void payloadVersionMismatchEmptyBody(GameTestHelper helper) {
+        RegistryFriendlyByteBuf buf = newBuf(helper);
         try {
             int mismatchedVersion = ConfigSyncPayload.PROTOCOL_VERSION + 1;
             buf.writeVarInt(mismatchedVersion);
@@ -597,6 +597,6 @@ public class PayloadGameTest implements ETGameTest {
         } finally {
             buf.release();
         }
-        helper.complete();
+        helper.succeed();
     }
 }

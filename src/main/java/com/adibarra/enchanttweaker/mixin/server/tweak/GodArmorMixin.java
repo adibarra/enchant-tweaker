@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.EnchantmentTags;
+import net.minecraft.core.Holder;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.world.item.enchantment.Enchantment;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,14 +20,14 @@ import com.adibarra.enchanttweaker.ETConfig;
 public abstract class GodArmorMixin {
 
     @Inject(
-        method = "canBeCombined(Lnet/minecraft/registry/entry/RegistryEntry;Lnet/minecraft/registry/entry/RegistryEntry;)Z",
+        method = "areCompatible(Lnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;)Z",
         at = @At("HEAD"),
         cancellable = true)
-    private static void enchanttweaker$godArmor$allowAllProtectionEnchants(RegistryEntry<Enchantment> first,
-        RegistryEntry<Enchantment> second, CallbackInfoReturnable<Boolean> cir) {
+    private static void enchanttweaker$godArmor$allowAllProtectionEnchants(Holder<Enchantment> first,
+        Holder<Enchantment> second, CallbackInfoReturnable<Boolean> cir) {
         if (!ETConfig.enabled("god_armor"))
             return;
-        if (first.isIn(EnchantmentTags.ARMOR_EXCLUSIVE_SET) && second.isIn(EnchantmentTags.ARMOR_EXCLUSIVE_SET))
+        if (first.is(EnchantmentTags.ARMOR_EXCLUSIVE) && second.is(EnchantmentTags.ARMOR_EXCLUSIVE))
             cir.setReturnValue(!first.equals(second));
     }
 }
