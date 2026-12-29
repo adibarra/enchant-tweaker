@@ -3,6 +3,7 @@ package com.adibarra.enchanttweaker.test;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.trading.ItemCost;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.TradeCost;
@@ -275,7 +277,7 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
     }
 
     @GameTest
-    public void disableEnchantmentsSkipsFixedTrades(GameTestHelper helper) {
+    public void disableEnchantmentsReplacesFixedBooks(GameTestHelper helper) {
         VillagerTrade trade = new VillagerTrade(new TradeCost(Items.EMERALD, 20),
             new ItemStackTemplate(Items.ENCHANTED_BOOK), 12, 1, 0.2f, Optional.empty(),
             List.of(new SetEnchantmentsFunction.Builder().withEnchantment(Enchants.EFFICIENCY, ConstantValue.exactly(3))
@@ -285,8 +287,19 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         ETTestHelper.assertTrue(helper, ETTestHelper.offer(helper, trade, librarian, 1) != null,
             "A trade that always gives Efficiency III should be offered while the feature is off");
         ETTestHelper.setConfigValue("disable_enchantments_enabled", "true");
+        for (long seed = 1; seed <= 200; seed++) {
+            MerchantOffer offer = ETTestHelper.offer(helper, trade, librarian, seed);
+            ETTestHelper.assertTrue(helper, offer != null && offer.getResult().is(Items.ENCHANTED_BOOK),
+                "A book with a disabled enchantment should be replaced by another book");
+            ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(offer.getResult());
+            ETTestHelper.assertTrue(helper, enchantments.size() == 1 && enchantments.getLevel(Enchants.EFFICIENCY) == 0,
+                "The other book should have one enchantment that isn't disabled (got " + enchantments + ")");
+        }
+
+        String all = Enchants.registry().keySet().stream().map(Object::toString).collect(Collectors.joining(","));
+        ETTestHelper.setConfigValue("disable_enchantments", all);
         ETTestHelper.assertTrue(helper, ETTestHelper.offer(helper, trade, librarian, 1) == null,
-            "A trade that always gives a disabled enchantment should not be offered as sold out");
+            "With every enchantment disabled there is no other book to offer");
         helper.succeed();
     }
 }
