@@ -42,10 +42,17 @@ public class ADUtils {
         Set<Identifier> ids = new HashSet<>();
         for (String entry : raw.split(",")) {
             Identifier id = Identifier.tryParse(entry.trim());
-            if (id != null)
+            if (id != null && !id.getPath().isEmpty())
                 ids.add(id);
         }
         return ids;
+    }
+
+    /** the only books librarians may sell, or an empty set for no limit */
+    public static Set<Identifier> librarianBooks() {
+        if (!ETConfig.enabled("librarian_books_enabled"))
+            return Set.of();
+        return parseIds(ETConfig.getOrDefault("librarian_books", ""));
     }
 
     /**

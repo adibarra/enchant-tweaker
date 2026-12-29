@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+### Added
+
+- Add option for Sharpness, Knockback, and Looting on maces (`mace_weapons`)
+- Add option to choose which books librarians sell (`librarian_books_enabled`)
+
+### Fixed
+
+- Fix disabled enchantments still appearing on trial chamber loot and mob gear with the 1.21 data pack
+- Fix fish never biting with Lure VI and above
+
 ## 1.6.1
 
 ### Added
