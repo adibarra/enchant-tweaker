@@ -198,6 +198,9 @@ Normally you need to choose between having either Mending or Infinity. Enabling 
 ### Loyal Void Tridents
 Normally tridents enchanted with Loyalty will be lost if thrown into the void. Enabling this tweak will allow those tridents to return to the player.
 
+### Mace Weapons
+Allow the addition of some weapon enchantments that normally can not be added to maces. Enabling this tweak allows you to add the following enchantments to maces: Sharpness, Knockback, and Looting.
+
 ### Multishot Piercing
 Normally you need to choose between having either Multishot or Piercing. Enabling this tweak allows both enchantments to coexist.
 
@@ -246,6 +249,9 @@ Override max uses for individual enchantment trades with `trade_<enchantment>` k
 
 ### Book Prices
 Change what librarians charge for enchanted books with `book_price_enabled`. `book_price_multiplier` scales the vanilla price and `book_price_max` sets the most a book can cost, up to 64 emeralds. Only new trades are affected.
+
+### Librarian Books
+Choose which enchanted books librarians can sell with `librarian_books_enabled`, and list the enchantment IDs in `librarian_books` (e.g. `mending,soul_speed,swift_sneak`). You can include enchantments villagers never sell. Levels stay random, treasure books still cost double, and disabled enchantments are never sold. Only new trades are affected.
 
 </details>
 
