@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 
+import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
@@ -12,21 +14,30 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.loot.LootTable;
 import net.minecraft.loot.context.LootContext;
+import net.minecraft.loot.context.LootContextParameters;
 import net.minecraft.loot.context.LootContextTypes;
 import net.minecraft.loot.context.LootWorldContext;
 import net.minecraft.loot.function.EnchantRandomlyLootFunction;
 import net.minecraft.loot.function.LootFunction;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.MerchantInventory;
 import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradeOffers;
 import net.minecraft.village.TradedItem;
 import net.minecraft.world.GameMode;
+
+import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.utils.ADUtils;
 
 public class DisableEnchantmentsGameTest implements ETGameTest {
 
@@ -271,5 +282,64 @@ public class DisableEnchantmentsGameTest implements ETGameTest {
         helper.assertTrue(Enchants.BREACH.value().getMaxLevel() > 0,
             "Enchantments outside the tag should be unchanged");
         helper.complete();
+    }
+
+    /** every item trial chambers give with fixed enchantments, over many rolls */
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void disableEnchantmentsCoversTrialChambers(TestContext helper) {
+        List<String> tables = List.of("chests/trial_chambers/reward_ominous_rare", "equipment/trial_chamber",
+            "equipment/trial_chamber_melee", "equipment/trial_chamber_ranged");
+        String fixed = "wind_burst,protection,projectile_protection,fire_protection,sharpness,knockback,power,punch";
+        ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "false", "disable_enchantments", fixed));
+        for (String table : tables)
+            helper.assertTrue(loot(helper, table).stream().anyMatch(DisableEnchantmentsGameTest::hasDisabled),
+                table + " should give the listed enchantments while the feature is off");
+        ETTestHelper.setFeature("disable_enchantments_enabled", true);
+        for (String table : tables)
+            for (ItemStack stack : loot(helper, table)) {
+                helper.assertFalse(hasDisabled(stack), table + " gave a disabled enchantment: " + stack);
+                helper.assertFalse(
+                    stack.isOf(Items.ENCHANTED_BOOK) && EnchantmentHelper.getEnchantments(stack).isEmpty(),
+                    table + " gave an enchanted book with nothing on it");
+                helper.assertTrue(
+                    !stack.isOf(Items.BOOK) || ItemStack.areItemsAndComponentsEqual(stack, new ItemStack(Items.BOOK)),
+                    "A book left without enchantments should stack with other books");
+            }
+        helper.complete();
+    }
+
+    @GameTest(
+        templateName = EMPTY_STRUCTURE)
+    public void disableEnchantmentsKeepsOtherFixedEnchantments(TestContext helper) {
+        ETTestHelper
+            .setConfig(Map.of("disable_enchantments_enabled", "true", "disable_enchantments", "fire_protection"));
+        boolean kept = false;
+        for (ItemStack stack : loot(helper, "equipment/trial_chamber")) {
+            ItemEnchantmentsComponent enchantments = EnchantmentHelper.getEnchantments(stack);
+            helper.assertTrue(enchantments.getLevel(Enchants.FIRE_PROTECTION) == 0,
+                "Disabled Fire Protection should be gone from mob armor");
+            kept |= enchantments.getLevel(Enchants.PROTECTION) == 4
+                && enchantments.getLevel(Enchants.PROJECTILE_PROTECTION) == 4;
+        }
+        helper.assertTrue(kept, "The other enchantments on that armor should stay");
+        helper.complete();
+    }
+
+    private static boolean hasDisabled(ItemStack stack) {
+        String disabled = ETConfig.getOrDefault("disable_enchantments", "");
+        return EnchantmentHelper.getEnchantments(stack).getEnchantments().stream()
+            .anyMatch(entry -> ADUtils.containsEnchantment(ADUtils.parseIds(disabled), entry.value()));
+    }
+
+    private static List<ItemStack> loot(TestContext helper, String table) {
+        LootWorldContext params = new LootWorldContext.Builder(helper.getWorld())
+            .add(LootContextParameters.ORIGIN, Vec3d.ZERO)
+            .add(LootContextParameters.THIS_ENTITY, helper.createMockPlayer(GameMode.SURVIVAL))
+            .build(LootContextTypes.EQUIPMENT);
+        LootTable loot = helper.getWorld().getServer().getReloadableRegistries()
+            .getLootTable(RegistryKey.of(RegistryKeys.LOOT_TABLE, Identifier.ofVanilla(table)));
+        return LongStream.rangeClosed(1, 200).boxed().flatMap(seed -> loot.generateLoot(params, seed).stream())
+            .toList();
     }
 }
