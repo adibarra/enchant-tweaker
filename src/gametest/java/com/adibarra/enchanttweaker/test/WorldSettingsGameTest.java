@@ -138,7 +138,7 @@ public class WorldSettingsGameTest implements ETGameTest {
             ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 3, "the cap should apply");
             ETTestHelper.assertTrue(helper, ADUtils.isDisabled(Enchants.MENDING.value()),
                 "the listed enchantment should be disabled");
-            ETTestHelper.assertTrue(helper, ADUtils.isDisabled(Enchants.DENSITY.value()),
+            ETTestHelper.assertTrue(helper, ADUtils.isDisabled(Enchants.TAGGED.value()),
                 "the tagged enchantment should be disabled");
 
             ETTestHelper.assertTrue(helper, dispatch(server, "et config mod_enabled false") == 1,
@@ -154,7 +154,7 @@ public class WorldSettingsGameTest implements ETGameTest {
                 "the vanilla max should be back");
             ETTestHelper.assertFalse(helper, ADUtils.isDisabled(Enchants.MENDING.value()),
                 "the listed enchantment should be back");
-            ETTestHelper.assertFalse(helper, ADUtils.isDisabled(Enchants.DENSITY.value()),
+            ETTestHelper.assertFalse(helper, ADUtils.isDisabled(Enchants.TAGGED.value()),
                 "the tagged enchantment should be back");
 
             ETTestHelper.assertTrue(helper, dispatch(server, "et config mod_enabled true") == 1,
