@@ -180,13 +180,13 @@ final class ConfigScreenChecks {
         });
         for (int i = 1; i <= 10; i++) {
             double part = i / 10.0;
-            script.step("drag the slider", 1, () -> {
+            script.step("drag the slider", 4, () -> {
                 sliderValues.add(config.value(SLIDER));
                 int width = config.widget(SLIDER, 0).getWidth();
                 input.move(config.editorX(SLIDER) + 2 + (width - 4) * part, config.rowTop(SLIDER) + 10);
             });
         }
-        script.step("release the slider", 2, () -> {
+        script.step("release the slider", 4, () -> {
             sliderValues.add(config.value(SLIDER));
             input.release();
         });

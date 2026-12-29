@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.1
+
+### Added
+
+- Add maximum level, rarity, and villager trade settings for Density, Breach, Wind Burst, and Lunge
+
+### Fixed
+
+- Fix God Weapons not combining Density and Breach with other damage enchantments
+
 ## 1.6.0
 
 ### Added
@@ -23,7 +33,7 @@
 - Add list of enchantment pairs that can be combined (`compatible_enchantments_enabled`)
 - Add enchantment disabling (`disable_enchantments_enabled`)
 - Add `#enchanttweaker:disabled` enchantment tag for datapacks
-- Show max levels and disabled enchantments in REI
+- Show max levels and disabled enchantments in REI and JEI
 - Add multiplicative Protection, Fire Protection, and Blast Protection scaling
 - Add per-damage-type Protection bypass (`protection_bypass_enabled`)
 - Add configurable free-arrow rate for More Infinity (`more_infinity_pct`)
@@ -50,7 +60,7 @@
 
 ### Changed
 
-- Require Minecraft 1.21.9 and Java 21
+- Require Minecraft 1.21.11 and Java 21
 - New mod icon
 
 ## 1.5.0

@@ -56,7 +56,8 @@ public class ETCommands {
     public static void registerCommands() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             LiteralArgumentBuilder<ServerCommandSource> root = CommandManager.literal(BASE_CMD)
-                .requires(source -> source.hasPermissionLevel(2)).executes(ETCommands::hint);
+                .requires(CommandManager.requirePermissionLevel(CommandManager.GAMEMASTERS_CHECK))
+                .executes(ETCommands::hint);
             for (Subcommand subcommand : SUBCOMMANDS)
                 root.then(subcommand.body().apply(CommandManager.literal(subcommand.name())));
             LiteralCommandNode<ServerCommandSource> node = dispatcher.register(root);

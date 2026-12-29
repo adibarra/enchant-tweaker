@@ -1,8 +1,12 @@
 package com.adibarra.enchanttweaker.test;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.command.permission.LeveledPermissionPredicate;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.enchantment.EnchantmentLevelEntry;
@@ -16,6 +20,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.world.GameMode;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.ETConfigSchema;
 
 public class CapmodGameTest implements ETGameTest {
 
@@ -288,13 +293,15 @@ public class CapmodGameTest implements ETGameTest {
         player.getInventory().setStack(0, sword);
         player.getInventory().setSelectedSlot(0);
         MinecraftServer server = helper.getWorld().getServer();
-        server.getCommandManager().executeWithPrefix(player.getCommandSource().withLevel(4),
+        server.getCommandManager().parseAndExecute(
+            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
             "enchant @s minecraft:sharpness 11");
         int overCap = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
         ETTestHelper.assertTrue(helper, overCap == 0,
             "Sharpness 11 exceeds the raised cap of 10 and must be rejected (got " + overCap + ")");
 
-        server.getCommandManager().executeWithPrefix(player.getCommandSource().withLevel(4),
+        server.getCommandManager().parseAndExecute(
+            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
             "enchant @s minecraft:sharpness 10");
         int atCap = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
         ETTestHelper.assertTrue(helper, atCap == 10,
@@ -309,7 +316,8 @@ public class CapmodGameTest implements ETGameTest {
         ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
         player.getInventory().setStack(0, new ItemStack(Items.NETHERITE_SWORD));
         player.getInventory().setSelectedSlot(0);
-        helper.getWorld().getServer().getCommandManager().executeWithPrefix(player.getCommandSource().withLevel(4),
+        helper.getWorld().getServer().getCommandManager().parseAndExecute(
+            player.getCommandSource().withPermissions(LeveledPermissionPredicate.OWNERS),
             "enchant @s minecraft:sharpness 255");
         int level = EnchantmentHelper.getLevel(Enchants.SHARPNESS, player.getInventory().getStack(0));
         ETTestHelper.assertTrue(helper, level == 255,
@@ -326,5 +334,34 @@ public class CapmodGameTest implements ETGameTest {
             }
         }
         return best;
+    }
+
+    @GameTest
+    public void everyVanillaEnchantmentHasItsSettings(TestContext helper) {
+        ETTestHelper.setConfig(Map.of("capmod_enabled", "false", "enchant_weights_enabled", "false",
+            "disable_enchantments_enabled", "false"));
+        Set<String> missing = new TreeSet<>();
+        Set<String> wrong = new TreeSet<>();
+        for (Identifier id : Enchants.registry().getIds()) {
+            if (!Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()))
+                continue;
+            String path = id.getPath();
+            for (String key : List.of(path, "trade_" + path, "weight_" + path)) {
+                if (!ETConfigSchema.defaults().containsKey(key))
+                    missing.add(key);
+            }
+            if (!missing.isEmpty())
+                continue;
+            Enchantment enchantment = Enchants.of(path).value();
+            if (!ETConfigSchema.descriptionOf(path).arguments().contains(enchantment.getMaxLevel()))
+                wrong.add(path + " maximum is " + enchantment.getMaxLevel());
+            if (!ETConfigSchema.descriptionOf("weight_" + path).arguments().contains(enchantment.getWeight()))
+                wrong.add(path + " weight is " + enchantment.getWeight());
+        }
+
+        ETTestHelper.assertTrue(helper, missing.isEmpty(),
+            "every vanilla enchantment needs its settings, missing " + missing);
+        ETTestHelper.assertTrue(helper, wrong.isEmpty(), "descriptions must state the vanilla values, but " + wrong);
+        helper.complete();
     }
 }

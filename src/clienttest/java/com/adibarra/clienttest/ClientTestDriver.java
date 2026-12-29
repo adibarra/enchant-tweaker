@@ -7,13 +7,13 @@ import net.minecraft.resource.DataConfiguration;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
-import net.minecraft.world.GameRules;
 import net.minecraft.world.gen.GeneratorOptions;
 import net.minecraft.world.gen.WorldPresets;
 import net.minecraft.world.level.LevelInfo;
+import net.minecraft.world.rule.GameRules;
 
 /**
- * drives the client tests that GameTests can't reach on 1.21.9. it covers the
+ * drives the client tests that GameTests can't reach on 1.21.11. it covers the
  * config screen through real mouse and keyboard input in a wide and a narrow
  * window, item tooltips, creative search tab books, any installed recipe
  * viewer, anvil and grindstone screens and joining a dedicated server. run
@@ -100,7 +100,7 @@ public final class ClientTestDriver implements ClientModInitializer {
     }
 
     private static void runAsServer(MinecraftServer server, String command) {
-        server.execute(() -> server.getCommandManager().executeWithPrefix(server.getCommandSource(), command));
+        server.execute(() -> server.getCommandManager().parseAndExecute(server.getCommandSource(), command));
     }
 
     private void stop(MinecraftClient client) {
