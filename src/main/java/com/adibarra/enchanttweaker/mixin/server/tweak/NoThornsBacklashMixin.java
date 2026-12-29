@@ -9,14 +9,13 @@ import net.minecraft.world.item.enchantment.EnchantedItemInUse;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.TargetedConditionalEffect;
-import net.minecraft.world.item.enchantment.effects.AllOf;
 import net.minecraft.world.item.enchantment.effects.ChangeItemDamage;
 import net.minecraft.world.item.enchantment.effects.EnchantmentEntityEffect;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.enchanttweaker.EnchantmentEffects;
 import com.adibarra.utils.ADUtils;
 
 /**
@@ -38,18 +37,7 @@ public abstract class NoThornsBacklashMixin {
         TargetedConditionalEffect<EnchantmentEntityEffect> applied = effect;
         if (ETConfig.enabled("no_thorns_backlash") && ADUtils.is((Enchantment) (Object) this, Enchantments.THORNS))
             applied = new TargetedConditionalEffect<>(effect.enchanted(), effect.affected(),
-                enchanttweaker$withoutWear(effect.effect()), effect.requirements());
+                EnchantmentEffects.without(effect.effect(), ChangeItemDamage.class), effect.requirements());
         original.call(applied, world, level, context, user, source);
-    }
-
-    /** the effect without the parts that wear down the item */
-    @Unique
-    private static EnchantmentEntityEffect enchanttweaker$withoutWear(EnchantmentEntityEffect effect) {
-        if (effect instanceof ChangeItemDamage)
-            return AllOf.entityEffects(new EnchantmentEntityEffect[0]);
-        if (effect instanceof AllOf.EntityEffects all)
-            return new AllOf.EntityEffects(
-                all.effects().stream().filter(part -> !(part instanceof ChangeItemDamage)).toList());
-        return effect;
     }
 }

@@ -3,8 +3,6 @@ package com.adibarra.enchanttweaker.mixin.server.tweak;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.ItemCost;
@@ -16,6 +14,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.enchanttweaker.ETConfig;
+import com.adibarra.utils.ADUtils;
 
 /**
  * @description scale and cap librarian enchanted book prices
@@ -38,8 +37,7 @@ public abstract class BookPriceMixin {
     private ItemCost enchanttweaker$bookPrice$scale(TradeCost wants, LootContext context, int extraCost,
         Operation<ItemCost> original, @Local ItemStack result) {
         if (!ETConfig.enabled("book_price_enabled") || !result.is(Items.ENCHANTED_BOOK)
-            || !(context.getOptionalParameter(LootContextParams.THIS_ENTITY) instanceof Villager villager)
-            || !villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN))
+            || !ADUtils.isLibrarian(context.getOptionalParameter(LootContextParams.THIS_ENTITY)))
             return original.call(wants, context, extraCost);
         int price = wants.count().getInt(context) + extraCost;
         int scaled = Math.clamp(Math.round(price * ETConfig.getOrDefault("book_price_multiplier", 1.0)), 1,

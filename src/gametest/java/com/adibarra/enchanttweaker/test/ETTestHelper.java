@@ -141,7 +141,7 @@ public class ETTestHelper {
         return player;
     }
 
-    private static void trackServerPlayer(GameTestHelper helper, ServerPlayer player) {
+    static void trackServerPlayer(GameTestHelper helper, ServerPlayer player) {
         synchronized (CREATED_SERVER_PLAYERS) {
             List<ServerPlayer> players = CREATED_SERVER_PLAYERS.get(helper);
             if (players != null) {

@@ -77,7 +77,7 @@ public final class ValueSuggestion {
             case BOOLEAN -> List.of("true", "false");
             case INTEGER, DECIMAL -> currentAndDefault(key);
             case LIST -> switch (key) {
-                case "disable_enchantments", "enchant_trade_no_restock" ->
+                case "disable_enchantments", "enchant_trade_no_restock", "librarian_books" ->
                     registryPaths(registryManager, Registries.ENCHANTMENT);
                 case "protection_bypass_types" -> registryPaths(registryManager, Registries.DAMAGE_TYPE);
                 default -> currentAndDefault(key);

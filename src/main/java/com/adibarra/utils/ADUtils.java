@@ -11,8 +11,11 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -123,10 +126,22 @@ public class ADUtils {
         Set<Identifier> ids = new HashSet<>();
         for (String entry : raw.split(",")) {
             Identifier id = Identifier.tryParse(entry.trim());
-            if (id != null)
+            if (id != null && !id.getPath().isEmpty())
                 ids.add(id);
         }
         return ids;
+    }
+
+    /** the only books librarians may sell, or an empty set for no limit */
+    public static Set<Identifier> librarianBooks() {
+        if (!ETConfig.enabled("librarian_books_enabled"))
+            return Set.of();
+        return parseIds(ETConfig.getOrDefault("librarian_books", ""));
+    }
+
+    public static boolean isLibrarian(@Nullable Entity entity) {
+        return entity instanceof Villager villager
+            && villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN);
     }
 
     /**
