@@ -2,10 +2,10 @@ package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import java.util.Map;
 
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -32,14 +32,14 @@ public abstract class EnforceExistingAttributesMixin {
 
     @Shadow
     @Final
-    private Map<EquipmentSlot, ItemStack> lastEquipmentStacks;
+    private Map<EquipmentSlot, ItemStack> lastEquipmentItems;
 
     @Shadow
-    public abstract ItemStack getEquippedStack(EquipmentSlot slot);
+    public abstract ItemStack getItemBySlot(EquipmentSlot slot);
 
     /** runs before the game compares items, so it still sees the old ones */
     @Inject(
-        method = "sendEquipmentChanges()V",
+        method = "detectEquipmentUpdates()V",
         at = @At("HEAD"))
     private void enchanttweaker$enforceExisting$refreshAttributes(CallbackInfo ci) {
         long revision = EnforcedAttributes.revision();
@@ -52,12 +52,12 @@ public abstract class EnforceExistingAttributesMixin {
             return;
         LivingEntity self = (LivingEntity) (Object) this;
         for (EquipmentSlot slot : EquipmentSlot.values()) {
-            ItemStack applied = lastEquipmentStacks.get(slot);
+            ItemStack applied = lastEquipmentItems.get(slot);
             if (applied.isEmpty())
                 continue;
             EnforcedAttributes.remove(self, slot, applied);
-            ItemStack worn = getEquippedStack(slot);
-            if (ItemStack.areEqual(applied, worn) && self.getEntityWorld() instanceof ServerWorld world)
+            ItemStack worn = getItemBySlot(slot);
+            if (ItemStack.matches(applied, worn) && self.level() instanceof ServerLevel world)
                 EnforcedAttributes.add(world, self, slot, worn);
         }
     }

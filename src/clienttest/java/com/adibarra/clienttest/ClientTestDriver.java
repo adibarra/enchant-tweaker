@@ -2,18 +2,17 @@ package com.adibarra.clienttest;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.resource.DataConfiguration;
+import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.GameMode;
-import net.minecraft.world.gen.GeneratorOptions;
-import net.minecraft.world.gen.WorldPresets;
-import net.minecraft.world.level.LevelInfo;
-import net.minecraft.world.rule.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 
 /**
- * drives the client tests that GameTests can't reach on 1.21.11. it covers the
+ * drives the client tests that GameTests can't reach on 26.1. it covers the
  * config screen through real mouse and keyboard input in a wide and a narrow
  * window, item tooltips, creative search tab books, any installed recipe
  * viewer, anvil and grindstone screens and joining a dedicated server. run
@@ -42,10 +41,10 @@ public final class ClientTestDriver implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     }
 
-    private void tick(MinecraftClient client) {
+    private void tick(Minecraft client) {
         if (script == null)
             script = new Script(client);
-        if (phase == Phase.LOADING && client.getOverlay() == null && client.currentScreen != null)
+        if (phase == Phase.LOADING && client.getOverlay() == null && client.screen != null)
             checkTitle(client);
         else if (phase == Phase.TITLE && script.tick())
             createWorld(client);
@@ -57,12 +56,12 @@ public final class ClientTestDriver implements ClientModInitializer {
             giveUp(client);
     }
 
-    private static boolean inWorld(MinecraftClient client) {
-        return client.world != null && client.player != null && client.currentScreen == null;
+    private static boolean inWorld(Minecraft client) {
+        return client.level != null && client.player != null && client.screen == null;
     }
 
     /** queue the checks that need no world */
-    private void checkTitle(MinecraftClient client) {
+    private void checkTitle(Minecraft client) {
         phase = Phase.TITLE;
         client.options.pauseOnLostFocus = false;
         Input input = new Input(client);
@@ -70,49 +69,50 @@ public final class ClientTestDriver implements ClientModInitializer {
     }
 
     /** make a peaceful creative world with cheats on */
-    private void createWorld(MinecraftClient client) {
+    private void createWorld(Minecraft client) {
         String name = "clienttest-" + System.currentTimeMillis();
-        GameRules rules = new GameRules(DataConfiguration.SAFE_MODE.enabledFeatures());
-        LevelInfo info = new LevelInfo(name, GameMode.CREATIVE, false, Difficulty.PEACEFUL, true, rules,
-            DataConfiguration.SAFE_MODE);
-        GeneratorOptions options = new GeneratorOptions(1L, false, false);
-        client.createIntegratedServerLoader().createAndStart(name, info, options, WorldPresets::createDemoOptions,
-            client.currentScreen);
+        LevelSettings info = new LevelSettings(name, GameType.CREATIVE,
+            new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false), true,
+            WorldDataConfiguration.DEFAULT);
+        WorldOptions options = new WorldOptions(1L, false, false);
+        client.createWorldOpenFlows().createFreshLevel(name, info, options, WorldPresets::createNormalWorldDimensions,
+            client.screen);
         phase = Phase.JOINING;
         waited = 0;
     }
 
     /** queue every check once the player is in the world */
-    private void start(MinecraftClient client) {
+    private void start(Minecraft client) {
         phase = Phase.RUNNING;
         Input input = new Input(client);
         ConfigScreenDriver config = new ConfigScreenDriver(client, script, input);
         ConfigScreenChecks screen = new ConfigScreenChecks(client, script, input, config);
         script.step("let the world settle", 60, () -> script.check("creative world loads", client.player.isCreative(),
-            "world " + client.world.getRegistryKey().getValue()));
+            "world " + client.level.dimension().identifier()));
         screen.plan(Layout.WIDE);
         screen.plan(Layout.NARROW);
         new PickerChecks(client, script, input, config).plan("world");
         ItemChecks items = new ItemChecks(client, script, input, config);
         items.plan();
-        new MenuChecks(client, script, input, command -> runAsServer(client.getServer(), command)).plan("world");
+        new MenuChecks(client, script, input, command -> runAsServer(client.getSingleplayerServer(), command))
+            .plan("world");
         new ServerChecks(client, script, input, items).plan();
     }
 
     private static void runAsServer(MinecraftServer server, String command) {
-        server.execute(() -> server.getCommandManager().parseAndExecute(server.getCommandSource(), command));
+        server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
     }
 
-    private void stop(MinecraftClient client) {
+    private void stop(Minecraft client) {
         phase = Phase.DONE;
         script.check("the mod's screens draw no invisible text", Input.INVISIBLE.isEmpty(), "" + Input.INVISIBLE);
         script.finish();
-        client.scheduleStop();
+        client.stop();
     }
 
-    private void giveUp(MinecraftClient client) {
+    private void giveUp(Minecraft client) {
         script.check("reach a world", false,
-            "still on " + ConfigScreenDriver.describe(client.currentScreen) + " after " + SETUP_TICKS + " ticks");
+            "still on " + ConfigScreenDriver.describe(client.screen) + " after " + SETUP_TICKS + " ticks");
         stop(client);
     }
 }

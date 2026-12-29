@@ -7,9 +7,9 @@ import java.util.Objects;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
@@ -25,9 +25,9 @@ public final class DiagnoseCommand {
      *            the command context
      * @return always 1
      */
-    public static int run(CommandContext<ServerCommandSource> context) {
+    public static int run(CommandContext<CommandSourceStack> context) {
         ADConfig config = ETConfig.storage();
-        List<Text> msg = new ArrayList<>();
+        List<Component> msg = new ArrayList<>();
 
         Map<String, String> activeCompat = ETConfig.compatOverrides();
 
@@ -37,7 +37,7 @@ public final class DiagnoseCommand {
         row(msg, "startup enabled", CommandFeedback.value(Boolean.toString(ETConfig.startupEnabled())));
         row(msg, "effective mod_enabled", CommandFeedback.value(Boolean.toString(ETConfig.enabled("mod_enabled"))));
         row(msg, "applied mixins",
-            Text.literal(String.valueOf(ETMixinPlugin.getNumMixins())).formatted(Formatting.AQUA));
+            Component.literal(String.valueOf(ETMixinPlugin.getNumMixins())).withStyle(ChatFormatting.AQUA));
 
         header(msg, "Saved and Effective Differences");
         boolean anyDifference = false;
@@ -49,23 +49,23 @@ public final class DiagnoseCommand {
             if (Objects.equals(entry.getValue(), effective))
                 continue;
             anyDifference = true;
-            row(msg, key,
-                Text.literal("saved " + entry.getValue() + ", effective " + effective).formatted(Formatting.YELLOW));
+            row(msg, key, Component.literal("saved " + entry.getValue() + ", effective " + effective)
+                .withStyle(ChatFormatting.YELLOW));
             String reason = ETConfig.reason(key);
             if (!reason.isEmpty())
-                msg.add(Text.literal(" (" + reason + ")").formatted(Formatting.GRAY));
+                msg.add(Component.literal(" (" + reason + ")").withStyle(ChatFormatting.GRAY));
         }
         if (!anyDifference)
-            msg.add(Text.literal("\n  (none)").formatted(Formatting.DARK_GRAY));
+            msg.add(Component.literal("\n  (none)").withStyle(ChatFormatting.DARK_GRAY));
 
         header(msg, "Compatibility Overrides");
         if (activeCompat.isEmpty()) {
-            msg.add(Text.literal("\n  (none)").formatted(Formatting.DARK_GRAY));
+            msg.add(Component.literal("\n  (none)").withStyle(ChatFormatting.DARK_GRAY));
         } else {
             for (Map.Entry<String, String> entry : activeCompat.entrySet()) {
-                msg.add(Text.literal("\n  "));
-                msg.add(Text.literal(entry.getKey()).formatted(Formatting.GOLD));
-                msg.add(Text.literal(" -> " + entry.getValue()).formatted(Formatting.GRAY));
+                msg.add(Component.literal("\n  "));
+                msg.add(Component.literal(entry.getKey()).withStyle(ChatFormatting.GOLD));
+                msg.add(Component.literal(" -> " + entry.getValue()).withStyle(ChatFormatting.GRAY));
             }
         }
 
@@ -81,15 +81,16 @@ public final class DiagnoseCommand {
         } else {
             costNote = " (cannot be paid with iron blocks)";
         }
-        row(msg, "cost", Text.literal(repairCost + " ingots" + costNote).formatted(Formatting.BLUE));
+        row(msg, "cost", Component.literal(repairCost + " ingots" + costNote).withStyle(ChatFormatting.BLUE));
 
         header(msg, "Config File");
         String source = ETConfig.worldSettings() ? "this world" : "all worlds";
         if (ETConfig.worldFailed())
             source += " (this world's file could not be loaded)";
-        row(msg, "source", Text.literal(source).formatted(ETConfig.worldFailed() ? Formatting.RED : Formatting.AQUA));
-        row(msg, "path", Text.literal(config.getConfigPath()).formatted(Formatting.AQUA));
-        row(msg, "keys", Text.literal(String.valueOf(config.getKeys().size())).formatted(Formatting.AQUA));
+        row(msg, "source",
+            Component.literal(source).withStyle(ETConfig.worldFailed() ? ChatFormatting.RED : ChatFormatting.AQUA));
+        row(msg, "path", Component.literal(config.getConfigPath()).withStyle(ChatFormatting.AQUA));
+        row(msg, "keys", Component.literal(String.valueOf(config.getKeys().size())).withStyle(ChatFormatting.AQUA));
         row(msg, "config_version", CommandFeedback.value(config.getOrDefault("config_version", "?")));
         row(msg, "loaded", CommandFeedback.value(Boolean.toString(config.isLoaded())));
 
@@ -97,13 +98,13 @@ public final class DiagnoseCommand {
         return Command.SINGLE_SUCCESS;
     }
 
-    private static void header(List<Text> msg, String title) {
-        msg.add(
-            Text.literal("\n").append(Text.literal("== " + title + " ==").formatted(Formatting.AQUA, Formatting.BOLD)));
+    private static void header(List<Component> msg, String title) {
+        msg.add(Component.literal("\n")
+            .append(Component.literal("== " + title + " ==").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)));
     }
 
-    private static void row(List<Text> msg, String label, Text value) {
-        msg.add(Text.literal("\n  " + label + ": ").formatted(Formatting.GRAY));
+    private static void row(List<Component> msg, String label, Component value) {
+        msg.add(Component.literal("\n  " + label + ": ").withStyle(ChatFormatting.GRAY));
         msg.add(value);
     }
 }

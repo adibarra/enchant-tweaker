@@ -1,18 +1,18 @@
 package com.adibarra.enchanttweaker;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentEffectContext;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.server.world.ServerWorld;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantedItemInUse;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 /**
  * reapplies enchantment attributes of worn items, which the game otherwise only
@@ -37,29 +37,29 @@ public final class EnforcedAttributes {
 
     /** takes off what an item's stored enchantments added in a slot */
     public static void remove(LivingEntity entity, EquipmentSlot slot, ItemStack stack) {
-        EnchantmentEffectContext context = new EnchantmentEffectContext(stack, slot, entity);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : stack
-            .getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT).getEnchantmentEntries()) {
+        EnchantedItemInUse context = new EnchantedItemInUse(stack, slot, entity);
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : stack
+            .getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).entrySet()) {
             Enchantment enchantment = entry.getKey().value();
             int level = entry.getIntValue();
-            if (!enchantment.slotMatches(slot))
+            if (!enchantment.matchingSlot(slot))
                 continue;
-            enchantment.getEffect(EnchantmentEffectComponentTypes.ATTRIBUTES).forEach(effect -> {
-                EntityAttributeInstance attribute = entity.getAttributeInstance(effect.attribute());
+            enchantment.getEffects(EnchantmentEffectComponents.ATTRIBUTES).forEach(effect -> {
+                AttributeInstance attribute = entity.getAttribute(effect.attribute());
                 if (attribute != null)
-                    attribute.removeModifier(effect.createAttributeModifier(level, slot).id());
+                    attribute.removeModifier(effect.getModifier(level, slot).id());
             });
-            enchantment.removeLocationBasedEffects(level, context, entity);
+            enchantment.stopLocationBasedEffects(level, context, entity);
         }
     }
 
     /** adds what an item's enchantments give in a slot at their enforced levels */
-    public static void add(ServerWorld world, LivingEntity entity, EquipmentSlot slot, ItemStack stack) {
-        EnchantmentHelper.applyAttributeModifiers(stack, slot, (type, modifier) -> {
-            EntityAttributeInstance attribute = entity.getAttributeInstance(type);
+    public static void add(ServerLevel world, LivingEntity entity, EquipmentSlot slot, ItemStack stack) {
+        EnchantmentHelper.forEachModifier(stack, slot, (type, modifier) -> {
+            AttributeInstance attribute = entity.getAttribute(type);
             if (attribute != null)
-                attribute.updateModifier(modifier);
+                attribute.addOrUpdateTransientModifier(modifier);
         });
-        EnchantmentHelper.applyLocationBasedEffects(world, stack, entity, slot);
+        EnchantmentHelper.runLocationChangedEffects(world, stack, entity, slot);
     }
 }

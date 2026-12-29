@@ -3,9 +3,9 @@ package com.adibarra.enchanttweaker.mixin.server.enhanced;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.enchantment.Enchantments;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -22,10 +22,10 @@ import com.adibarra.utils.ADUtils;
 public abstract class MoreFireProtectionMixin {
 
     @WrapOperation(
-        method = "setOnFireForTicks(I)V",
+        method = "igniteForTicks(I)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/util/math/MathHelper;ceil(D)I"))
+            target = "Lnet/minecraft/util/Mth;ceil(D)I"))
     private int enchanttweaker$moreFireProtection$multiplicative(double burnTime, Operation<Integer> original, @Local(
         argsOnly = true) int ticks) {
         if (!ETConfig.enabled("more_fire_protection"))
@@ -34,8 +34,7 @@ public abstract class MoreFireProtectionMixin {
         int level = ADUtils.equipmentLevel(Enchantments.FIRE_PROTECTION, self);
         if (level == 0)
             return original.call(burnTime);
-        double others = ProtectionScaling.valueWithout(self, EntityAttributes.BURNING_TIME,
-            Enchantments.FIRE_PROTECTION);
+        double others = ProtectionScaling.valueWithout(self, Attributes.BURNING_TIME, Enchantments.FIRE_PROTECTION);
         return (int) (ticks * others * Math.pow(ETConfig.getOrDefault("more_fire_protection_base", 0.85), level));
     }
 }

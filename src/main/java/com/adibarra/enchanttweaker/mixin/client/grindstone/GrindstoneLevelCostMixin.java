@@ -2,13 +2,13 @@ package com.adibarra.enchanttweaker.mixin.client.grindstone;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.ingame.GrindstoneScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.screen.GrindstoneScreenHandler;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.GrindstoneScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.GrindstoneMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -23,28 +23,27 @@ import com.adibarra.enchanttweaker.GrindstoneDisenchantAccess;
 @Environment(EnvType.CLIENT)
 @Mixin(
     value = GrindstoneScreen.class)
-public abstract class GrindstoneLevelCostMixin extends HandledScreen<GrindstoneScreenHandler> {
-    protected GrindstoneLevelCostMixin(GrindstoneScreenHandler handler, PlayerInventory inventory, Text title) {
+public abstract class GrindstoneLevelCostMixin extends AbstractContainerScreen<GrindstoneMenu> {
+    protected GrindstoneLevelCostMixin(GrindstoneMenu handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
     }
 
     @Inject(
-        method = "drawBackground(Lnet/minecraft/client/gui/DrawContext;FII)V",
+        method = "extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
         at = @At("TAIL"))
-    private void enchanttweaker$grindstoneDisenchant$drawCost(DrawContext context, float delta, int mouseX, int mouseY,
-        CallbackInfo ci) {
-        PlayerEntity player = client.player;
-        GrindstoneDisenchantAccess grindstone = (GrindstoneDisenchantAccess) handler;
+    private void enchanttweaker$grindstoneDisenchant$drawCost(GuiGraphicsExtractor context, int mouseX, int mouseY,
+        float delta, CallbackInfo ci) {
+        Player player = minecraft.player;
+        GrindstoneDisenchantAccess grindstone = (GrindstoneDisenchantAccess) menu;
         if (!grindstone.enchanttweaker$canTakeResult())
             return;
         int cost = grindstone.enchanttweaker$levelCost(player);
         if (cost <= 0)
             return;
-        Text text = Text.translatable("container.enchanttweaker.level_cost", cost);
-        int right = x + backgroundWidth - 8;
-        int left = right - textRenderer.getWidth(text) - 4;
-        context.fill(left, y + 67, right, y + 79, 0x4F000000);
-        context.drawTextWithShadow(textRenderer, text, left + 2, y + 69,
-            player.experienceLevel >= cost ? 0xFF80FF20 : 0xFFFF6060);
+        Component text = Component.translatable("container.enchanttweaker.level_cost", cost);
+        int right = leftPos + imageWidth - 8;
+        int left = right - font.width(text) - 4;
+        context.fill(left, topPos + 67, right, topPos + 79, 0x4F000000);
+        context.text(font, text, left + 2, topPos + 69, player.experienceLevel >= cost ? 0xFF80FF20 : 0xFFFF6060);
     }
 }

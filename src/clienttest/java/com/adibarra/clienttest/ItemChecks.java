@@ -8,20 +8,20 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.lwjgl.glfw.GLFW;
 
 import com.adibarra.clienttest.mixin.CreativeInventoryScreenInvoker;
@@ -34,13 +34,13 @@ import com.adibarra.enchanttweaker.ETConfig;
 final class ItemChecks {
     private static final String CAP = "sharpness";
 
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final Script script;
     private final Input input;
     private final ConfigScreenDriver config;
 
     /** check items with the shared input and screen driver */
-    ItemChecks(MinecraftClient client, Script script, Input input, ConfigScreenDriver config) {
+    ItemChecks(Minecraft client, Script script, Input input, ConfigScreenDriver config) {
         this.client = client;
         this.script = script;
         this.input = input;
@@ -48,15 +48,15 @@ final class ItemChecks {
     }
 
     /** an enchantment as the open world has it */
-    static RegistryEntry<Enchantment> entry(RegistryKey<Enchantment> enchantment) {
-        return MinecraftClient.getInstance().world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT)
+    static Holder<Enchantment> entry(ResourceKey<Enchantment> enchantment) {
+        return Minecraft.getInstance().level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
             .getOrThrow(enchantment);
     }
 
     /** the stored book levels of an enchantment among some stacks */
-    static Set<Integer> bookLevels(Collection<ItemStack> stacks, RegistryKey<Enchantment> enchantment) {
-        return stacks.stream().filter(stack -> stack.isOf(Items.ENCHANTED_BOOK))
-            .map(stack -> stack.getOrDefault(DataComponentTypes.STORED_ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT)
+    static Set<Integer> bookLevels(Collection<ItemStack> stacks, ResourceKey<Enchantment> enchantment) {
+        return stacks.stream().filter(stack -> stack.is(Items.ENCHANTED_BOOK))
+            .map(stack -> stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY)
                 .getLevel(entry(enchantment)))
             .filter(level -> level > 0).collect(Collectors.toCollection(TreeSet::new));
     }
@@ -75,23 +75,25 @@ final class ItemChecks {
         script.step("disable mending", 4, () -> {
             Map<String, String> updates = Map.of("disable_enchantments_enabled", "true", "disable_enchantments",
                 "minecraft:mending");
-            script.check("mending can be disabled", ETConfig.apply(updates, client.getServer()), "updates " + updates);
+            script.check("mending can be disabled", ETConfig.apply(updates, client.getSingleplayerServer()),
+                "updates " + updates);
         });
         tooltip(Enchantments.MENDING, 1, "Mending I (unobtainable)");
         creative("mending", Enchantments.MENDING, 0);
     }
 
     /** queue searching the creative inventory for books up to a level */
-    void creative(String query, RegistryKey<Enchantment> enchantment, int max) {
-        script.step("open the creative inventory", 10, () -> client.setScreen(new CreativeInventoryScreen(client.player,
-            client.player.networkHandler.getEnabledFeatures(), client.options.getOperatorItemsTab().getValue())));
+    void creative(String query, ResourceKey<Enchantment> enchantment, int max) {
+        script.step("open the creative inventory", 10,
+            () -> client.setScreen(new CreativeModeInventoryScreen(client.player,
+                client.player.connection.enabledFeatures(), client.options.operatorItemsTab().get())));
         script.step("search for " + query, 5, () -> {
-            ((CreativeInventoryScreenInvoker) client.currentScreen).clienttest$selectTab(ItemGroups.getSearchGroup());
+            ((CreativeInventoryScreenInvoker) client.screen).clienttest$selectTab(CreativeModeTabs.searchTab());
             input.type(query);
         });
         script.step("check " + query + " books", 1, () -> {
-            CreativeInventoryScreen screen = (CreativeInventoryScreen) client.currentScreen;
-            Set<Integer> levels = bookLevels(screen.getScreenHandler().itemList, enchantment);
+            CreativeModeInventoryScreen screen = (CreativeModeInventoryScreen) client.screen;
+            Set<Integer> levels = bookLevels(screen.getMenu().items, enchantment);
             Set<Integer> expected = IntStream.rangeClosed(1, max).boxed().collect(Collectors.toSet());
             String name = "creative search shows " + query + " books up to level " + max;
             script.check(name, levels.equals(expected), "levels " + levels);
@@ -101,11 +103,11 @@ final class ItemChecks {
     }
 
     /** queue reading a sword's tooltip for an exact line */
-    void tooltip(RegistryKey<Enchantment> enchantment, int level, String expected) {
+    void tooltip(ResourceKey<Enchantment> enchantment, int level, String expected) {
         script.step("check tooltip " + expected, 1, () -> {
             ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-            sword.addEnchantment(entry(enchantment), level);
-            List<String> lines = Screen.getTooltipFromItem(client, sword).stream().map(Text::getString).toList();
+            sword.enchant(entry(enchantment), level);
+            List<String> lines = Screen.getTooltipFromItem(client, sword).stream().map(Component::getString).toList();
             script.check("tooltip shows '" + expected + "'", lines.contains(expected), "tooltip " + lines);
         });
     }
@@ -129,8 +131,8 @@ final class ItemChecks {
             boolean saved = ConfigScreenDriver.fileHas(CAP, "10")
                 && ConfigScreenDriver.fileHas("capmod_enabled", "true");
             int max = entry(Enchantments.SHARPNESS).value().getMaxLevel();
-            script.check("ctrl+s saves a sharpness cap of 10", client.currentScreen == null && saved && max == 10,
-                "screen " + ConfigScreenDriver.describe(client.currentScreen) + " file " + CAP + "="
+            script.check("ctrl+s saves a sharpness cap of 10", client.screen == null && saved && max == 10,
+                "screen " + ConfigScreenDriver.describe(client.screen) + " file " + CAP + "="
                     + ConfigScreenDriver.fileValue(CAP) + " max level " + max);
         });
     }

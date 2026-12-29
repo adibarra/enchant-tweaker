@@ -14,29 +14,29 @@ import java.util.stream.Stream;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.Selectable;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.CheckboxWidget;
-import net.minecraft.client.gui.widget.ElementListWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.item.Item;
-import net.minecraft.registry.BuiltinRegistries;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.RegistryWrapper;
-import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Checkbox;
+import net.minecraft.client.gui.components.ContainerObjectSelectionList;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratableEntry;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.enchantment.Enchantment;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
 
@@ -53,9 +53,9 @@ final class ETConfigListScreen extends Screen {
     private final Set<String> selected = new LinkedHashSet<>();
     private final List<Choice> choices;
     private IdList list;
-    private TextFieldWidget search;
-    private TextFieldWidget custom;
-    private ButtonWidget add;
+    private EditBox search;
+    private EditBox custom;
+    private Button add;
 
     /**
      * open the picker on the current draft
@@ -74,7 +74,7 @@ final class ETConfigListScreen extends Screen {
     }
 
     /** one pickable ID with its display label */
-    private record Choice(String id, Text label) {
+    private record Choice(String id, Component label) {
     }
 
     /**
@@ -98,26 +98,26 @@ final class ETConfigListScreen extends Screen {
      *            comma separated IDs
      * @return the names joined with commas
      */
-    static Text summary(String key, String value) {
+    static Component summary(String key, String value) {
         if (key.equals("protection_bypass_types"))
-            return Text.literal(String.join(", ", ids(value)));
-        return Text.literal(ids(value).stream().map(id -> {
-            RegistryKey<Enchantment> enchantment = RegistryKey.of(RegistryKeys.ENCHANTMENT,
-                Identifier.of(canonical(id)));
-            return registry().getOptional(enchantment).map(entry -> entry.value().description().getString()).orElse(id);
+            return Component.literal(String.join(", ", ids(value)));
+        return Component.literal(ids(value).stream().map(id -> {
+            ResourceKey<Enchantment> enchantment = ResourceKey.create(Registries.ENCHANTMENT,
+                Identifier.parse(canonical(id)));
+            return registry().get(enchantment).map(entry -> entry.value().description().getString()).orElse(id);
         }).collect(Collectors.joining(", ")));
     }
 
     /** vanilla enchantments for the title screen, where no world is loaded */
     private static final class Vanilla {
-        static final RegistryWrapper<Enchantment> ENCHANTMENTS = BuiltinRegistries.createWrapperLookup()
-            .getOrThrow(RegistryKeys.ENCHANTMENT);
+        static final HolderLookup<Enchantment> ENCHANTMENTS = VanillaRegistries.createLookup()
+            .lookupOrThrow(Registries.ENCHANTMENT);
     }
 
     /** the enchantments of the current world, or the vanilla ones without one */
-    private static RegistryWrapper<Enchantment> registry() {
-        ClientWorld world = MinecraftClient.getInstance().world;
-        return world == null ? Vanilla.ENCHANTMENTS : world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT);
+    private static HolderLookup<Enchantment> registry() {
+        ClientLevel world = Minecraft.getInstance().level;
+        return world == null ? Vanilla.ENCHANTMENTS : world.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
     }
 
     /** add the minecraft namespace to bare IDs */
@@ -134,10 +134,10 @@ final class ETConfigListScreen extends Screen {
      * the enchantments sorted by translated name, each with the items it goes on
      */
     private static List<Choice> enchantments() {
-        return registry().streamEntries()
-            .map(entry -> new Choice(entry.registryKey().getValue().toString(),
-                Text.empty().append(entry.value().description()).append("  ")
-                    .append(items(entry.value().getApplicableItems()).formatted(Formatting.GRAY))))
+        return registry().listElements()
+            .map(entry -> new Choice(entry.key().identifier().toString(),
+                Component.empty().append(entry.value().description()).append("  ")
+                    .append(items(entry.value().getSupportedItems()).withStyle(ChatFormatting.GRAY))))
             .sorted(Comparator.comparing(choice -> choice.label().getString())).toList();
     }
 
@@ -145,19 +145,21 @@ final class ETConfigListScreen extends Screen {
      * what an enchantment goes on, from its item tag, with a readable fallback for
      * modded tags and the item names when there is no tag
      */
-    private static MutableText items(RegistryEntryList<Item> items) {
-        return items.getTagKey().map(tag -> {
-            String path = tag.id().getPath().replace("enchantable/", "");
-            return Text.translatableWithFallback("enchanttweaker.items." + path, path.replace('_', ' '));
-        }).orElseGet(() -> Text
-            .literal(items.stream().map(item -> item.value().getName().getString()).collect(Collectors.joining(", "))));
+    private static MutableComponent items(HolderSet<Item> items) {
+        return items.unwrapKey().map(tag -> {
+            String path = tag.location().getPath().replace("enchantable/", "");
+            return Component.translatableWithFallback("enchanttweaker.items." + path, path.replace('_', ' '));
+        }).orElseGet(() -> Component
+            .literal(items.stream().map(item -> Component.translatable(item.value().getDescriptionId()).getString())
+                .collect(Collectors.joining(", "))));
     }
 
     /** vanilla damage types, built once from the bundled registries */
     private static List<Choice> damageTypes() {
         if (damageTypes == null) {
-            damageTypes = BuiltinRegistries.createWrapperLookup().getOrThrow(RegistryKeys.DAMAGE_TYPE).streamKeys()
-                .map(RegistryKey::getValue).map(id -> new Choice(id.toString(), Text.literal(shortId(id.toString()))))
+            damageTypes = VanillaRegistries.createLookup().lookupOrThrow(Registries.DAMAGE_TYPE).listElementIds()
+                .map(ResourceKey::identifier)
+                .map(id -> new Choice(id.toString(), Component.literal(shortId(id.toString()))))
                 .sorted(Comparator.comparing(Choice::id)).toList();
         }
         return damageTypes;
@@ -171,23 +173,23 @@ final class ETConfigListScreen extends Screen {
     protected void init() {
         int contentWidth = ETConfigScreen.boundedContentWidth(width);
         int left = (width - contentWidth) / 2;
-        search = addDrawableChild(new TextFieldWidget(textRenderer, left, 22, contentWidth, 20, uiText("list.search")));
-        search.setPlaceholder(uiText("list.search").formatted(Formatting.DARK_GRAY));
-        search.setChangedListener(query -> refreshRows());
-        list = addDrawableChild(new IdList(left, 46, contentWidth, Math.max(24, height - 106)));
-        custom = addDrawableChild(
-            new TextFieldWidget(textRenderer, left, height - 54, contentWidth - 64, 20, uiText("list.add.hint")));
-        custom.setPlaceholder(uiText("list.add.placeholder").formatted(Formatting.DARK_GRAY));
-        custom.setChangedListener(text -> add.active = validCustom(text));
-        add = addDrawableChild(ButtonWidget.builder(uiText("list.add"), button -> addCustom())
-            .dimensions(left + contentWidth - 60, height - 54, 60, 20).tooltip(Tooltip.of(uiText("list.add.hint")))
+        search = addRenderableWidget(new EditBox(font, left, 22, contentWidth, 20, uiText("list.search")));
+        search.setHint(uiText("list.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setResponder(query -> refreshRows());
+        list = addRenderableWidget(new IdList(left, 46, contentWidth, Math.max(24, height - 106)));
+        custom = addRenderableWidget(
+            new EditBox(font, left, height - 54, contentWidth - 64, 20, uiText("list.add.hint")));
+        custom.setHint(uiText("list.add.placeholder").withStyle(ChatFormatting.DARK_GRAY));
+        custom.setResponder(text -> add.active = validCustom(text));
+        add = addRenderableWidget(Button.builder(uiText("list.add"), button -> addCustom())
+            .bounds(left + contentWidth - 60, height - 54, 60, 20).tooltip(Tooltip.create(uiText("list.add.hint")))
             .build());
         add.active = false;
         int half = (contentWidth - 4) / 2;
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close())
-            .dimensions(left, height - 28, half, 20).build());
-        addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> done())
-            .dimensions(left + half + 4, height - 28, half, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
+            .bounds(left, height - 28, half, 20).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> done())
+            .bounds(left + half + 4, height - 28, half, 20).build());
         refreshRows();
     }
 
@@ -205,10 +207,10 @@ final class ETConfigListScreen extends Screen {
 
     /** select the typed ID and clear the field */
     private void addCustom() {
-        if (!validCustom(custom.getText()))
+        if (!validCustom(custom.getValue()))
             return;
-        selected.add(canonical(custom.getText().trim()));
-        custom.setText("");
+        selected.add(canonical(custom.getValue().trim()));
+        custom.setValue("");
         refreshRows();
     }
 
@@ -217,11 +219,11 @@ final class ETConfigListScreen extends Screen {
      * the search
      */
     private void refreshRows() {
-        String query = search.getText().trim().toLowerCase(Locale.ROOT);
+        String query = search.getValue().trim().toLowerCase(Locale.ROOT);
         Set<String> known = new LinkedHashSet<>();
         choices.forEach(choice -> known.add(choice.id()));
         Stream<Choice> unknown = selected.stream().filter(id -> !known.contains(id))
-            .map(id -> new Choice(id, Text.literal(id)));
+            .map(id -> new Choice(id, Component.literal(id)));
         list.setRows(
             Stream.concat(unknown, choices.stream()).filter(choice -> query.isEmpty() || choice.id().contains(query)
                 || choice.label().getString().toLowerCase(Locale.ROOT).contains(query)).map(Row::new).toList());
@@ -231,35 +233,35 @@ final class ETConfigListScreen extends Screen {
     private void done() {
         root.model.setValue(key, String.join(",", selected.stream().map(ETConfigListScreen::shortId).toList()));
         root.requestRefresh();
-        client.setScreen(root);
+        minecraft.setScreen(root);
     }
 
     /** return without changing the draft */
     @Override
-    public void close() {
-        client.setScreen(root);
+    public void onClose() {
+        minecraft.setScreen(root);
     }
 
     /** draw the title */
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
+        context.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);
     }
 
     /** scrolling list of checkboxes */
-    private final class IdList extends ElementListWidget<Row> {
+    private final class IdList extends ContainerObjectSelectionList<Row> {
         /** create an empty list */
         IdList(int x, int y, int width, int height) {
-            super(ETConfigListScreen.this.client, width, height, y, 22);
+            super(ETConfigListScreen.this.minecraft, width, height, y, 22);
             setX(x);
         }
 
         /** replace all rows */
         void setRows(List<Row> rows) {
-            setFocused((Element) null);
+            setFocused((GuiEventListener) null);
             replaceEntries(rows);
-            setScrollY(getScrollY());
+            setScrollAmount(scrollAmount());
         }
 
         /** list width minus room for the scrollbar */
@@ -276,22 +278,22 @@ final class ETConfigListScreen extends Screen {
 
         /** scrollbar along the right edge */
         @Override
-        protected int getScrollbarX() {
+        protected int scrollBarX() {
             return getRight() - 6;
         }
     }
 
     /** one checkbox for an ID */
-    private final class Row extends ElementListWidget.Entry<Row> {
-        private final CheckboxWidget checkbox;
+    private final class Row extends ContainerObjectSelectionList.Entry<Row> {
+        private final Checkbox checkbox;
         private final String id;
 
         /** checked when the ID is selected */
         Row(Choice choice) {
             String shown = shortId(choice.id());
             id = shown.equals(choice.label().getString()) ? "" : shown;
-            checkbox = CheckboxWidget.builder(choice.label(), textRenderer).checked(selected.contains(choice.id()))
-                .callback((box, checked) -> {
+            checkbox = Checkbox.builder(choice.label(), font).selected(selected.contains(choice.id()))
+                .onValueChange((box, checked) -> {
                     if (checked)
                         selected.add(choice.id());
                     else
@@ -301,25 +303,24 @@ final class ETConfigListScreen extends Screen {
 
         /** position and draw the checkbox */
         @Override
-        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float delta) {
+        public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float delta) {
             int x = getX();
             int y = getContentY();
             int rowWidth = getWidth();
             checkbox.setPosition(x, y);
-            checkbox.render(context, mouseX, mouseY, delta);
-            context.drawTextWithShadow(textRenderer, id, x + rowWidth - textRenderer.getWidth(id) - 4, y + 6,
-                0xFF707070);
+            checkbox.extractRenderState(context, mouseX, mouseY, delta);
+            context.text(font, id, x + rowWidth - font.width(id) - 4, y + 6, 0xFF707070);
         }
 
         /** the checkbox */
         @Override
-        public List<? extends Element> children() {
+        public List<? extends GuiEventListener> children() {
             return List.of(checkbox);
         }
 
         /** the checkbox */
         @Override
-        public List<? extends Selectable> selectableChildren() {
+        public List<? extends NarratableEntry> narratables() {
             return List.of(checkbox);
         }
     }

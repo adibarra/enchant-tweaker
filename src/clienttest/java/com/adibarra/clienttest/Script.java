@@ -9,8 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.ScreenshotRecorder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,7 +24,7 @@ public final class Script {
     private static final int TIMEOUT = 600;
     private static boolean drawn = true;
 
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final Path results;
     private final ArrayDeque<Step> steps = new ArrayDeque<>();
     private final List<String> lines = new ArrayList<>();
@@ -45,9 +45,9 @@ public final class Script {
     }
 
     /** start an empty script that reports into the client's run directory */
-    Script(MinecraftClient client) {
+    Script(Minecraft client) {
         this.client = client;
-        results = client.runDirectory.toPath().resolve("results.txt");
+        results = client.gameDirectory.toPath().resolve("results.txt");
         write();
     }
 
@@ -91,7 +91,7 @@ public final class Script {
     /** save the last drawn frame as a numbered screenshot */
     void shot(String name) {
         String file = String.format("%02d-%s-%s.png", ++shots, section, name);
-        ScreenshotRecorder.saveScreenshot(client.runDirectory, file, client.getFramebuffer(), 1, message -> {
+        Screenshot.grab(client.gameDirectory, file, client.getMainRenderTarget(), 1, message -> {
         });
     }
 

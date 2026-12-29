@@ -1,7 +1,7 @@
 package com.adibarra.enchanttweaker.mixin.server.capmod;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantment;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,7 +21,7 @@ import com.adibarra.utils.ADUtils;
 public abstract class CapmodMixin implements VanillaMaxLevelAccess {
     @Shadow
     @Final
-    private Enchantment.Definition definition;
+    private Enchantment.EnchantmentDefinition definition;
 
     @Override
     @Unique

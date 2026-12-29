@@ -8,7 +8,7 @@ import java.util.Map;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.util.WorldSavePath;
+import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -82,7 +82,7 @@ final class ETWorldConfig {
      * switches to the world's own settings file when the starting server has one
      */
     static void enter(MinecraftServer server) {
-        worldFile = server.getSavePath(WorldSavePath.ROOT).resolve("serverconfig").resolve(FILE_NAME);
+        worldFile = server.getWorldPath(LevelResource.ROOT).resolve("serverconfig").resolve(FILE_NAME);
         world = null;
         failed = false;
         if (Files.exists(worldFile))

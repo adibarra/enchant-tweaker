@@ -9,15 +9,15 @@ import java.util.function.Consumer;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.ScreenRect;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tab.Tab;
-import net.minecraft.client.gui.tab.TabManager;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.TabNavigationWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.tabs.Tab;
+import net.minecraft.client.gui.components.tabs.TabManager;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.Component;
 
 import com.adibarra.enchanttweaker.config.ETConfigPreset;
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel.Change;
@@ -27,32 +27,32 @@ import com.adibarra.enchanttweaker.config.ETConfigScreenModel.Change;
 final class ETConfigPresetScreen extends Screen {
     private final ETConfigScreen root;
     private ETConfigPreset selected = ETConfigPreset.values()[0];
-    private TabNavigationWidget tabs;
+    private TabNavigationBar tabs;
     private ETConfigTextList preview;
-    private ButtonWidget apply;
+    private Button apply;
 
     /** a preset tab without widgets of its own */
     private record PresetTab(ETConfigPreset preset) implements Tab {
         /** the preset name */
         @Override
-        public Text getTitle() {
+        public Component getTabTitle() {
             return uiText("preset." + preset.id() + ".name");
         }
 
         /** narrators need no hint beyond the title */
         @Override
-        public Text getNarratedHint() {
-            return Text.empty();
+        public Component getTabExtraNarration() {
+            return Component.empty();
         }
 
         /** the preview list is shared by every tab */
         @Override
-        public void forEachChild(Consumer<ClickableWidget> consumer) {
+        public void visitChildren(Consumer<AbstractWidget> consumer) {
         }
 
         /** nothing to lay out */
         @Override
-        public void refreshGrid(ScreenRect tabArea) {
+        public void doLayout(ScreenRectangle tabArea) {
         }
     }
 
@@ -82,31 +82,32 @@ final class ETConfigPresetScreen extends Screen {
                 if (preset != selected) {
                     selected = preset;
                     updatePreview();
-                    preview.setScrollY(0);
+                    preview.setScrollAmount(0);
                 }
             }
         };
-        tabs = addDrawableChild(TabNavigationWidget.builder(manager, width)
-            .tabs(Arrays.stream(ETConfigPreset.values()).map(PresetTab::new).toArray(Tab[]::new)).build());
-        preview = addDrawableChild(new ETConfigTextList(client, left, 30, contentWidth, Math.max(24, height - 64)));
+        tabs = addRenderableWidget(TabNavigationBar.builder(manager, width)
+            .addTabs(Arrays.stream(ETConfigPreset.values()).map(PresetTab::new).toArray(Tab[]::new)).build());
+        preview = addRenderableWidget(
+            new ETConfigTextList(minecraft, left, 30, contentWidth, Math.max(24, height - 64)));
         int half = (contentWidth - 4) / 2;
-        addDrawableChild(
-            ButtonWidget.builder(uiText("cancel"), button -> close()).dimensions(left, height - 28, half, 20).build());
-        apply = addDrawableChild(ButtonWidget.builder(uiText("bulk.confirm"), button -> {
+        addRenderableWidget(
+            Button.builder(uiText("cancel"), button -> onClose()).bounds(left, height - 28, half, 20).build());
+        apply = addRenderableWidget(Button.builder(uiText("bulk.confirm"), button -> {
             root.model.applyPatch(selected.patch());
-            client.setScreen(root);
-        }).dimensions(left + half + 4, height - 28, half, 20).build());
+            minecraft.setScreen(root);
+        }).bounds(left + half + 4, height - 28, half, 20).build());
         tabs.selectTab(selected.ordinal(), false);
-        tabs.init();
+        tabs.arrangeElements();
         updatePreview();
     }
 
     /** show the description and the change list for the selected preset */
     private void updatePreview() {
         List<Change> changes = root.model.previewPatch(selected.patch());
-        List<Text> paragraphs = new ArrayList<>();
+        List<Component> paragraphs = new ArrayList<>();
         paragraphs.add(uiText("preset." + selected.id() + ".description"));
-        paragraphs.add(Text.empty());
+        paragraphs.add(Component.empty());
         paragraphs.addAll(ETConfigPatchScreen.changeLines(changes));
         preview.setParagraphs(paragraphs);
         apply.active = !changes.isEmpty();
@@ -114,7 +115,7 @@ final class ETConfigPresetScreen extends Screen {
 
     /** ctrl+tab and ctrl+number switch presets */
     @Override
-    public boolean keyPressed(KeyInput input) {
+    public boolean keyPressed(KeyEvent input) {
         return tabs.keyPressed(input) || super.keyPressed(input);
     }
 
@@ -127,7 +128,7 @@ final class ETConfigPresetScreen extends Screen {
 
     /** return to the config screen */
     @Override
-    public void close() {
-        client.setScreen(root);
+    public void onClose() {
+        minecraft.setScreen(root);
     }
 }

@@ -9,12 +9,12 @@ import java.util.function.BooleanSupplier;
 
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.screen.AnvilScreenHandler;
-import net.minecraft.screen.MerchantScreenHandler;
+import net.minecraft.locale.Language;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.Language;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.MerchantMenu;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -314,7 +314,7 @@ public final class ETConfig {
 
     /** screen handlers and the player list belong to the server thread */
     private static boolean onServerThread(@Nullable MinecraftServer server, BooleanSupplier action) {
-        if (server == null || server.isOnThread())
+        if (server == null || server.isSameThread())
             return action.getAsBoolean();
         return server.submit(action::getAsBoolean).join();
     }
@@ -407,12 +407,13 @@ public final class ETConfig {
             if (option.overriddenBy().equals("disable_enchantments_enabled"))
                 return "Disabled enchantment IDs take precedence when they match";
             return "Overridden by "
-                + ETConfigSchema.option(option.overriddenBy()).name().resolve(Language.getInstance()::get);
+                + ETConfigSchema.option(option.overriddenBy()).name().resolve(Language.getInstance()::getOrDefault);
         }
         if (option.parentKey() != null
             && !(ETConfigSchema.isClientLocal(key) && option.parentKey().equals("mod_enabled"))
             && !Boolean.parseBoolean(current.values().get(option.parentKey())))
-            return "Requires " + ETConfigSchema.option(option.parentKey()).name().resolve(Language.getInstance()::get);
+            return "Requires "
+                + ETConfigSchema.option(option.parentKey()).name().resolve(Language.getInstance()::getOrDefault);
         if (!Objects.equals(current.saved().get(key), current.values().get(key)))
             return "The saved value is normalized to its supported range";
         return "";
@@ -475,21 +476,21 @@ public final class ETConfig {
     private static void notifyServer(@Nullable MinecraftServer server) {
         if (server == null || !startupEnabled)
             return;
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
-            var handler = player.currentScreenHandler;
-            if (handler instanceof AnvilScreenHandler anvil)
-                anvil.updateResult();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            var handler = player.containerMenu;
+            if (handler instanceof AnvilMenu anvil)
+                anvil.createResult();
             else if (handler instanceof GrindstoneDisenchantAccess grindstone)
                 grindstone.enchanttweaker$refreshResult();
-            else if (handler instanceof MerchantScreenHandler merchant) {
-                merchant.getSlot(0).inventory.markDirty();
-                player.sendTradeOffers(merchant.syncId, merchant.getRecipes(), merchant.getLevelProgress(),
-                    merchant.getExperience(), merchant.isLeveled(), merchant.canRefreshTrades());
+            else if (handler instanceof MerchantMenu merchant) {
+                merchant.getSlot(0).container.setChanged();
+                player.sendMerchantOffers(merchant.containerId, merchant.getOffers(), merchant.getTraderLevel(),
+                    merchant.getTraderXp(), merchant.showProgressBar(), merchant.canRestock());
             }
-            handler.sendContentUpdates();
+            handler.broadcastChanges();
         }
         ConfigSyncPayload payload = new ConfigSyncPayload(serverValues());
-        for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (ServerPlayNetworking.canSend(player, ConfigSyncPayload.ID))
                 ServerPlayNetworking.send(player, payload);
         }

@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 
-import net.minecraft.util.Language;
+import net.minecraft.locale.Language;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
 import com.adibarra.enchanttweaker.ETConfigSchema.Option;
@@ -497,8 +497,8 @@ public final class ETConfigScreenModel {
     private static String searchText(String key) {
         Option option = ETConfigSchema.option(key);
         Language language = Language.getInstance();
-        return (key + " " + key.replace('_', ' ') + " " + option.name().resolve(language::get) + " "
-            + option.description().resolve(language::get) + " " + option.category().replace('_', ' '))
+        return (key + " " + key.replace('_', ' ') + " " + option.name().resolve(language::getOrDefault) + " "
+            + option.description().resolve(language::getOrDefault) + " " + option.category().replace('_', ' '))
             .toLowerCase(Locale.ROOT);
     }
 

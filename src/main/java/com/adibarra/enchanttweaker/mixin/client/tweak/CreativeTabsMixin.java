@@ -5,10 +5,10 @@ import java.util.stream.Stream;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.enchantment.Enchantment;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -27,33 +27,33 @@ import com.adibarra.utils.ADUtils;
  */
 @Environment(EnvType.CLIENT)
 @Mixin(
-    value = ItemGroups.class)
+    value = CreativeModeTabs.class)
 public abstract class CreativeTabsMixin {
 
     @Shadow
-    private static ItemGroup.DisplayContext displayContext;
+    private static CreativeModeTab.ItemDisplayParameters CACHED_PARAMETERS;
 
     @Unique
     private static long enchanttweaker$builtRevision = -1;
 
     @Inject(
-        method = "updateDisplayContext(Lnet/minecraft/resource/featuretoggle/FeatureSet;ZLnet/minecraft/registry/RegistryWrapper$WrapperLookup;)Z",
+        method = "tryRebuildTabContents(Lnet/minecraft/world/flag/FeatureFlagSet;ZLnet/minecraft/core/HolderLookup$Provider;)Z",
         at = @At("HEAD"))
     private static void enchanttweaker$creativeTabs$rebuildOnChange(CallbackInfoReturnable<Boolean> cir) {
         long revision = ETConfig.gameplayRevision();
         if (revision == enchanttweaker$builtRevision)
             return;
         enchanttweaker$builtRevision = revision;
-        displayContext = null;
+        CACHED_PARAMETERS = null;
     }
 
     @ModifyExpressionValue(
-        method = "addMaxLevelEnchantedBooks(Lnet/minecraft/item/ItemGroup$Entries;Lnet/minecraft/registry/RegistryWrapper;Lnet/minecraft/item/ItemGroup$StackVisibility;)V",
+        method = "generateEnchantmentBookTypesOnlyMaxLevel(Lnet/minecraft/world/item/CreativeModeTab$Output;Lnet/minecraft/core/HolderLookup;Lnet/minecraft/world/item/CreativeModeTab$TabVisibility;)V",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/registry/RegistryWrapper;streamEntries()Ljava/util/stream/Stream;"))
-    private static Stream<RegistryEntry.Reference<Enchantment>> enchanttweaker$creativeTabs$skipDisabledBooks(
-        Stream<RegistryEntry.Reference<Enchantment>> entries) {
+            target = "Lnet/minecraft/core/HolderLookup;listElements()Ljava/util/stream/Stream;"))
+    private static Stream<Holder.Reference<Enchantment>> enchanttweaker$creativeTabs$skipDisabledBooks(
+        Stream<Holder.Reference<Enchantment>> entries) {
         return entries.filter(entry -> !ADUtils.isDisabled(entry.value()));
     }
 }

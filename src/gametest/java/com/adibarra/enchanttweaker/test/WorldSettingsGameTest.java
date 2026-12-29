@@ -8,8 +8,8 @@ import java.util.Map;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.test.TestContext;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.utils.ADUtils;
@@ -21,8 +21,8 @@ import com.adibarra.utils.ADUtils;
 public class WorldSettingsGameTest implements ETGameTest {
 
     @GameTest
-    public void createCopiesGlobalValuesAndWorldFileWins(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void createCopiesGlobalValuesAndWorldFileWins(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Path file = ETConfig.worldFile();
         String global = ETConfig.globalStorage().getOrDefault("nte_max_cost", null);
         try {
@@ -50,12 +50,12 @@ public class WorldSettingsGameTest implements ETGameTest {
         } finally {
             cleanUp(server);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void removeRestoresGlobalValues(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void removeRestoresGlobalValues(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Path file = ETConfig.worldFile();
         String global = ETConfig.getOrDefault("nte_max_cost", "?");
         try {
@@ -75,12 +75,12 @@ public class WorldSettingsGameTest implements ETGameTest {
         } finally {
             cleanUp(server);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void cosmeticKeysStayGlobal(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void cosmeticKeysStayGlobal(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         String global = ETConfig.globalStorage().getOrDefault("shiny_name", null);
         String flipped = Boolean.toString(!Boolean.parseBoolean(global));
         try {
@@ -101,12 +101,12 @@ public class WorldSettingsGameTest implements ETGameTest {
             ETConfig.globalStorage().setAllAndPersist(Map.of("shiny_name", global));
             cleanUp(server);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void rejectedGameplayPartSavesNoCosmetics(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void rejectedGameplayPartSavesNoCosmetics(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         String global = ETConfig.globalStorage().getOrDefault("shiny_name", null);
         String flipped = Boolean.toString(!Boolean.parseBoolean(global));
         String tooLong = "minecraft:" + "a".repeat(40000);
@@ -123,12 +123,12 @@ public class WorldSettingsGameTest implements ETGameTest {
             ETConfig.globalStorage().setAllAndPersist(Map.of("shiny_name", global));
             cleanUp(server);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void worldModEnabledFalseIsVanilla(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void worldModEnabledFalseIsVanilla(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         try {
             ETTestHelper.assertTrue(helper, ETConfig.createWorldSettings(server), "the world file should be created");
             ETTestHelper.assertTrue(
@@ -166,12 +166,12 @@ public class WorldSettingsGameTest implements ETGameTest {
         } finally {
             cleanUp(server);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void configSetWritesWorldFile(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void configSetWritesWorldFile(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         Path globalFile = Path.of(ETConfig.globalStorage().getConfigPath());
         try {
             byte[] before = Files.readAllBytes(globalFile);
@@ -190,12 +190,12 @@ public class WorldSettingsGameTest implements ETGameTest {
         } finally {
             cleanUp(server);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void brokenWorldFileKeepsValuesAndSetsReason(TestContext helper) {
-        MinecraftServer server = helper.getWorld().getServer();
+    public void brokenWorldFileKeepsValuesAndSetsReason(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
         String global = ETConfig.getOrDefault("nte_max_cost", "?");
         try {
             Files.createDirectories(ETConfig.worldFile());
@@ -217,7 +217,7 @@ public class WorldSettingsGameTest implements ETGameTest {
             cleanUp(server);
         }
         ETTestHelper.assertFalse(helper, ETConfig.worldFailed(), "removing the broken file should clear the failure");
-        helper.complete();
+        helper.succeed();
     }
 
     private static void cleanUp(MinecraftServer server) {
@@ -227,7 +227,7 @@ public class WorldSettingsGameTest implements ETGameTest {
 
     private static int dispatch(MinecraftServer server, String command) {
         try {
-            return server.getCommandManager().getDispatcher().execute(command, server.getCommandSource());
+            return server.getCommands().getDispatcher().execute(command, server.createCommandSourceStack());
         } catch (CommandSyntaxException e) {
             throw new RuntimeException("command dispatch failed: " + command, e);
         }

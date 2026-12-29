@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.enchantment.Enchantment;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 

@@ -1,16 +1,16 @@
 {
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "package": "com.adibarra.clienttest.mixin",
   "required": true,
   "client": [
     "CreativeInventoryScreenInvoker",
-    "DrawContextMixin",
-    "EntryListWidgetInvoker",
-    "InputUtilMixin",
-    "KeyboardInvoker",
-    "MinecraftClientMixin",
-    "MouseInvoker",
-    "TextFieldWidgetAccessor"
+    "GuiGraphicsMixin",
+    "SelectionListInvoker",
+    "InputConstantsMixin",
+    "KeyboardHandlerInvoker",
+    "MinecraftMixin",
+    "MouseHandlerInvoker",
+    "EditBoxAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

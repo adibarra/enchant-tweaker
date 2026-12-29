@@ -19,7 +19,7 @@ public class EnchantTweaker implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        PayloadTypeRegistry.playS2C().register(ConfigSyncPayload.ID, ConfigSyncPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ConfigSyncPayload.ID, ConfigSyncPayload.CODEC);
 
         ServerLifecycleEvents.SERVER_STARTING.register(ETConfig::enterWorld);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ETConfig.leaveWorld());

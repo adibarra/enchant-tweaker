@@ -11,20 +11,20 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.item.Items;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.NetworkSide;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.SetTradeOffersS2CPacket;
-import net.minecraft.server.network.ConnectedClientData;
-import net.minecraft.server.network.ServerPlayNetworkHandler;
-import net.minecraft.test.TestContext;
-import net.minecraft.village.SimpleMerchant;
-import net.minecraft.village.TradeOffer;
-import net.minecraft.village.TradeOfferList;
-import net.minecraft.village.TradedItem;
-import net.minecraft.world.GameMode;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundMerchantOffersPacket;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.entity.npc.ClientSideMerchant;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.ItemCost;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.level.GameType;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.EnchantTweaker;
@@ -33,7 +33,7 @@ import com.adibarra.utils.ADConfig;
 public class PluginConfigGameTest implements ETGameTest {
 
     @GameTest
-    public void masterSwitchWaitsForRestart(TestContext helper) {
+    public void masterSwitchWaitsForRestart(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("mod_enabled", "true", "capmod_enabled", "true", "sharpness", "10"));
         ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 10,
             "the configured cap should be active");
@@ -44,86 +44,86 @@ public class PluginConfigGameTest implements ETGameTest {
             "the saved preference should retain the requested next-startup value");
         ETTestHelper.assertTrue(helper, "true".equals(ETConfig.serverValues().get("mod_enabled")),
             "clients must receive the current runtime state, not the next-startup preference");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void liveMerchantRefreshReplacesDisabledClientRecipes(TestContext helper) {
+    public void liveMerchantRefreshReplacesDisabledClientRecipes(GameTestHelper helper) {
         Path path = Path.of(ETConfig.storage().getConfigPath());
         try {
             byte[] original = Files.readAllBytes(path);
-            var server = helper.getWorld().getServer();
-            var player = ETTestHelper.createServerPlayer(helper, GameMode.SURVIVAL);
-            var originalNetwork = player.networkHandler;
-            var originalHandler = player.currentScreenHandler;
-            AtomicReference<SetTradeOffersS2CPacket> clientRecipes = new AtomicReference<>();
+            var server = helper.getLevel().getServer();
+            var player = ETTestHelper.createServerPlayer(helper, GameType.SURVIVAL);
+            var originalNetwork = player.connection;
+            var originalHandler = player.containerMenu;
+            AtomicReference<ClientboundMerchantOffersPacket> clientRecipes = new AtomicReference<>();
             try {
                 ETTestHelper.setConfig(Map.of("disable_enchantments_enabled", "true", "disable_enchantments", "mending",
                     "villager_trade_limits", "false"));
-                player.networkHandler = new ServerPlayNetworkHandler(server,
-                    new ClientConnection(NetworkSide.SERVERBOUND), player,
-                    ConnectedClientData.createDefault(player.getGameProfile(), false)) {
+                player.connection = new ServerGamePacketListenerImpl(server, new Connection(PacketFlow.SERVERBOUND),
+                    player, CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
                     @Override
-                    public void sendPacket(Packet<?> packet) {
-                        if (packet instanceof SetTradeOffersS2CPacket offers) {
-                            RegistryByteBuf buf = new RegistryByteBuf(Unpooled.buffer(),
-                                helper.getWorld().getRegistryManager());
+                    public void send(Packet<?> packet) {
+                        if (packet instanceof ClientboundMerchantOffersPacket offers) {
+                            RegistryFriendlyByteBuf buf = new RegistryFriendlyByteBuf(Unpooled.buffer(),
+                                helper.getLevel().registryAccess());
                             try {
-                                SetTradeOffersS2CPacket.CODEC.encode(buf, offers);
-                                clientRecipes.set(SetTradeOffersS2CPacket.CODEC.decode(buf));
+                                ClientboundMerchantOffersPacket.STREAM_CODEC.encode(buf, offers);
+                                clientRecipes.set(ClientboundMerchantOffersPacket.STREAM_CODEC.decode(buf));
                             } finally {
                                 buf.release();
                             }
                         }
                     }
                 };
-                SimpleMerchant merchant = new SimpleMerchant(player) {
+                ClientSideMerchant merchant = new ClientSideMerchant(player) {
                     @Override
-                    public boolean isLeveledMerchant() {
+                    public boolean showProgressBar() {
                         return true;
                     }
 
                     @Override
-                    public boolean canRefreshTrades() {
+                    public boolean canRestock() {
                         return true;
                     }
                 };
-                TradeOfferList offers = new TradeOfferList();
-                offers.add(new TradeOffer(new TradedItem(Items.EMERALD, 1),
+                MerchantOffers offers = new MerchantOffers();
+                offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 1),
                     ETTestHelper.enchantedBook(Enchants.MENDING, 1), 4, 1, 0.0f));
-                merchant.setOffersFromServer(offers);
-                merchant.setExperienceFromServer(37);
-                merchant.sendOffers(player, net.minecraft.text.Text.literal("Boundary Merchant"), 4);
-                SetTradeOffersS2CPacket initiallyDisabled = clientRecipes.get();
+                merchant.overrideOffers(offers);
+                merchant.overrideXp(37);
+                merchant.openTradingScreen(player, net.minecraft.network.chat.Component.literal("Boundary Merchant"),
+                    4);
+                ClientboundMerchantOffersPacket initiallyDisabled = clientRecipes.get();
                 ETTestHelper.assertTrue(helper,
-                    initiallyDisabled != null && initiallyDisabled.getOffers().getFirst().isDisabled(),
+                    initiallyDisabled != null && initiallyDisabled.getOffers().getFirst().isOutOfStock(),
                     "opening the merchant must deliver its disabled offer to the client");
 
                 ETTestHelper.assertTrue(helper, ETConfig.apply(Map.of("disable_enchantments_enabled", "false"), server),
                     "lifting the restriction must succeed");
-                ETTestHelper.assertTrue(helper, initiallyDisabled.getOffers().getFirst().isDisabled(),
+                ETTestHelper.assertTrue(helper, initiallyDisabled.getOffers().getFirst().isOutOfStock(),
                     "a previously decoded disabled offer remains sold out until its recipe is replaced");
-                SetTradeOffersS2CPacket refreshed = clientRecipes.get();
-                ETTestHelper.assertFalse(helper, refreshed.getOffers().getFirst().isDisabled(),
+                ClientboundMerchantOffersPacket refreshed = clientRecipes.get();
+                ETTestHelper.assertFalse(helper, refreshed.getOffers().getFirst().isOutOfStock(),
                     "the open client merchant must become usable without closing and reopening it");
                 ETTestHelper.assertTrue(helper,
-                    refreshed.getLevelProgress() == 4 && refreshed.getExperience() == 37 && refreshed.isLeveled()
-                        && refreshed.isRefreshable(),
+                    refreshed.getVillagerLevel() == 4 && refreshed.getVillagerXp() == 37 && refreshed.showProgress()
+                        && refreshed.canRestock(),
                     "refreshing recipes must preserve the merchant's rank, experience, and display capabilities");
             } finally {
-                player.currentScreenHandler = originalHandler;
-                player.networkHandler = originalNetwork;
+                player.containerMenu = originalHandler;
+                player.connection = originalNetwork;
                 Files.write(path, original);
                 ETTestHelper.assertTrue(helper, ETConfig.reload(null), "the persisted configuration must be restored");
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setAllAndPersistWritesToDisk(TestContext helper) {
+    public void setAllAndPersistWritesToDisk(GameTestHelper helper) {
         String path = ETConfig.storage().getConfigPath();
         ETTestHelper.assertTrue(helper, path != null, "config path should be resolvable");
         ETTestHelper.assertTrue(helper, ETConfig.storage().getKeys().contains("cheap_names"),
@@ -144,11 +144,11 @@ public class PluginConfigGameTest implements ETGameTest {
             ETConfig.storage().setAllAndPersist(Map.of("cheap_names", originalCheapNames));
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setAllAndPersistAppendsUnwrittenKey(TestContext helper) {
+    public void setAllAndPersistAppendsUnwrittenKey(GameTestHelper helper) {
         String path = ETConfig.storage().getConfigPath();
         ETTestHelper.assertTrue(helper, path != null, "config path should be resolvable");
         Path configPath = Path.of(path);
@@ -191,11 +191,11 @@ public class PluginConfigGameTest implements ETGameTest {
             ETConfig.storage().setAll(Map.of("sturdy_anvils", originalSturdyValue));
             ETConfig.refresh();
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void reloadPublishesPersistedGameplayValues(TestContext helper) throws IOException {
+    public void reloadPublishesPersistedGameplayValues(GameTestHelper helper) throws IOException {
         Path path = Path.of(ETConfig.storage().getConfigPath());
         String disk = Files.readString(path);
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "sharpness", "5"));
@@ -204,18 +204,18 @@ public class PluginConfigGameTest implements ETGameTest {
             ETTestHelper.assertTrue(helper,
                 ETConfig.storage().setAllAndPersist(Map.of("capmod_enabled", "true", "sharpness", "9")),
                 "fixture changes should reach disk");
-            ETTestHelper.assertTrue(helper, ETConfig.reload(helper.getWorld().getServer()), "reload should succeed");
+            ETTestHelper.assertTrue(helper, ETConfig.reload(helper.getLevel().getServer()), "reload should succeed");
             ETTestHelper.assertTrue(helper, Enchants.SHARPNESS.value().getMaxLevel() == 9,
                 "Minecraft consumers must observe the newly loaded cap");
         } finally {
             Files.writeString(path, disk);
             ETConfig.reload(null);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setAllAndPersistEdgeCases(TestContext helper) {
+    public void setAllAndPersistEdgeCases(GameTestHelper helper) {
         Path tmp = null;
         try {
             tmp = ETTestHelper.createConfigFixture("et-persist-edge-test-");
@@ -300,11 +300,11 @@ public class PluginConfigGameTest implements ETGameTest {
         } finally {
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void setAllAndPersistSerializesConcurrentUpdates(TestContext helper) {
+    public void setAllAndPersistSerializesConcurrentUpdates(GameTestHelper helper) {
         Path tmp = null;
         Thread left = null;
         Thread right = null;
@@ -349,7 +349,7 @@ public class PluginConfigGameTest implements ETGameTest {
             cleanupWorkers(left, right);
             ETTestHelper.deleteConfigFixture(tmp);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     private static Thread concurrentUpdate(CountDownLatch start, AtomicReference<Throwable> failure, Runnable update) {

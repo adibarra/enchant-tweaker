@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.mixin.server.anvil;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.screen.AnvilScreenHandler;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.inventory.AnvilMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -13,11 +13,11 @@ import com.adibarra.enchanttweaker.ETConfig;
  * @environment server
  */
 @Mixin(
-    value = AnvilScreenHandler.class)
+    value = AnvilMenu.class)
 public abstract class PriorWorkFreeMixin {
 
     @ModifyExpressionValue(
-        method = "updateResult()V",
+        method = "createResult()V",
         at = @At(
             ordinal = 0,
             value = "CONSTANT",
@@ -25,9 +25,8 @@ public abstract class PriorWorkFreeMixin {
     private long enchanttweaker$priorWorkFree$removeRepairCostPenalty(long cost) {
         if (!ETConfig.enabled("prior_work_free"))
             return cost;
-        AnvilScreenHandler self = (AnvilScreenHandler) (Object) this;
-        return -(long) self.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack()
-            .getOrDefault(DataComponentTypes.REPAIR_COST, 0)
-            - self.getSlot(AnvilScreenHandler.INPUT_2_ID).getStack().getOrDefault(DataComponentTypes.REPAIR_COST, 0);
+        AnvilMenu self = (AnvilMenu) (Object) this;
+        return -(long) self.getSlot(AnvilMenu.INPUT_SLOT).getItem().getOrDefault(DataComponents.REPAIR_COST, 0)
+            - self.getSlot(AnvilMenu.ADDITIONAL_SLOT).getItem().getOrDefault(DataComponents.REPAIR_COST, 0);
     }
 }

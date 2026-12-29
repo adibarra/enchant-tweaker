@@ -9,11 +9,11 @@ import java.util.Map;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import com.adibarra.enchanttweaker.config.ETConfigScreenModel.Change;
 
@@ -24,8 +24,8 @@ final class ETConfigPatchScreen extends Screen {
     private final ETConfigScreen root;
     private final Map<String, String> patch;
     private ETConfigTextList preview;
-    private ButtonWidget confirm;
-    private Text countLabel;
+    private Button confirm;
+    private Component countLabel;
 
     /**
      * create a patch preview
@@ -38,7 +38,7 @@ final class ETConfigPatchScreen extends Screen {
      * @param patch
      *            the editable keys and valid values to apply
      */
-    ETConfigPatchScreen(ETConfigScreen root, Text title, Map<String, String> patch) {
+    ETConfigPatchScreen(ETConfigScreen root, Component title, Map<String, String> patch) {
         super(title);
         this.root = root;
         this.patch = patch;
@@ -52,17 +52,17 @@ final class ETConfigPatchScreen extends Screen {
         int contentWidth = ETConfigScreen.boundedContentWidth(width);
         int left = (width - contentWidth) / 2;
         if (preview == null)
-            preview = new ETConfigTextList(client, left, 36, contentWidth, Math.max(24, height - 72));
+            preview = new ETConfigTextList(minecraft, left, 36, contentWidth, Math.max(24, height - 72));
         else
-            preview.setDimensionsAndPosition(contentWidth, Math.max(24, height - 72), left, 36);
-        addDrawableChild(preview);
+            preview.setRectangle(contentWidth, Math.max(24, height - 72), left, 36);
+        addRenderableWidget(preview);
         int buttonWidth = (contentWidth - 4) / 2;
-        addDrawableChild(ButtonWidget.builder(uiText("cancel"), button -> close())
-            .dimensions(left, height - 28, buttonWidth, 20).build());
-        confirm = addDrawableChild(ButtonWidget.builder(uiText("bulk.confirm"), button -> {
+        addRenderableWidget(
+            Button.builder(uiText("cancel"), button -> onClose()).bounds(left, height - 28, buttonWidth, 20).build());
+        confirm = addRenderableWidget(Button.builder(uiText("bulk.confirm"), button -> {
             root.model.applyPatch(patch);
-            client.setScreen(root);
-        }).dimensions(left + buttonWidth + 4, height - 28, buttonWidth, 20).build());
+            minecraft.setScreen(root);
+        }).bounds(left + buttonWidth + 4, height - 28, buttonWidth, 20).build());
         updatePreview();
     }
 
@@ -84,13 +84,13 @@ final class ETConfigPatchScreen extends Screen {
      *            the changes to list
      * @return the lines, or a single note when there is nothing to change
      */
-    static List<Text> changeLines(List<Change> changes) {
+    static List<Component> changeLines(List<Change> changes) {
         if (changes.isEmpty())
-            return List.of(uiText("bulk.empty").formatted(Formatting.GRAY));
+            return List.of(uiText("bulk.empty").withStyle(ChatFormatting.GRAY));
         return changes.stream()
-            .<Text>map(change -> uiText("bulk.change", optionName(change.key()),
-                valueText(change.key(), change.before()).copy().formatted(Formatting.GRAY),
-                valueText(change.key(), change.after()).copy().formatted(Formatting.GREEN)))
+            .<Component>map(change -> uiText("bulk.change", optionName(change.key()),
+                valueText(change.key(), change.before()).copy().withStyle(ChatFormatting.GRAY),
+                valueText(change.key(), change.after()).copy().withStyle(ChatFormatting.GREEN)))
             .toList();
     }
 
@@ -109,15 +109,15 @@ final class ETConfigPatchScreen extends Screen {
 
     /** return to the previous screen without applying */
     @Override
-    public void close() {
-        client.setScreen(root);
+    public void onClose() {
+        minecraft.setScreen(root);
     }
 
     /** draw the title and change count over the widgets */
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, countLabel, width / 2, 22, 0xFFA0A0A0);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
+        context.centeredText(font, title, width / 2, 8, 0xFFFFFFFF);
+        context.centeredText(font, countLabel, width / 2, 22, 0xFFA0A0A0);
     }
 }

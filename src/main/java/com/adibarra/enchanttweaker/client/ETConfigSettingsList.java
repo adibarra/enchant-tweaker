@@ -6,32 +6,32 @@ import java.util.List;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.screen.narration.NarrationPart;
-import net.minecraft.client.gui.widget.ElementListWidget;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.ContainerObjectSelectionList;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 
 /** scrollable list of setting rows with a scrollbar along the right edge */
 @Environment(EnvType.CLIENT)
-final class ETConfigSettingsList extends ElementListWidget<ETConfigSettingRow> {
+final class ETConfigSettingsList extends ContainerObjectSelectionList<ETConfigSettingRow> {
     static final int ROW_HEIGHT = 24;
 
     /** create an empty list */
-    ETConfigSettingsList(MinecraftClient client, int x, int y, int width, int height) {
+    ETConfigSettingsList(Minecraft client, int x, int y, int width, int height) {
         super(client, width, height, y, ROW_HEIGHT);
         setX(x);
     }
 
     /** replace all rows, dropping focus from the old ones */
     void setRows(List<ETConfigSettingRow> rows) {
-        setFocused((Element) null);
+        setFocused((GuiEventListener) null);
         replaceEntries(rows);
     }
 
     /** row under the mouse, or null */
     ETConfigSettingRow hovered() {
-        return getHoveredEntry();
+        return getHovered();
     }
 
     /** list width minus room for the scrollbar */
@@ -48,15 +48,15 @@ final class ETConfigSettingsList extends ElementListWidget<ETConfigSettingRow> {
 
     /** scrollbar along the right edge */
     @Override
-    protected int getScrollbarX() {
+    protected int scrollBarX() {
         return getRight() - 6;
     }
 
     /** name the row when the mouse is over its label, where no widget names it */
     @Override
-    protected void appendNarrations(NarrationMessageBuilder builder, ETConfigSettingRow row) {
-        super.appendNarrations(builder, row);
+    protected void narrateListElementPosition(NarrationElementOutput builder, ETConfigSettingRow row) {
+        super.narrateListElementPosition(builder, row);
         if (row.widgets.stream().noneMatch(widget -> widget.isFocused() || widget.isHovered()))
-            builder.put(NarrationPart.TITLE, optionName(row.key));
+            builder.add(NarratedElementType.TITLE, optionName(row.key));
     }
 }

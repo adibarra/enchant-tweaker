@@ -9,7 +9,7 @@ import mezz.jei.fabric.events.JeiLifecycleEvents;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.event.Event;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 /**
  * keeps the jei index in step with enchant tweaker settings by restarting jei
@@ -37,7 +37,7 @@ public class ETJeiPlugin implements IModPlugin {
 
     @Override
     public Identifier getPluginUid() {
-        return Identifier.of("enchanttweaker", "jei");
+        return Identifier.fromNamespaceAndPath("enchanttweaker", "jei");
     }
 
     /** runs before jei collects its ingredients */

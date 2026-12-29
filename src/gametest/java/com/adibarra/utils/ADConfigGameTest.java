@@ -17,7 +17,7 @@ import java.util.function.Predicate;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.test.TestContext;
+import net.minecraft.gametest.framework.GameTestHelper;
 import org.slf4j.LoggerFactory;
 
 import com.adibarra.enchanttweaker.ETConfigSchema;
@@ -30,7 +30,7 @@ public class ADConfigGameTest {
         values -> values.put("transformed_value", "after"));
 
     @GameTest
-    public void valueMigrationPersistsAcrossReload(TestContext helper) {
+    public void valueMigrationPersistsAcrossReload(GameTestHelper helper) {
         Path configPath = createFixture("et-migvalue-test-");
         try {
             Files.writeString(configPath, "config_version=0\ntransformed_value=before\n");
@@ -52,11 +52,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(configPath);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void namespacedOverridesSurviveMigrationAndReload(TestContext helper) {
+    public void namespacedOverridesSurviveMigrationAndReload(GameTestHelper helper) {
         Path path = createFixture("et-dynamic-migration-");
         String cheapNames = "# My trading policy\n  cheap_names = TRUE  \n";
         String tradeOverride = "# Preserve this modded enchantment override\n  trade_example:sharpness = 0007  \n";
@@ -99,11 +99,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void malformedExtraKeyRejectsEntireBatch(TestContext helper) {
+    public void malformedExtraKeyRejectsEntireBatch(GameTestHelper helper) {
         Path path = createFixture("et-dynamic-rejection-");
         try {
             ADConfig config = schemaConfig(path);
@@ -120,11 +120,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void failedMigrationPreservesOriginalState(TestContext helper) {
+    public void failedMigrationPreservesOriginalState(GameTestHelper helper) {
         Path path = createFixture("et-migration-failure-");
         String before = "# Original value\nconfig_version=0\ntransformed_value=before\n";
         try {
@@ -146,11 +146,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void missingDefaultsDoNotCreateAnEmptyConfiguration(TestContext helper) {
+    public void missingDefaultsDoNotCreateAnEmptyConfiguration(GameTestHelper helper) {
         Path path = createFixture("et-missing-defaults-");
         try {
             Files.delete(path);
@@ -164,11 +164,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void validatorRejectsDefaultCreation(TestContext helper) {
+    public void validatorRejectsDefaultCreation(GameTestHelper helper) {
         Path path = createFixture("et-validator-creation-");
         try {
             Files.delete(path);
@@ -184,11 +184,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void validatorRejectsMigrationBeforeReplacement(TestContext helper) {
+    public void validatorRejectsMigrationBeforeReplacement(GameTestHelper helper) {
         Path path = createFixture("et-validator-migration-");
         byte[] original = "# Original policy\r\nconfig_version=0\r\ntransformed_value=before"
             .getBytes(StandardCharsets.UTF_8);
@@ -207,11 +207,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void validatorRejectsLoadsWithoutRewriting(TestContext helper) {
+    public void validatorRejectsLoadsWithoutRewriting(GameTestHelper helper) {
         Path path = createFixture("et-validator-load-");
         try {
             for (int version : new int[]{1, 999}) {
@@ -233,11 +233,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void validatorRejectsFullProspectiveMap(TestContext helper) {
+    public void validatorRejectsFullProspectiveMap(GameTestHelper helper) {
         Path path = createFixture("et-validator-batch-");
         Predicate<String> extraKeys = key -> key.equals("left") || key.equals("right");
         Predicate<Map<String, String>> withinLimit = values -> Integer.parseInt(values.getOrDefault("left", "0"))
@@ -275,11 +275,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void validatorRejectsExternallyExpandedFile(TestContext helper) {
+    public void validatorRejectsExternallyExpandedFile(GameTestHelper helper) {
         Path path = createFixture("et-validator-external-");
         Predicate<Map<String, String>> withinLimit = values -> Integer
             .parseInt(values.getOrDefault("trade_example:existing", "0"))
@@ -324,11 +324,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void validatorExceptionPreservesStoredState(TestContext helper) {
+    public void validatorExceptionPreservesStoredState(GameTestHelper helper) {
         Path path = createFixture("et-validator-exception-");
         try {
             Files.writeString(path, "# Original policy\r\nconfig_version=1\r\ntransformed_value=before");
@@ -352,11 +352,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void relativeSymlinkChainSurvivesMigrationAndSave(TestContext helper) {
+    public void relativeSymlinkChainSurvivesMigrationAndSave(GameTestHelper helper) {
         Path path = createFixture("et-linked-config-");
         Path intermediate = createFixture("et-linked-chain-");
         Path target = createFixture("et-linked-target-");
@@ -398,17 +398,17 @@ public class ADConfigGameTest {
             deleteQuietly(intermediate);
             deleteQuietly(target);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void regularFilePreservesPosixIdentityAndMode(TestContext helper) {
+    public void regularFilePreservesPosixIdentityAndMode(GameTestHelper helper) {
         Path path = createFixture("et-posix-config-");
         try {
             Files.writeString(path, "config_version=0\ntransformed_value=before\n");
             PosixFileAttributes original = configurePosixFixture(path, "rw-r-----");
             if (original == null) {
-                helper.complete();
+                helper.succeed();
                 return;
             }
             ADConfig config = load(path, TO_AFTER);
@@ -426,11 +426,11 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void brokenAndCyclicLinksNeverBecomeDefaultFiles(TestContext helper) {
+    public void brokenAndCyclicLinksNeverBecomeDefaultFiles(GameTestHelper helper) {
         Path path = createFixture("et-invalid-link-");
         Path target = createFixture("et-invalid-target-");
         try {
@@ -461,11 +461,11 @@ public class ADConfigGameTest {
             deleteQuietly(path);
             deleteQuietly(target);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void unwritableLinkTargetRejectsSaveAndMigration(TestContext helper) {
+    public void unwritableLinkTargetRejectsSaveAndMigration(GameTestHelper helper) {
         Path path = createFixture("et-denied-link-");
         Path directory = null;
         try {
@@ -482,7 +482,7 @@ public class ADConfigGameTest {
             ETTestHelper.assertTrue(helper, config.isLoaded(),
                 "the shared configuration must load before write access is removed");
             if (configurePosixFixture(directory, "r-xr-xr-x") == null) {
-                helper.complete();
+                helper.succeed();
                 return;
             }
             if (Files.isWritable(directory)) {
@@ -526,11 +526,11 @@ public class ADConfigGameTest {
                 deleteQuietly(directory);
             }
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void missingConfigurationCreatesAndPersistsDefaults(TestContext helper) {
+    public void missingConfigurationCreatesAndPersistsDefaults(GameTestHelper helper) {
         Path path = createFixture("et-new-config-");
         try {
             Files.delete(path);
@@ -549,10 +549,10 @@ public class ADConfigGameTest {
         } finally {
             deleteQuietly(path);
         }
-        helper.complete();
+        helper.succeed();
     }
 
-    private static boolean createSymbolicLink(TestContext helper, Path path, Path target) {
+    private static boolean createSymbolicLink(GameTestHelper helper, Path path, Path target) {
         try {
             Files.createSymbolicLink(path, target);
             return true;
@@ -562,9 +562,9 @@ public class ADConfigGameTest {
         }
     }
 
-    private static void skipFilesystemTest(TestContext helper, String reason) {
+    private static void skipFilesystemTest(GameTestHelper helper, String reason) {
         LoggerFactory.getLogger(ADConfigGameTest.class).warn("Skipping filesystem-dependent ADConfig test: {}", reason);
-        helper.complete();
+        helper.succeed();
     }
 
     private static PosixFileAttributes configurePosixFixture(Path path, String permissions) {
@@ -584,12 +584,12 @@ public class ADConfigGameTest {
         return null;
     }
 
-    private static void assertSymbolicLink(TestContext helper, Path path, Path target) throws IOException {
+    private static void assertSymbolicLink(GameTestHelper helper, Path path, Path target) throws IOException {
         ETTestHelper.assertTrue(helper, Files.isSymbolicLink(path) && target.equals(Files.readSymbolicLink(path)),
             "persistence must preserve the existing symbolic link and its exact relative target");
     }
 
-    private static void assertPosixIdentity(TestContext helper, Path path, PosixFileAttributes original)
+    private static void assertPosixIdentity(GameTestHelper helper, Path path, PosixFileAttributes original)
         throws IOException {
         if (original == null)
             return;

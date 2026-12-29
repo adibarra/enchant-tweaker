@@ -6,7 +6,7 @@ import java.util.List;
 import me.shedaniel.rei.api.client.registry.entry.EntryRegistry;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.plugins.PluginManager;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 /** the item stacks roughly enough items lists, loaded only if installed */
 final class ReiIndex {

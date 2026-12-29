@@ -1,99 +1,99 @@
 package com.adibarra.enchanttweaker.test;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.AnvilScreenHandler;
-import net.minecraft.test.TestContext;
-import net.minecraft.world.GameMode;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 
 public class NotTooExpensiveGameTest implements ETGameTest {
 
     @GameTest
-    public void notTooExpensiveEnabled(TestContext helper) {
+    public void notTooExpensiveEnabled(GameTestHelper helper) {
         ETTestHelper.setFeature("not_too_expensive", true);
         ETTestHelper.setConfigValue("nte_max_cost", String.valueOf(Integer.MAX_VALUE));
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.setDamage(100);
-        sword.set(DataComponentTypes.REPAIR_COST, 50);
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        sword.setDamageValue(100);
+        sword.set(DataComponents.REPAIR_COST, 50);
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
-        handler.updateResult();
-        ETTestHelper.assertFalse(helper, handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+        handler.createResult();
+        ETTestHelper.assertFalse(helper, handler.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(),
             "NotTooExpensive should allow repair beyond the 40-level cap (result was empty)");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void notTooExpensiveDisabled(TestContext helper) {
+    public void notTooExpensiveDisabled(GameTestHelper helper) {
         ETTestHelper.setFeature("not_too_expensive", false);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.setDamage(100);
-        sword.set(DataComponentTypes.REPAIR_COST, 50);
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        sword.setDamageValue(100);
+        sword.set(DataComponents.REPAIR_COST, 50);
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
-        handler.updateResult();
-        ETTestHelper.assertTrue(helper, handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+        handler.createResult();
+        ETTestHelper.assertTrue(helper, handler.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(),
             "Vanilla 40-level cap should block repair when not_too_expensive is disabled");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void notTooExpensiveCustomMaxCost(TestContext helper) {
+    public void notTooExpensiveCustomMaxCost(GameTestHelper helper) {
         ETTestHelper.setFeature("not_too_expensive", true);
         ETTestHelper.setConfigValue("nte_max_cost", "50");
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.setDamage(100);
-        sword.set(DataComponentTypes.REPAIR_COST, 60);
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        sword.setDamageValue(100);
+        sword.set(DataComponents.REPAIR_COST, 60);
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
-        handler.updateResult();
-        ETTestHelper.assertTrue(helper, handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+        handler.createResult();
+        ETTestHelper.assertTrue(helper, handler.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(),
             "Custom nte_max_cost=50 should block repair with cost > 50");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void notTooExpensiveInclusiveBoundary(TestContext helper) {
+    public void notTooExpensiveInclusiveBoundary(GameTestHelper helper) {
         ETTestHelper.setFeature("not_too_expensive", true);
         ETTestHelper.setConfigValue("nte_max_cost", String.valueOf(Integer.MAX_VALUE));
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         int cost;
         {
             ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-            sword.setDamage(200);
-            sword.set(DataComponentTypes.REPAIR_COST, 20);
-            AnvilScreenHandler h = new AnvilScreenHandler(0, player.getInventory());
+            sword.setDamageValue(200);
+            sword.set(DataComponents.REPAIR_COST, 20);
+            AnvilMenu h = new AnvilMenu(0, player.getInventory());
             ETTestHelper.setAnvilInputs(h, sword, new ItemStack(Items.DIAMOND));
-            h.updateResult();
-            cost = h.getLevelCost();
+            h.createResult();
+            cost = h.getCost();
         }
         ETTestHelper.assertTrue(helper, cost > 0, "Baseline cost should be positive (got " + cost + ")");
 
         ETTestHelper.setConfigValue("nte_max_cost", String.valueOf(cost));
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.setDamage(200);
-        sword.set(DataComponentTypes.REPAIR_COST, 20);
-        AnvilScreenHandler h = new AnvilScreenHandler(0, player.getInventory());
+        sword.setDamageValue(200);
+        sword.set(DataComponents.REPAIR_COST, 20);
+        AnvilMenu h = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(h, sword, new ItemStack(Items.DIAMOND));
-        h.updateResult();
-        ETTestHelper.assertTrue(helper, h.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+        h.createResult();
+        ETTestHelper.assertTrue(helper, h.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(),
             "cost==cap should block (>= is inclusive): cost=" + cost);
 
         ETTestHelper.setConfigValue("nte_max_cost", String.valueOf(cost + 1));
         ItemStack sword2 = new ItemStack(Items.DIAMOND_SWORD);
-        sword2.setDamage(200);
-        sword2.set(DataComponentTypes.REPAIR_COST, 20);
-        AnvilScreenHandler h2 = new AnvilScreenHandler(0, player.getInventory());
+        sword2.setDamageValue(200);
+        sword2.set(DataComponents.REPAIR_COST, 20);
+        AnvilMenu h2 = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(h2, sword2, new ItemStack(Items.DIAMOND));
-        h2.updateResult();
-        ETTestHelper.assertFalse(helper, h2.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+        h2.createResult();
+        ETTestHelper.assertFalse(helper, h2.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(),
             "cost < cap (cap=cost+1) should allow: cost=" + cost);
-        helper.complete();
+        helper.succeed();
     }
 }

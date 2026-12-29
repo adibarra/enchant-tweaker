@@ -1,7 +1,7 @@
 package com.adibarra.enchanttweaker.mixin.server.anvil;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.screen.AnvilScreenHandler;
+import net.minecraft.world.inventory.AnvilMenu;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -12,11 +12,11 @@ import com.adibarra.enchanttweaker.AnvilCost;
  * @environment server
  */
 @Mixin(
-    value = AnvilScreenHandler.class)
+    value = AnvilMenu.class)
 public abstract class NotTooExpensiveMixin {
 
     @ModifyExpressionValue(
-        method = "updateResult()V",
+        method = "createResult()V",
         at = @At(
             ordinal = 2,
             value = "CONSTANT",

@@ -3,12 +3,12 @@ package com.adibarra.enchanttweaker.mixin.server.tweak;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
-import net.minecraft.village.TradeOffer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.trading.MerchantOffer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -25,21 +25,21 @@ import com.adibarra.utils.ADUtils;
  * @environment server
  */
 @Mixin(
-    value = TradeOffer.class)
+    value = MerchantOffer.class)
 public abstract class VillagerTradeLimitsMixin {
 
     @Shadow
-    public abstract ItemStack getSellItem();
+    public abstract ItemStack getResult();
 
     @Shadow
     public abstract int getUses();
 
     @Inject(
-        method = "isDisabled()Z",
+        method = "isOutOfStock()Z",
         at = @At("HEAD"),
         cancellable = true)
     private void enchanttweaker$tradeLimits$isDisabled(CallbackInfoReturnable<Boolean> cir) {
-        ItemEnchantmentsComponent enchants = EnchantmentHelper.getEnchantments(this.getSellItem());
+        ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(this.getResult());
         if (enchanttweaker$containsAny(enchants, ADUtils::isDisabled)) {
             cir.setReturnValue(true);
             return;
@@ -59,7 +59,7 @@ public abstract class VillagerTradeLimitsMixin {
     private void enchanttweaker$tradeLimits$resetUses(CallbackInfo ci) {
         if (!ETConfig.enabled("villager_trade_limits"))
             return;
-        ItemEnchantmentsComponent enchants = EnchantmentHelper.getEnchantments(this.getSellItem());
+        ItemEnchantments enchants = EnchantmentHelper.getEnchantmentsForCrafting(this.getResult());
         if (enchants.isEmpty())
             return;
         Set<Identifier> noRestock = ADUtils.parseIds(ETConfig.getOrDefault("enchant_trade_no_restock", ""));
@@ -69,9 +69,8 @@ public abstract class VillagerTradeLimitsMixin {
     }
 
     @Unique
-    private static boolean enchanttweaker$containsAny(ItemEnchantmentsComponent enchants,
-        Predicate<Enchantment> match) {
-        for (var entry : enchants.getEnchantments()) {
+    private static boolean enchanttweaker$containsAny(ItemEnchantments enchants, Predicate<Enchantment> match) {
+        for (var entry : enchants.keySet()) {
             if (match.test(entry.value()))
                 return true;
         }
@@ -79,10 +78,10 @@ public abstract class VillagerTradeLimitsMixin {
     }
 
     @Unique
-    private static int enchanttweaker$getEffectiveMaxUses(ItemEnchantmentsComponent enchants) {
+    private static int enchanttweaker$getEffectiveMaxUses(ItemEnchantments enchants) {
         int globalMax = ETConfig.getOrDefault("enchant_trade_max_uses", -1);
         int effectiveMax = -1;
-        for (var entry : enchants.getEnchantments()) {
+        for (var entry : enchants.keySet()) {
             Identifier id = ADUtils.id(entry.value());
             int candidate = id == null ? globalMax : enchanttweaker$getPerEnchantMax(id, globalMax);
             if (candidate >= 0)

@@ -10,23 +10,23 @@ import java.util.Set;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.ConfirmScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.CyclingButtonWidget;
-import net.minecraft.client.gui.widget.TabButtonWidget;
-import net.minecraft.client.gui.widget.TabNavigationWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.input.KeyInput;
-import net.minecraft.screen.ScreenTexts;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.TabButton;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.text.MutableText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 import org.lwjgl.glfw.GLFW;
 
 import com.adibarra.enchanttweaker.ETConfig;
@@ -44,18 +44,18 @@ public final class ETConfigScreen extends Screen {
 
     final ETConfigScreenModel model;
     private final Screen parent;
-    private final Text emptyLabel = uiText("search.empty");
-    private final List<Text> panelHint = List.of(uiText("details.empty").formatted(Formatting.GRAY));
-    private TabNavigationWidget tabs;
+    private final Component emptyLabel = uiText("search.empty");
+    private final List<Component> panelHint = List.of(uiText("details.empty").withStyle(ChatFormatting.GRAY));
+    private TabNavigationBar tabs;
     private ETConfigSettingsList settings;
     private ETConfigTextList panel;
-    private TextFieldWidget search;
-    private CyclingButtonWidget<Filter> filter;
-    private ButtonWidget resetCategory;
-    private ButtonWidget resetAll;
-    private ButtonWidget undo;
-    private ButtonWidget save;
-    private CyclingButtonWidget<Boolean> scope;
+    private EditBox search;
+    private CycleButton<Filter> filter;
+    private Button resetCategory;
+    private Button resetAll;
+    private Button undo;
+    private Button save;
+    private CycleButton<Boolean> scope;
     private boolean saveFailed;
     private boolean scopeFailed;
     private boolean refreshPending;
@@ -63,9 +63,9 @@ public final class ETConfigScreen extends Screen {
     private long revision;
     private List<String> words = List.of();
     private String panelKey = "";
-    private List<Text> panelDetails;
+    private List<Component> panelDetails;
     private String statusLabel;
-    private Text statusText;
+    private Component statusText;
     private int statusColor;
 
     /**
@@ -114,7 +114,7 @@ public final class ETConfigScreen extends Screen {
         int buttonWidth = (contentWidth - 12) / 4;
         int step = buttonWidth + 4;
 
-        tabs = addDrawableChild(ETConfigCategoryTab.navigation(width, model.currentCategory(), category -> {
+        tabs = addRenderableWidget(ETConfigCategoryTab.navigation(width, model.currentCategory(), category -> {
             if (!category.equals(model.currentCategory())) {
                 model.selectCategory(category);
                 refreshRows(true);
@@ -122,37 +122,36 @@ public final class ETConfigScreen extends Screen {
         }));
 
         int searchWidth = contentWidth * 3 / 5 - 4;
-        search = addDrawableChild(
-            new TextFieldWidget(textRenderer, left, 28, searchWidth, 20, uiText("search.narration")));
+        search = addRenderableWidget(new EditBox(font, left, 28, searchWidth, 20, uiText("search.narration")));
         search.setMaxLength(100);
-        search.setText(model.searchQuery());
-        search.setChangedListener(query -> {
+        search.setValue(model.searchQuery());
+        search.setResponder(query -> {
             model.setSearchQuery(query);
             refreshRows(true);
         });
-        filter = addDrawableChild(CyclingButtonWidget
+        filter = addRenderableWidget(CycleButton
             .<Filter>builder(value -> uiText("filter.count", uiText("filter." + id(value)),
                 model.count(model.currentCategory(), value)), model.filter())
-            .values(Filter.values()).omitKeyText().tooltip(value -> Tooltip.of(uiText("filter.hint." + id(value))))
-            .build(left + searchWidth + 4, 28, contentWidth - searchWidth - 4, 20, uiText("filter"),
-                (button, value) -> {
+            .withValues(Filter.values()).displayOnlyValue()
+            .withTooltip(value -> Tooltip.create(uiText("filter.hint." + id(value)))).create(left + searchWidth + 4, 28,
+                contentWidth - searchWidth - 4, 20, uiText("filter"), (button, value) -> {
                     model.setFilter(value);
                     refreshRows(true);
                 }));
 
-        settings = addDrawableChild(new ETConfigSettingsList(client, left, TOP, listWidth, listHeight));
+        settings = addRenderableWidget(new ETConfigSettingsList(minecraft, left, TOP, listWidth, listHeight));
         editorWidth = Math.clamp(settings.getRowWidth() * 2 / 5, 60, 160);
         panel = null;
         panelKey = "";
         panelDetails = null;
         if (wide)
-            panel = addDrawableChild(
-                new ETConfigTextList(client, left + listWidth + 4, TOP, contentWidth - listWidth - 4, listHeight));
+            panel = addRenderableWidget(
+                new ETConfigTextList(minecraft, left + listWidth + 4, TOP, contentWidth - listWidth - 4, listHeight));
 
         int y = height - 54;
-        ButtonWidget presets = button("presets", left, y, buttonWidth,
-            () -> client.setScreen(new ETConfigPresetScreen(this)));
-        presets.setTooltip(Tooltip.of(uiText("presets.hint")));
+        Button presets = button("presets", left, y, buttonWidth,
+            () -> minecraft.setScreen(new ETConfigPresetScreen(this)));
+        presets.setTooltip(Tooltip.create(uiText("presets.hint")));
         presets.active = !model.remote();
         resetCategory = button("reset_category", left + step, y, buttonWidth,
             () -> confirmReset(uiText("reset_category.title", categoryName(model.currentCategory())),
@@ -163,21 +162,21 @@ public final class ETConfigScreen extends Screen {
             model.undo();
             refreshPending = true;
         });
-        undo.setTooltip(Tooltip.of(uiText("undo.hint")));
-        boolean scoped = !model.remote() && client.getServer() != null;
+        undo.setTooltip(Tooltip.create(uiText("undo.hint")));
+        boolean scoped = !model.remote() && minecraft.getSingleplayerServer() != null;
         int bottomWidth = scoped ? (contentWidth - 8) / 3 : (contentWidth - 4) / 2;
         int x = left;
         scope = null;
         if (scoped) {
-            scope = addDrawableChild(CyclingButtonWidget
+            scope = addRenderableWidget(CycleButton
                 .<Boolean>builder(world -> uiText(world ? "scope.world" : "scope.global"), ETConfig.worldSettings())
-                .values(false, true).omitKeyText()
-                .build(left, height - 28, bottomWidth, 20, uiText("scope"), (button, world) -> switchScope(world)));
+                .withValues(false, true).displayOnlyValue()
+                .create(left, height - 28, bottomWidth, 20, uiText("scope"), (button, world) -> switchScope(world)));
             x += bottomWidth + 4;
         }
-        button("cancel", x, height - 28, bottomWidth, this::close);
+        button("cancel", x, height - 28, bottomWidth, this::onClose);
         save = button("save_done", x + bottomWidth + 4, height - 28, bottomWidth, this::save);
-        save.setTooltip(Tooltip.of(uiText("save.hint")));
+        save.setTooltip(Tooltip.create(uiText("save.hint")));
         refreshRows(true);
     }
 
@@ -186,18 +185,18 @@ public final class ETConfigScreen extends Screen {
      * first because going back to all worlds deletes this world's file
      */
     private void switchScope(boolean world) {
-        MinecraftServer server = client.getServer();
+        MinecraftServer server = minecraft.getSingleplayerServer();
         if (world) {
             scopeFailed = !ETConfig.createWorldSettings(server);
-            clearAndInit();
+            rebuildWidgets();
             return;
         }
-        client.setScreen(new ConfirmScreen(confirmed -> {
+        minecraft.setScreen(new ConfirmScreen(confirmed -> {
             if (confirmed)
                 scopeFailed = !ETConfig.removeWorldSettings(server);
-            client.setScreen(this);
+            minecraft.setScreen(this);
         }, uiText("scope.remove.title"), uiText("scope.remove.message"), uiText("scope.remove.confirm"),
-            ScreenTexts.CANCEL));
+            CommonComponents.GUI_CANCEL));
     }
 
     /** screen width minus margins, clamped between 80 and 520 */
@@ -211,14 +210,14 @@ public final class ETConfigScreen extends Screen {
     }
 
     /** add a button labelled by a translation key */
-    private ButtonWidget button(String key, int x, int y, int width, Runnable action) {
-        return addDrawableChild(
-            ButtonWidget.builder(uiText(key), pressed -> action.run()).dimensions(x, y, width, 20).build());
+    private Button button(String key, int x, int y, int width, Runnable action) {
+        return addRenderableWidget(
+            Button.builder(uiText(key), pressed -> action.run()).bounds(x, y, width, 20).build());
     }
 
     /** open a preview of resetting a category, or every category when empty */
-    private void confirmReset(Text title, String category) {
-        client.setScreen(new ETConfigPatchScreen(this, title, model.resetPatch(category)));
+    private void confirmReset(Component title, String category) {
+        minecraft.setScreen(new ETConfigPatchScreen(this, title, model.resetPatch(category)));
     }
 
     /** width of the value editor in each row */
@@ -265,11 +264,11 @@ public final class ETConfigScreen extends Screen {
     private void updateControls() {
         String category = model.currentCategory();
         filter.setValue(model.filter());
-        for (Element child : tabs.children()) {
-            if (child instanceof TabButtonWidget button && button.getTab() instanceof ETConfigCategoryTab tab) {
-                MutableText label = tab.getTitle().copy();
+        for (GuiEventListener child : tabs.children()) {
+            if (child instanceof TabButton button && button.tab() instanceof ETConfigCategoryTab tab) {
+                MutableComponent label = tab.getTabTitle().copy();
                 if (model.count(tab.category(), Filter.PENDING) > 0)
-                    label.append(Text.literal(" •").formatted(Formatting.YELLOW));
+                    label.append(Component.literal(" •").withStyle(ChatFormatting.YELLOW));
                 button.setMessage(label);
             }
         }
@@ -279,7 +278,7 @@ public final class ETConfigScreen extends Screen {
         save.setMessage(uiText(saveFailed ? "save_retry" : "save_done"));
         if (scope != null) {
             scope.active = !model.isDirty();
-            scope.setTooltip(Tooltip.of(uiText(scope.active ? "scope.hint" : "scope.locked")));
+            scope.setTooltip(Tooltip.create(uiText(scope.active ? "scope.hint" : "scope.locked")));
         }
         int pending = model.count("", Filter.PENDING);
         if (saveFailed) {
@@ -308,7 +307,7 @@ public final class ETConfigScreen extends Screen {
             statusText = uiText(ETConfig.worldSettings() ? "scope.world.status" : "scope.global.status");
             statusColor = 0xFFAAAAAA;
         }
-        statusLabel = textRenderer.trimToWidth(statusText.getString(), width - 16);
+        statusLabel = font.plainSubstrByWidth(statusText.getString(), width - 16);
     }
 
     /**
@@ -337,17 +336,17 @@ public final class ETConfigScreen extends Screen {
         settings.setRows(rows);
         updateControls();
         if (fromTop)
-            settings.setScrollY(0);
+            settings.setScrollAmount(0);
         else
             restore(view);
     }
 
     /** capture the current focus and scroll positions */
     private View view() {
-        Element focused = getFocused();
+        GuiEventListener focused = getFocused();
         ETConfigSettingRow row = focused == settings ? settings.getFocused() : null;
         return new View(children().indexOf(focused), row == null ? "" : row.key,
-            row == null ? 0 : Math.max(0, row.widgets.indexOf(row.getFocused())), settings.getScrollY());
+            row == null ? 0 : Math.max(0, row.widgets.indexOf(row.getFocused())), settings.scrollAmount());
     }
 
     /**
@@ -355,14 +354,14 @@ public final class ETConfigScreen extends Screen {
      * the search field when the remembered one is gone or disabled
      */
     private void restore(View view) {
-        settings.setScrollY(view.scroll());
+        settings.setScrollAmount(view.scroll());
         if (view.child() < 0)
             return;
-        Element target = children().get(view.child());
+        GuiEventListener target = children().get(view.child());
         if (target == settings) {
             for (ETConfigSettingRow row : settings.children()) {
                 if (row.key.equals(view.row())) {
-                    ClickableWidget widget = row.widgets.get(view.slot());
+                    AbstractWidget widget = row.widgets.get(view.slot());
                     setFocused(settings);
                     settings.setFocused(row);
                     row.setFocused(widget.active ? widget : row.widgets.getFirst());
@@ -370,7 +369,7 @@ public final class ETConfigScreen extends Screen {
                 }
             }
             target = search;
-        } else if (target instanceof ButtonWidget button && !button.active) {
+        } else if (target instanceof Button button && !button.active) {
             target = search;
         }
         setInitialFocus(target);
@@ -378,9 +377,9 @@ public final class ETConfigScreen extends Screen {
 
     /** keep focus and scroll when returning from a child screen or resizing */
     @Override
-    protected void clearAndInit() {
+    protected void rebuildWidgets() {
         View view = view();
-        super.clearAndInit();
+        super.rebuildWidgets();
         restore(view);
     }
 
@@ -395,8 +394,8 @@ public final class ETConfigScreen extends Screen {
      * ctrl+z undoes the last edit
      */
     @Override
-    public boolean keyPressed(KeyInput input) {
-        if (input.hasCtrl() && !input.hasShift() && !input.hasAlt()) {
+    public boolean keyPressed(KeyEvent input) {
+        if (input.hasControlDown() && !input.hasShiftDown() && !input.hasAltDown()) {
             switch (input.key()) {
                 case GLFW.GLFW_KEY_F -> {
                     setFocused(search);
@@ -429,23 +428,23 @@ public final class ETConfigScreen extends Screen {
 
     /** save and close, or keep the draft and show a retry state on failure */
     private void save() {
-        if (model.save(updates -> ETConfig.apply(updates, client.getServer()))) {
-            client.setScreen(parent);
+        if (model.save(updates -> ETConfig.apply(updates, minecraft.getSingleplayerServer()))) {
+            minecraft.setScreen(parent);
             return;
         }
         saveFailed = true;
         updateControls();
-        narrateScreenIfNarrationEnabled(true);
+        triggerImmediateNarration(true);
     }
 
     /** close directly when clean, otherwise ask before discarding the draft */
     @Override
-    public void close() {
+    public void onClose() {
         if (!model.isDirty()) {
-            client.setScreen(parent);
+            minecraft.setScreen(parent);
             return;
         }
-        client.setScreen(new ConfirmScreen(discard -> client.setScreen(discard ? parent : this),
+        minecraft.setScreen(new ConfirmScreen(discard -> minecraft.setScreen(discard ? parent : this),
             uiText("discard.title"), uiText("discard.message"), uiText("discard.confirm"), uiText("discard.cancel")));
     }
 
@@ -454,19 +453,18 @@ public final class ETConfigScreen extends Screen {
      * panel
      */
     @Override
-    public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        if (search.getText().isEmpty()) {
-            context.drawTextWithShadow(textRenderer,
-                textRenderer.trimToWidth(uiText("search.placeholder").getString(), search.getInnerWidth() - 6),
-                search.getX() + (search.isFocused() ? 6 + textRenderer.getWidth("_") : 4), search.getY() + 6,
-                0xFF707070);
+    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(context, mouseX, mouseY, delta);
+        if (search.getValue().isEmpty()) {
+            context.text(font,
+                font.plainSubstrByWidth(uiText("search.placeholder").getString(), search.getInnerWidth() - 6),
+                search.getX() + (search.isFocused() ? 6 + font.width("_") : 4), search.getY() + 6, 0xFF707070);
         }
         if (settings.children().isEmpty()) {
-            context.drawCenteredTextWithShadow(textRenderer, emptyLabel, settings.getX() + settings.getWidth() / 2,
-                settings.getY() + 10, 0xFFFFFFFF);
+            context.centeredText(font, emptyLabel, settings.getX() + settings.getWidth() / 2, settings.getY() + 10,
+                0xFFFFFFFF);
         }
-        context.drawCenteredTextWithShadow(textRenderer, statusLabel, width / 2, height - 66, statusColor);
+        context.centeredText(font, statusLabel, width / 2, height - 66, statusColor);
         if (panel != null)
             updatePanel();
     }
@@ -482,7 +480,7 @@ public final class ETConfigScreen extends Screen {
         if (row == null)
             row = settings.children().stream().filter(candidate -> candidate.key.equals(panelKey)).findFirst()
                 .orElse(null);
-        List<Text> details = row == null ? panelHint : row.details();
+        List<Component> details = row == null ? panelHint : row.details();
         if (details == panelDetails)
             return;
         String key = row == null ? "" : row.key;
@@ -491,12 +489,12 @@ public final class ETConfigScreen extends Screen {
         panelDetails = details;
         panel.setParagraphs(details);
         if (moved)
-            panel.setScrollY(0);
+            panel.setScrollAmount(0);
     }
 
     /** title followed by the status text */
     @Override
-    public Text getNarratedTitle() {
+    public Component getNarrationMessage() {
         return statusText.getString().isEmpty() ? title : title.copy().append(". ").append(statusText);
     }
 }

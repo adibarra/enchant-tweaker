@@ -7,11 +7,11 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.DynamicRegistryManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.ItemStack;
 
 import com.adibarra.enchanttweaker.ETConfig;
 
@@ -45,9 +45,9 @@ public final class ETViewerSync {
         revision = ETConfig.gameplayRevision();
     }
 
-    private void tick(MinecraftClient client) {
+    private void tick(Minecraft client) {
         long current = ETConfig.gameplayRevision();
-        if (client.world == null || revision == -1 || revision == current || !idle.getAsBoolean())
+        if (client.level == null || revision == -1 || revision == current || !idle.getAsBoolean())
             return;
         revision = current;
         refreshCreativeTabs(client);
@@ -55,14 +55,14 @@ public final class ETViewerSync {
     }
 
     /** rebuilds the tabs and their search index, which the game does together */
-    private static void refreshCreativeTabs(MinecraftClient client) {
-        ClientPlayNetworkHandler handler = client.player.networkHandler;
-        DynamicRegistryManager registries = client.world.getRegistryManager();
-        if (!ItemGroups.updateDisplayContext(handler.getEnabledFeatures(),
-            client.player.isCreativeLevelTwoOp() && client.options.getOperatorItemsTab().getValue(), registries))
+    private static void refreshCreativeTabs(Minecraft client) {
+        ClientPacketListener handler = client.player.connection;
+        RegistryAccess registries = client.level.registryAccess();
+        if (!CreativeModeTabs.tryRebuildTabContents(handler.enabledFeatures(),
+            client.player.canUseGameMasterBlocks() && client.options.operatorItemsTab().get(), registries))
             return;
-        List<ItemStack> stacks = List.copyOf(ItemGroups.getSearchGroup().getDisplayStacks());
-        handler.getSearchManager().addItemTooltipReloader(registries, stacks);
-        handler.getSearchManager().addItemTagReloader(stacks);
+        List<ItemStack> stacks = List.copyOf(CreativeModeTabs.searchTab().getDisplayItems());
+        handler.searchTrees().updateCreativeTooltips(registries, stacks);
+        handler.searchTrees().updateCreativeTags(stacks);
     }
 }

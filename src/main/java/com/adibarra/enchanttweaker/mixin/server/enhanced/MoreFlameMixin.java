@@ -1,9 +1,9 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantments;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,19 +18,19 @@ import com.adibarra.utils.ADUtils;
  * @environment server
  */
 @Mixin(
-    value = PersistentProjectileEntity.class)
+    value = AbstractArrow.class)
 public abstract class MoreFlameMixin {
 
     @Shadow
-    public abstract @Nullable ItemStack getWeaponStack();
+    public abstract @Nullable ItemStack getWeaponItem();
 
     @ModifyExpressionValue(
-        method = "onEntityHit(Lnet/minecraft/util/hit/EntityHitResult;)V",
+        method = "onHitEntity(Lnet/minecraft/world/phys/EntityHitResult;)V",
         at = @At(
             value = "CONSTANT",
             args = "floatValue=5.0"))
     private float enchanttweaker$moreFlame$modifyBurnTime(float orig) {
-        ItemStack weapon = getWeaponStack();
+        ItemStack weapon = getWeaponItem();
         if (weapon == null || !ETConfig.enabled("more_flame"))
             return orig;
         long extraLevels = Math.max(0L, (long) ADUtils.level(Enchantments.FLAME, weapon) - 1);

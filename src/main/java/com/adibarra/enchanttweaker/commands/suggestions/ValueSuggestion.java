@@ -7,11 +7,11 @@ import java.util.concurrent.CompletableFuture;
 
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
-import net.minecraft.registry.DynamicRegistryManager;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
@@ -35,7 +35,7 @@ public final class ValueSuggestion {
      *            the suggestions builder positioned at the value
      * @return the suggestions
      */
-    public static CompletableFuture<Suggestions> suggest(String key, DynamicRegistryManager registryManager,
+    public static CompletableFuture<Suggestions> suggest(String key, RegistryAccess registryManager,
         SuggestionsBuilder builder) {
         List<String> candidates = candidatesFor(key, registryManager);
         String remaining = builder.getRemaining();
@@ -68,7 +68,7 @@ public final class ValueSuggestion {
      *            the registries used for enchantment and damage type ids
      * @return the candidates, empty for unknown and reserved keys
      */
-    public static List<String> candidatesFor(String key, DynamicRegistryManager registryManager) {
+    public static List<String> candidatesFor(String key, RegistryAccess registryManager) {
         ETConfigSchema.Option option = ETConfigSchema.option(key);
         if (option == null || ETConfigSchema.isReserved(option.key()))
             return List.of();
@@ -77,12 +77,12 @@ public final class ValueSuggestion {
             case BOOLEAN -> List.of("true", "false");
             case INTEGER, DECIMAL -> currentAndDefault(key);
             case LIST -> switch (key) {
-                case "disable_enchantments", "enchant_trade_no_restock" ->
-                    registryPaths(registryManager, RegistryKeys.ENCHANTMENT);
-                case "protection_bypass_types" -> registryPaths(registryManager, RegistryKeys.DAMAGE_TYPE);
+                case "disable_enchantments", "enchant_trade_no_restock", "librarian_books" ->
+                    registryPaths(registryManager, Registries.ENCHANTMENT);
+                case "protection_bypass_types" -> registryPaths(registryManager, Registries.DAMAGE_TYPE);
                 default -> currentAndDefault(key);
             };
-            case PAIRS -> registryPaths(registryManager, RegistryKeys.ENCHANTMENT);
+            case PAIRS -> registryPaths(registryManager, Registries.ENCHANTMENT);
         };
     }
 
@@ -98,9 +98,8 @@ public final class ValueSuggestion {
     }
 
     /** vanilla ids drop their namespace, as players write them */
-    private static <T> List<String> registryPaths(DynamicRegistryManager registryManager,
-        RegistryKey<Registry<T>> registry) {
-        return registryManager.getOrThrow(registry).getIds().stream()
+    private static <T> List<String> registryPaths(RegistryAccess registryManager, ResourceKey<Registry<T>> registry) {
+        return registryManager.lookupOrThrow(registry).keySet().stream()
             .map(id -> Identifier.DEFAULT_NAMESPACE.equals(id.getNamespace()) ? id.getPath() : id.toString()).sorted()
             .toList();
     }

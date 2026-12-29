@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.mixin.server.enhanced;
 
 import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -14,12 +14,12 @@ import com.adibarra.enchanttweaker.MendingCost;
  * @environment server
  */
 @Mixin(
-    value = ExperienceOrbEntity.class)
+    value = ExperienceOrb.class)
 public abstract class MoreMendingMixin {
 
     /** the experience left after the repair, the fourth int in the method */
     @ModifyVariable(
-        method = "repairPlayerGears(Lnet/minecraft/server/network/ServerPlayerEntity;I)I",
+        method = "repairPlayerItems(Lnet/minecraft/server/level/ServerPlayer;I)I",
         at = @At("STORE"),
         ordinal = 3)
     private int enchanttweaker$moreMending$modifyRepairCost(int left, @Local(

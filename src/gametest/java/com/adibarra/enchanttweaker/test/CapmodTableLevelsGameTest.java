@@ -5,20 +5,20 @@ import java.util.List;
 import java.util.Map;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.EnchantingTableBlock;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.screen.EnchantmentScreenHandler;
-import net.minecraft.screen.ScreenHandlerContext;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.test.TestContext;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.GameMode;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.EnchantmentMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EnchantingTableBlock;
 
 public class CapmodTableLevelsGameTest implements ETGameTest {
 
@@ -27,56 +27,56 @@ public class CapmodTableLevelsGameTest implements ETGameTest {
     private static final int ROLLS = 200;
 
     @GameTest
-    public void raisedSharpnessReachesNewCapFromTable(TestContext helper) {
+    public void raisedSharpnessReachesNewCapFromTable(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "capmod_table_levels", "true", "sharpness", "10",
             "disable_enchantments_enabled", "false"));
         int best = 0;
         for (ItemStack sword : enchantSwords(helper)) {
-            int level = EnchantmentHelper.getLevel(Enchants.SHARPNESS, sword);
+            int level = EnchantmentHelper.getItemEnchantmentLevel(Enchants.SHARPNESS, sword);
             ETTestHelper.assertTrue(helper, level <= 10,
                 "A table roll must never pass the Sharpness cap of 10 (got " + level + ")");
             best = Math.max(best, level);
         }
         ETTestHelper.assertTrue(helper, best > 5,
             "Level 30 table rolls should reach Sharpness above V (best " + best + ")");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void tableOffKeepsVanillaLevels(TestContext helper) {
+    public void tableOffKeepsVanillaLevels(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "capmod_table_levels", "false", "sharpness", "10",
             "disable_enchantments_enabled", "false"));
         assertVanillaSharpness(helper, enchantSwords(helper), "with the table setting off");
         ETTestHelper.setConfig(Map.of("capmod_enabled", "false", "capmod_table_levels", "true"));
         assertVanillaSharpness(helper, enchantSwords(helper), "with level caps off");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void raisedLevelsScaleTheSameRoll(TestContext helper) {
+    public void raisedLevelsScaleTheSameRoll(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "capmod_table_levels", "false", "sharpness", "10",
             "disable_enchantments_enabled", "false"));
         List<ItemStack> vanilla = enchantSwords(helper);
         ETTestHelper.setConfigValue("capmod_table_levels", "true");
         List<ItemStack> raised = enchantSwords(helper);
         for (int seed = 0; seed < ROLLS; seed++) {
-            ItemEnchantmentsComponent before = EnchantmentHelper.getEnchantments(vanilla.get(seed));
-            ItemEnchantmentsComponent after = EnchantmentHelper.getEnchantments(raised.get(seed));
-            ETTestHelper.assertTrue(helper, after.getEnchantments().equals(before.getEnchantments()),
+            ItemEnchantments before = EnchantmentHelper.getEnchantmentsForCrafting(vanilla.get(seed));
+            ItemEnchantments after = EnchantmentHelper.getEnchantmentsForCrafting(raised.get(seed));
+            ETTestHelper.assertTrue(helper, after.keySet().equals(before.keySet()),
                 "Raised levels must keep the same enchantments for seed " + seed);
-            for (RegistryEntry<Enchantment> entry : before.getEnchantments()) {
-                RegistryEntry<Enchantment> enchantment = entry;
+            for (Holder<Enchantment> entry : before.keySet()) {
+                Holder<Enchantment> enchantment = entry;
                 int expected = before.getLevel(enchantment) * (enchantment == Enchants.SHARPNESS ? 2 : 1);
                 ETTestHelper.assertTrue(helper, after.getLevel(enchantment) == expected,
-                    "Seed " + seed + " should give " + Enchantment.getName(enchantment, expected).getString() + " (got "
-                        + after.getLevel(enchantment) + ")");
+                    "Seed " + seed + " should give " + Enchantment.getFullname(enchantment, expected).getString()
+                        + " (got " + after.getLevel(enchantment) + ")");
             }
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void loweredCapKeepsTableRolls(TestContext helper) {
+    public void loweredCapKeepsTableRolls(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "capmod_table_levels", "false", "sharpness", "3",
             "disable_enchantments_enabled", "false"));
         List<ItemStack> plain = enchantSwords(helper);
@@ -84,35 +84,35 @@ public class CapmodTableLevelsGameTest implements ETGameTest {
         List<ItemStack> scaled = enchantSwords(helper);
         for (int seed = 0; seed < ROLLS; seed++) {
             ETTestHelper.assertTrue(helper,
-                EnchantmentHelper.getEnchantments(scaled.get(seed))
-                    .equals(EnchantmentHelper.getEnchantments(plain.get(seed))),
+                EnchantmentHelper.getEnchantmentsForCrafting(scaled.get(seed))
+                    .equals(EnchantmentHelper.getEnchantmentsForCrafting(plain.get(seed))),
                 "A lowered cap and unset caps must roll the same as without the setting for seed " + seed);
         }
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void disabledEnchantmentNeverRolls(TestContext helper) {
+    public void disabledEnchantmentNeverRolls(GameTestHelper helper) {
         ETTestHelper.setConfig(Map.of("capmod_enabled", "true", "capmod_table_levels", "true", "sharpness", "10",
             "disable_enchantments_enabled", "true", "disable_enchantments", "sharpness"));
         boolean sawSmite = false;
         for (ItemStack sword : enchantSwords(helper)) {
-            ETTestHelper.assertTrue(helper, EnchantmentHelper.getLevel(Enchants.SHARPNESS, sword) == 0,
+            ETTestHelper.assertTrue(helper, EnchantmentHelper.getItemEnchantmentLevel(Enchants.SHARPNESS, sword) == 0,
                 "A disabled enchantment must never come from the table, even with a raised cap");
-            sawSmite |= EnchantmentHelper.getLevel(Enchants.SMITE, sword) > 0;
+            sawSmite |= EnchantmentHelper.getItemEnchantmentLevel(Enchants.SMITE, sword) > 0;
         }
         ETTestHelper.assertTrue(helper, sawSmite, "Other sword enchantments should still come from the table");
-        helper.complete();
+        helper.succeed();
     }
 
     /**
      * checks that no sword got sharpness above the vanilla maximum and that some
      * got sharpness at all
      */
-    private static void assertVanillaSharpness(TestContext helper, List<ItemStack> swords, String when) {
+    private static void assertVanillaSharpness(GameTestHelper helper, List<ItemStack> swords, String when) {
         boolean sawSharpness = false;
         for (ItemStack sword : swords) {
-            int level = EnchantmentHelper.getLevel(Enchants.SHARPNESS, sword);
+            int level = EnchantmentHelper.getItemEnchantmentLevel(Enchants.SHARPNESS, sword);
             ETTestHelper.assertTrue(helper, level <= 5,
                 "The table must keep vanilla Sharpness " + when + " (got " + level + ")");
             sawSharpness |= level > 0;
@@ -125,28 +125,28 @@ public class CapmodTableLevelsGameTest implements ETGameTest {
      * from 0 and returns the swords in seed order, checking that each shown hint
      * matches the enchantment it gave
      */
-    private static List<ItemStack> enchantSwords(TestContext helper) {
-        helper.setBlockState(TABLE, Blocks.ENCHANTING_TABLE.getDefaultState());
-        for (BlockPos offset : EnchantingTableBlock.POWER_PROVIDER_OFFSETS) {
+    private static List<ItemStack> enchantSwords(GameTestHelper helper) {
+        helper.setBlock(TABLE, Blocks.ENCHANTING_TABLE.defaultBlockState());
+        for (BlockPos offset : EnchantingTableBlock.BOOKSHELF_OFFSETS) {
             if (offset.getY() == 0)
-                helper.setBlockState(TABLE.add(offset), Blocks.BOOKSHELF.getDefaultState());
+                helper.setBlock(TABLE.offset(offset), Blocks.BOOKSHELF.defaultBlockState());
         }
-        ServerPlayerEntity player = ETTestHelper.createServerPlayer(helper, GameMode.CREATIVE);
-        EnchantmentScreenHandler handler = new EnchantmentScreenHandler(0, player.getInventory(),
-            ScreenHandlerContext.create(helper.getWorld(), helper.getAbsolutePos(TABLE)));
+        ServerPlayer player = ETTestHelper.createServerPlayer(helper, GameType.CREATIVE);
+        EnchantmentMenu handler = new EnchantmentMenu(0, player.getInventory(),
+            ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(TABLE)));
         List<ItemStack> swords = new ArrayList<>();
         for (int seed = 0; seed < ROLLS; seed++) {
-            handler.setProperty(SEED_PROPERTY, seed);
-            handler.getSlot(0).setStack(new ItemStack(Items.DIAMOND_SWORD));
-            ETTestHelper.assertTrue(helper, handler.enchantmentPower[2] == 30,
-                "Sixteen bookshelves should offer a level 30 roll (got " + handler.enchantmentPower[2] + ")");
-            RegistryEntry<Enchantment> hinted = Enchants.registry().getIndexedEntries().get(handler.enchantmentId[2]);
-            int hintedLevel = handler.enchantmentLevel[2];
+            handler.setData(SEED_PROPERTY, seed);
+            handler.getSlot(0).setByPlayer(new ItemStack(Items.DIAMOND_SWORD));
+            ETTestHelper.assertTrue(helper, handler.costs[2] == 30,
+                "Sixteen bookshelves should offer a level 30 roll (got " + handler.costs[2] + ")");
+            Holder<Enchantment> hinted = Enchants.registry().asHolderIdMap().byId(handler.enchantClue[2]);
+            int hintedLevel = handler.levelClue[2];
             ETTestHelper.assertTrue(helper, hinted != null, "The level 30 option should show a hint for seed " + seed);
-            ETTestHelper.assertTrue(helper, handler.onButtonClick(player, 2),
+            ETTestHelper.assertTrue(helper, handler.clickMenuButton(player, 2),
                 "The level 30 option should enchant the sword");
-            ItemStack sword = handler.getSlot(0).getStack();
-            ETTestHelper.assertTrue(helper, EnchantmentHelper.getLevel(hinted, sword) == hintedLevel,
+            ItemStack sword = handler.getSlot(0).getItem();
+            ETTestHelper.assertTrue(helper, EnchantmentHelper.getItemEnchantmentLevel(hinted, sword) == hintedLevel,
                 "The table hint must show the level it gives for seed " + seed);
             swords.add(sword);
         }

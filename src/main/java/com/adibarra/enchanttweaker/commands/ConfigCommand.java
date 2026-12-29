@@ -14,11 +14,11 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
-import net.minecraft.command.CommandSource;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 
 import com.adibarra.enchanttweaker.ETConfig;
 import com.adibarra.enchanttweaker.ETConfigSchema;
@@ -30,22 +30,22 @@ public final class ConfigCommand {
     private static final Set<String> FALSE_ALIASES = Set.of("false", "f", "no", "off", "disable", "disabled");
 
     /** suggests a key, then values for that key once a space follows it */
-    public static final SuggestionProvider<ServerCommandSource> ENTRY_SUGGESTIONS = (context, builder) -> {
+    public static final SuggestionProvider<CommandSourceStack> ENTRY_SUGGESTIONS = (context, builder) -> {
         String input = builder.getRemaining();
         int keyEnd = skip(input, 0, false);
         if (keyEnd == input.length()) {
-            Stream<String> trades = context.getSource().getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT)
-                .getIds().stream().map(id -> "trade_" + id);
-            return CommandSource.suggestMatching(Stream.concat(editableKeys(), trades).distinct(), builder);
+            Stream<String> trades = context.getSource().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).keySet()
+                .stream().map(id -> "trade_" + id);
+            return SharedSuggestionProvider.suggest(Stream.concat(editableKeys(), trades).distinct(), builder);
         }
         int valueStart = skip(input, keyEnd, true);
-        return ValueSuggestion.suggest(input.substring(0, keyEnd), context.getSource().getRegistryManager(),
+        return ValueSuggestion.suggest(input.substring(0, keyEnd), context.getSource().registryAccess(),
             builder.createOffset(builder.getStart() + valueStart));
     };
 
     /** suggests `all` and every saved key that can be reset */
-    public static final SuggestionProvider<ServerCommandSource> RESET_SUGGESTIONS = (context, builder) -> CommandSource
-        .suggestMatching(Stream.concat(Stream.of("all"), editableKeys()), builder);
+    public static final SuggestionProvider<CommandSourceStack> RESET_SUGGESTIONS = (context,
+        builder) -> SharedSuggestionProvider.suggest(Stream.concat(Stream.of("all"), editableKeys()), builder);
 
     /**
      * shows how to use the config command
@@ -54,14 +54,15 @@ public final class ConfigCommand {
      *            the command context
      * @return always 1
      */
-    public static int usage(CommandContext<ServerCommandSource> context) {
-        CommandFeedback.feedback(context.getSource(), Text.literal("Usage:"),
-            Text.literal("\n  /et config ").formatted(Formatting.AQUA),
-            Text.literal("<key> ").formatted(Formatting.RED), Text.literal("[value]").formatted(Formatting.GRAY),
-            Text.literal("\n  /et config list ").formatted(Formatting.AQUA),
-            Text.literal("[category] [page]").formatted(Formatting.GRAY),
-            Text.literal("\n  /et config reset ").formatted(Formatting.AQUA),
-            Text.literal("<key|all>").formatted(Formatting.RED));
+    public static int usage(CommandContext<CommandSourceStack> context) {
+        CommandFeedback.feedback(context.getSource(), Component.literal("Usage:"),
+            Component.literal("\n  /et config ").withStyle(ChatFormatting.AQUA),
+            Component.literal("<key> ").withStyle(ChatFormatting.RED),
+            Component.literal("[value]").withStyle(ChatFormatting.GRAY),
+            Component.literal("\n  /et config list ").withStyle(ChatFormatting.AQUA),
+            Component.literal("[category] [page]").withStyle(ChatFormatting.GRAY),
+            Component.literal("\n  /et config reset ").withStyle(ChatFormatting.AQUA),
+            Component.literal("<key|all>").withStyle(ChatFormatting.RED));
         return Command.SINGLE_SUCCESS;
     }
 
@@ -74,7 +75,7 @@ public final class ConfigCommand {
      * @throws CommandSyntaxException
      *             if a quoted value has trailing text
      */
-    public static int entry(CommandContext<ServerCommandSource> context) throws CommandSyntaxException {
+    public static int entry(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         String input = StringArgumentType.getString(context, "entry");
         int keyEnd = skip(input, 0, false);
         String key = input.substring(0, keyEnd);
@@ -99,10 +100,10 @@ public final class ConfigCommand {
      *            the command context
      * @return always 1
      */
-    public static int resetUsage(CommandContext<ServerCommandSource> context) {
-        CommandFeedback.feedback(context.getSource(), Text.literal("Usage: "),
-            Text.literal("/et config reset ").formatted(Formatting.AQUA),
-            Text.literal("<key|all>").formatted(Formatting.RED));
+    public static int resetUsage(CommandContext<CommandSourceStack> context) {
+        CommandFeedback.feedback(context.getSource(), Component.literal("Usage: "),
+            Component.literal("/et config reset ").withStyle(ChatFormatting.AQUA),
+            Component.literal("<key|all>").withStyle(ChatFormatting.RED));
         return Command.SINGLE_SUCCESS;
     }
 
@@ -113,8 +114,8 @@ public final class ConfigCommand {
      *            the command context with a `key` argument
      * @return 1 on success, 0 on failure
      */
-    public static int reset(CommandContext<ServerCommandSource> context) {
-        ServerCommandSource source = context.getSource();
+    public static int reset(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
         String typed = StringArgumentType.getString(context, "key");
         if (typed.equalsIgnoreCase("all"))
             return resetAll(source);
@@ -125,26 +126,26 @@ public final class ConfigCommand {
         return save(source, key, ETConfigSchema.defaultOf(key), "' reset to '");
     }
 
-    private static int get(ServerCommandSource source, String typed) {
+    private static int get(CommandSourceStack source, String typed) {
         ETConfigSchema.Option option = ETConfigSchema.option(typed);
         if (option == null)
             return unknownKey(source, typed);
         String key = option.key();
         String saved = ETConfig.savedValues().getOrDefault(key, option.defaultValue());
-        List<Text> msg = new ArrayList<>();
-        msg.add(Text.literal("Key '" + key + "' is set to '").formatted(Formatting.GRAY));
+        List<Component> msg = new ArrayList<>();
+        msg.add(Component.literal("Key '" + key + "' is set to '").withStyle(ChatFormatting.GRAY));
         msg.add(CommandFeedback.value(saved));
-        msg.add(Text.literal("'. Effective value is '").formatted(Formatting.GRAY));
+        msg.add(Component.literal("'. Effective value is '").withStyle(ChatFormatting.GRAY));
         msg.add(CommandFeedback.value(ETConfig.getOrDefault(key, saved)));
-        msg.add(Text.literal("'.").formatted(Formatting.GRAY));
+        msg.add(Component.literal("'.").withStyle(ChatFormatting.GRAY));
         String reason = ETConfig.reason(key);
         if (!reason.isEmpty())
-            msg.add(Text.literal("\n" + reason).formatted(Formatting.YELLOW));
+            msg.add(Component.literal("\n" + reason).withStyle(ChatFormatting.YELLOW));
         CommandFeedback.feedback(source, msg);
         return Command.SINGLE_SUCCESS;
     }
 
-    private static int set(ServerCommandSource source, String typed, String rawValue) {
+    private static int set(CommandSourceStack source, String typed, String rawValue) {
         String key = editableKey(source, typed, "changed");
         if (key == null)
             return 0;
@@ -156,18 +157,18 @@ public final class ConfigCommand {
         }
         String value = ETConfigSchema.normalizeValue(key, input);
         if (value == null) {
-            CommandFeedback.error(source, Text.literal("Value '").formatted(Formatting.GRAY),
-                Text.literal(input).formatted(Formatting.RED),
-                Text.literal("' is not valid for '").formatted(Formatting.GRAY), Text.literal(key),
-                Text.literal("'. Expected ").formatted(Formatting.GRAY),
-                Text.literal(ETConfigSchema.expected(key)).formatted(Formatting.AQUA),
-                Text.literal(".").formatted(Formatting.GRAY));
+            CommandFeedback.error(source, Component.literal("Value '").withStyle(ChatFormatting.GRAY),
+                Component.literal(input).withStyle(ChatFormatting.RED),
+                Component.literal("' is not valid for '").withStyle(ChatFormatting.GRAY), Component.literal(key),
+                Component.literal("'. Expected ").withStyle(ChatFormatting.GRAY),
+                Component.literal(ETConfigSchema.expected(key)).withStyle(ChatFormatting.AQUA),
+                Component.literal(".").withStyle(ChatFormatting.GRAY));
             return 0;
         }
         return save(source, key, value, "' set to '");
     }
 
-    private static int resetAll(ServerCommandSource source) {
+    private static int resetAll(CommandSourceStack source) {
         Map<String, String> defaults = new LinkedHashMap<>(ETConfigSchema.defaults());
         ETConfig.savedValues().keySet().stream().filter(ETConfigSchema::isDynamicKey)
             .forEach(key -> defaults.put(key, ETConfigSchema.defaultOf(key)));
@@ -179,15 +180,16 @@ public final class ConfigCommand {
         }
 
         if (!ETConfig.apply(defaults, source.getServer())) {
-            CommandFeedback.error(source,
-                Text.literal("Could not save the config file. No values were changed.").formatted(Formatting.GRAY));
+            CommandFeedback.error(source, Component.literal("Could not save the config file. No values were changed.")
+                .withStyle(ChatFormatting.GRAY));
             return 0;
         }
 
-        List<Text> msg = new ArrayList<>();
-        msg.add(Text.literal("Restored ").formatted(Formatting.GRAY));
-        msg.add(Text.literal(String.valueOf(restored)).formatted(Formatting.AQUA));
-        msg.add(Text.literal(" config key" + (restored == 1 ? "" : "s") + " to defaults.").formatted(Formatting.GRAY));
+        List<Component> msg = new ArrayList<>();
+        msg.add(Component.literal("Restored ").withStyle(ChatFormatting.GRAY));
+        msg.add(Component.literal(String.valueOf(restored)).withStyle(ChatFormatting.AQUA));
+        msg.add(Component.literal(" config key" + (restored == 1 ? "" : "s") + " to defaults.")
+            .withStyle(ChatFormatting.GRAY));
         if (defaults.entrySet().stream().anyMatch(entry -> ETConfig.needsRestart(entry.getKey(), entry.getValue())))
             msg.add(restartNotice(source));
         CommandFeedback.feedback(source, msg);
@@ -198,20 +200,20 @@ public final class ConfigCommand {
      * saves one value and reports the result, with verb placed between the key and
      * the value
      */
-    private static int save(ServerCommandSource source, String key, String value, String verb) {
+    private static int save(CommandSourceStack source, String key, String value, String verb) {
         if (!ETConfig.apply(Map.of(key, value), source.getServer())) {
-            CommandFeedback.error(source, Text.literal("Could not save key '").formatted(Formatting.GRAY),
-                Text.literal(key).formatted(Formatting.RED),
-                Text.literal("' to the config file. The value was not changed.").formatted(Formatting.GRAY));
+            CommandFeedback.error(source, Component.literal("Could not save key '").withStyle(ChatFormatting.GRAY),
+                Component.literal(key).withStyle(ChatFormatting.RED),
+                Component.literal("' to the config file. The value was not changed.").withStyle(ChatFormatting.GRAY));
             return 0;
         }
 
-        List<Text> msg = new ArrayList<>();
-        msg.add(Text.literal("Key '").formatted(Formatting.GRAY));
-        msg.add(Text.literal(key));
-        msg.add(Text.literal(verb).formatted(Formatting.GRAY));
+        List<Component> msg = new ArrayList<>();
+        msg.add(Component.literal("Key '").withStyle(ChatFormatting.GRAY));
+        msg.add(Component.literal(key));
+        msg.add(Component.literal(verb).withStyle(ChatFormatting.GRAY));
         msg.add(CommandFeedback.value(value));
-        msg.add(Text.literal("'.").formatted(Formatting.GRAY));
+        msg.add(Component.literal("'.").withStyle(ChatFormatting.GRAY));
         if (ETConfig.needsRestart(key, value))
             msg.add(restartNotice(source));
         CommandFeedback.feedback(source, msg);
@@ -222,31 +224,32 @@ public final class ConfigCommand {
      * resolves a typed key to its canonical spelling, or reports why it cannot be
      * edited and returns null
      */
-    private static String editableKey(ServerCommandSource source, String typed, String action) {
+    private static String editableKey(CommandSourceStack source, String typed, String action) {
         ETConfigSchema.Option option = ETConfigSchema.option(typed);
         if (option == null) {
             unknownKey(source, typed);
             return null;
         }
         if (ETConfigSchema.isReserved(option.key())) {
-            CommandFeedback.error(source, Text.literal("Key '").formatted(Formatting.GRAY),
-                Text.literal(option.key()).formatted(Formatting.RED),
-                Text.literal("' is reserved and cannot be " + action + ".").formatted(Formatting.GRAY));
+            CommandFeedback.error(source, Component.literal("Key '").withStyle(ChatFormatting.GRAY),
+                Component.literal(option.key()).withStyle(ChatFormatting.RED),
+                Component.literal("' is reserved and cannot be " + action + ".").withStyle(ChatFormatting.GRAY));
             return null;
         }
         return option.key();
     }
 
-    private static int unknownKey(ServerCommandSource source, String key) {
-        CommandFeedback.error(source, Text.literal("Key '").formatted(Formatting.GRAY),
-            Text.literal(key).formatted(Formatting.RED), Text.literal("' does not exist.").formatted(Formatting.GRAY));
+    private static int unknownKey(CommandSourceStack source, String key) {
+        CommandFeedback.error(source, Component.literal("Key '").withStyle(ChatFormatting.GRAY),
+            Component.literal(key).withStyle(ChatFormatting.RED),
+            Component.literal("' does not exist.").withStyle(ChatFormatting.GRAY));
         return 0;
     }
 
-    private static Text restartNotice(ServerCommandSource source) {
-        String server = source.getServer().isDedicated() ? "server " : "";
-        return Text.literal("\nThis change requires a " + server + "restart to take effect.")
-            .formatted(Formatting.LIGHT_PURPLE);
+    private static Component restartNotice(CommandSourceStack source) {
+        String server = source.getServer().isDedicatedServer() ? "server " : "";
+        return Component.literal("\nThis change requires a " + server + "restart to take effect.")
+            .withStyle(ChatFormatting.LIGHT_PURPLE);
     }
 
     /** reserved keys are read-only from commands, so they are never suggested */

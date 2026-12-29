@@ -4,17 +4,17 @@ import java.util.List;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
 /** scrollable, narrated text for long details and confirmations */
 @Environment(EnvType.CLIENT)
-final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextList.Line> {
+final class ETConfigTextList extends ObjectSelectionList<ETConfigTextList.Line> {
 
     /**
      * create an empty text list
@@ -30,7 +30,7 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
      * @param height
      *            the list height
      */
-    ETConfigTextList(MinecraftClient client, int x, int y, int width, int height) {
+    ETConfigTextList(Minecraft client, int x, int y, int width, int height) {
         super(client, width, height, y, 12);
         setX(x);
     }
@@ -42,20 +42,20 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
      * @param paragraphs
      *            the paragraphs to show, an empty text adds a blank line
      */
-    void setParagraphs(List<Text> paragraphs) {
-        double scroll = getScrollY();
-        int selected = Math.max(0, children().indexOf(getSelectedOrNull()));
+    void setParagraphs(List<Component> paragraphs) {
+        double scroll = scrollAmount();
+        int selected = Math.max(0, children().indexOf(getSelected()));
         clearEntries();
-        for (Text paragraph : paragraphs) {
-            List<OrderedText> lines = client.textRenderer.wrapLines(paragraph, getRowWidth());
+        for (Component paragraph : paragraphs) {
+            List<FormattedCharSequence> lines = minecraft.font.split(paragraph, getRowWidth());
             if (lines.isEmpty())
-                addEntry(new Line(Text.empty().asOrderedText()));
+                addEntry(new Line(Component.empty().getVisualOrderText()));
             else
                 lines.forEach(line -> addEntry(new Line(line)));
         }
         if (!children().isEmpty())
             setSelected(children().get(Math.min(selected, children().size() - 1)));
-        setScrollY(scroll);
+        setScrollAmount(scroll);
     }
 
     /** list width minus room for the scrollbar, at least 20 */
@@ -72,54 +72,54 @@ final class ETConfigTextList extends AlwaysSelectedEntryListWidget<ETConfigTextL
 
     /** scrollbar along the right edge */
     @Override
-    protected int getScrollbarX() {
+    protected int scrollBarX() {
         return getRight() - 6;
     }
 
     /** lines are read-only, so selection only drives scrolling and narration */
     @Override
-    protected void drawSelectionHighlight(DrawContext context, Line entry, int color) {
+    protected void extractSelection(GuiGraphicsExtractor context, Line entry, int color) {
     }
 
     /** outline the whole list while it has keyboard focus */
     @Override
-    public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.renderWidget(context, mouseX, mouseY, delta);
-        if (isFocused() && client.getNavigationType().isKeyboard())
-            context.drawStrokedRectangle(getX(), getY(), getWidth(), getHeight(), 0xFFFFFFFF);
+    public void extractWidgetRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+        super.extractWidgetRenderState(context, mouseX, mouseY, delta);
+        if (isFocused() && minecraft.getLastInputType().isKeyboard())
+            context.outline(getX(), getY(), getWidth(), getHeight(), 0xFFFFFFFF);
     }
 
     /** one wrapped line with plain-text narration */
-    final class Line extends AlwaysSelectedEntryListWidget.Entry<Line> {
-        private final OrderedText line;
-        private final Text narration;
+    final class Line extends ObjectSelectionList.Entry<Line> {
+        private final FormattedCharSequence line;
+        private final Component narration;
 
         /** create a line and derive its narration from the visible characters */
-        Line(OrderedText line) {
+        Line(FormattedCharSequence line) {
             this.line = line;
             StringBuilder plain = new StringBuilder();
             line.accept((index, style, codePoint) -> {
                 plain.appendCodePoint(codePoint);
                 return true;
             });
-            narration = Text.literal(plain.toString());
+            narration = Component.literal(plain.toString());
         }
 
         /** draw the line with a shadow */
         @Override
-        public void render(DrawContext context, int mouseX, int mouseY, boolean hovered, float delta) {
-            context.drawTextWithShadow(client.textRenderer, line, getX(), getContentY() + 1, 0xFFFFFFFF);
+        public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float delta) {
+            context.text(minecraft.font, line, getX(), getContentY() + 1, 0xFFFFFFFF);
         }
 
         /** plain text of the line */
         @Override
-        public Text getNarration() {
+        public Component getNarration() {
             return narration;
         }
 
         /** select the line on left click */
         @Override
-        public boolean mouseClicked(Click click, boolean doubled) {
+        public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
             if (click.button() != GLFW.GLFW_MOUSE_BUTTON_LEFT)
                 return false;
             setSelected(this);

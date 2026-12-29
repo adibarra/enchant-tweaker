@@ -1,42 +1,53 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
-import java.util.Optional;
+import java.util.Set;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.entry.RegistryEntryList;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Util;
-import net.minecraft.util.math.random.Random;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.VillagerTrade;
+import net.minecraft.world.item.trading.VillagerTrades;
+import net.minecraft.world.level.storage.loot.LootContext;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 import com.adibarra.utils.ADUtils;
 
 /**
- * @description keep disabled enchantments out of librarian book offers
+ * @description replace books that always have a disabled enchantment, or one
+ *              librarians may not sell, with a random librarian book, and skip
+ *              other such trades
  * @environment server
  */
 @Mixin(
-    targets = "net.minecraft.village.TradeOffers$EnchantBookFactory")
+    value = VillagerTrade.class)
 public abstract class DisableEnchantmentsTradeMixin {
 
-    /** picks again among the enabled enchantments when a disabled one comes up */
-    @WrapOperation(
-        method = "create(Lnet/minecraft/server/world/ServerWorld;Lnet/minecraft/entity/Entity;Lnet/minecraft/util/math/random/Random;)Lnet/minecraft/village/TradeOffer;",
-        at = @At(
-            value = "INVOKE",
-            target = "Lnet/minecraft/registry/Registry;getRandomEntry(Lnet/minecraft/registry/tag/TagKey;Lnet/minecraft/util/math/random/Random;)Ljava/util/Optional;"))
-    private Optional<RegistryEntry<Enchantment>> enchanttweaker$disableEnchantments$skipBookOffer(
-        Registry<Enchantment> registry, TagKey<Enchantment> tag, Random random,
-        Operation<Optional<RegistryEntry<Enchantment>>> original) {
-        Optional<RegistryEntry<Enchantment>> picked = original.call(registry, tag, random);
-        if (picked.isEmpty() || !ADUtils.isDisabled(picked.get().value()))
-            return picked;
-        return Util.getRandomOrEmpty(registry.getOptional(tag).stream().flatMap(RegistryEntryList::stream)
-            .filter(entry -> !ADUtils.isDisabled(entry.value())).toList(), random);
+    @ModifyReturnValue(
+        method = "getOffer(Lnet/minecraft/world/level/storage/loot/LootContext;)Lnet/minecraft/world/item/trading/MerchantOffer;",
+        at = @At("RETURN"))
+    private @Nullable MerchantOffer enchanttweaker$disableEnchantments$replaceOffer(@Nullable MerchantOffer offer,
+        @Local(
+            argsOnly = true) LootContext context) {
+        if (offer == null)
+            return null;
+        boolean fromLibrarian = offer.getResult().is(Items.ENCHANTED_BOOK)
+            && ADUtils.isLibrarian(context.getOptionalParameter(LootContextParams.THIS_ENTITY));
+        Set<Identifier> books = fromLibrarian ? ADUtils.librarianBooks() : Set.of();
+        if (EnchantmentHelper.getEnchantmentsForCrafting(offer.getResult()).keySet().stream()
+            .noneMatch(enchantment -> ADUtils.isDisabled(enchantment.value())
+                || !books.isEmpty() && !ADUtils.containsEnchantment(books, enchantment.value())))
+            return offer;
+        VillagerTrade randomBook = context.getLevel().registryAccess().lookupOrThrow(Registries.VILLAGER_TRADE)
+            .getValue(VillagerTrades.LIBRARIAN_1_EMERALD_AND_BOOK_ENCHANTED_BOOK);
+        if (randomBook == null || randomBook == (Object) this || !offer.getResult().is(Items.ENCHANTED_BOOK))
+            return null;
+        return randomBook.getOffer(context);
     }
 }

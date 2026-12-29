@@ -1,152 +1,151 @@
 package com.adibarra.enchanttweaker.test;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.minecraft.block.Blocks;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.AnvilScreenHandler;
-import net.minecraft.screen.ScreenHandlerContext;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.test.TestContext;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.GameMode;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 
 public class CheapNamesGameTest implements ETGameTest {
 
     @GameTest
-    public void cheapNamesEmptyOperationStaysEmpty(TestContext helper) {
+    public void cheapNamesEmptyOperationStaysEmpty(GameTestHelper helper) {
         ETTestHelper.setFeature("cheap_names", true);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.set(DataComponentTypes.REPAIR_COST, 10);
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        sword.set(DataComponents.REPAIR_COST, 10);
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(handler, sword, ItemStack.EMPTY);
-        handler.updateResult();
-        ETTestHelper.assertTrue(helper, handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+        handler.createResult();
+        ETTestHelper.assertTrue(helper, handler.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(),
             "CheapNames must not create a result when no rename or second input was supplied");
-        ETTestHelper.assertTrue(helper, handler.getLevelCost() == 0,
-            "CheapNames must not rewrite the vanilla cost of an empty operation (got " + handler.getLevelCost() + ")");
-        helper.complete();
+        ETTestHelper.assertTrue(helper, handler.getCost() == 0,
+            "CheapNames must not rewrite the vanilla cost of an empty operation (got " + handler.getCost() + ")");
+        helper.succeed();
     }
 
     @GameTest
-    public void cheapNamesWithMaterial(TestContext helper) {
+    public void cheapNamesWithMaterial(GameTestHelper helper) {
         ETTestHelper.setFeature("cheap_names", true);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.setDamage(100);
-        sword.set(DataComponentTypes.REPAIR_COST, 10);
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        sword.setDamageValue(100);
+        sword.set(DataComponents.REPAIR_COST, 10);
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(handler, sword, new ItemStack(Items.DIAMOND));
         ETTestHelper.setAnvilNewName(handler, "Test Sword");
-        handler.updateResult();
-        ETTestHelper.assertFalse(helper, handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+        handler.createResult();
+        ETTestHelper.assertFalse(helper, handler.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(),
             "CheapNames repair-and-rename must produce an output");
-        ETTestHelper.assertTrue(helper, handler.getLevelCost() > 1,
-            "CheapNames should NOT force cost to 1 when slot 1 has material (got " + handler.getLevelCost() + ")");
-        helper.complete();
+        ETTestHelper.assertTrue(helper, handler.getCost() > 1,
+            "CheapNames should NOT force cost to 1 when slot 1 has material (got " + handler.getCost() + ")");
+        helper.succeed();
     }
 
     @GameTest
-    public void cheapNamesPriorWorkFreeRenameStaysOne(TestContext helper) {
+    public void cheapNamesPriorWorkFreeRenameStaysOne(GameTestHelper helper) {
         ETTestHelper.setFeature("cheap_names", true);
         ETTestHelper.setFeature("prior_work_free", true);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.set(DataComponentTypes.REPAIR_COST, 4);
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        sword.set(DataComponents.REPAIR_COST, 4);
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(handler, sword, ItemStack.EMPTY);
         ETTestHelper.setAnvilNewName(handler, "Renamed Sword");
-        handler.updateResult();
-        ETTestHelper.assertFalse(helper, handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack().isEmpty(),
+        handler.createResult();
+        ETTestHelper.assertFalse(helper, handler.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEmpty(),
             "CheapNames and PriorWorkFree rename must produce an output");
-        ETTestHelper.assertTrue(helper, handler.getLevelCost() == 1,
+        ETTestHelper.assertTrue(helper, handler.getCost() == 1,
             "Pure rename with cheap_names + prior_work_free both enabled should cost exactly 1 (got "
-                + handler.getLevelCost() + ")");
-        helper.complete();
+                + handler.getCost() + ")");
+        helper.succeed();
     }
 
     @GameTest
-    public void cheapNamesRealTakeOutput(TestContext helper) {
+    public void cheapNamesRealTakeOutput(GameTestHelper helper) {
         ETTestHelper.setFeature("cheap_names", true);
-        ServerWorld world = helper.getWorld();
+        ServerLevel world = helper.getLevel();
         BlockPos anvilPos = new BlockPos(0, 2, 0);
-        helper.setBlockState(anvilPos, Blocks.ANVIL.getDefaultState());
-        BlockPos absPos = helper.getAbsolutePos(anvilPos);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
-        player.addExperienceLevels(5);
-        ScreenHandlerContext ctx = ScreenHandlerContext.create(world, absPos);
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory(), ctx);
+        helper.setBlock(anvilPos, Blocks.ANVIL.defaultBlockState());
+        BlockPos absPos = helper.absolutePos(anvilPos);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.giveExperienceLevels(5);
+        ContainerLevelAccess ctx = ContainerLevelAccess.create(world, absPos);
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory(), ctx);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.set(DataComponentTypes.REPAIR_COST, 10);
+        sword.set(DataComponents.REPAIR_COST, 10);
         ETTestHelper.setAnvilInputs(handler, sword, ItemStack.EMPTY);
-        boolean changed = handler.setNewItemName("Foo");
-        handler.updateResult();
+        boolean changed = handler.setItemName("Foo");
+        handler.createResult();
         ETTestHelper.assertTrue(helper, changed, "setNewItemName should report a change");
-        ETTestHelper.assertTrue(helper, handler.getLevelCost() == 1,
-            "CheapNames pure rename should cost 1 (got " + handler.getLevelCost() + ")");
-        ItemStack out = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
+        ETTestHelper.assertTrue(helper, handler.getCost() == 1,
+            "CheapNames pure rename should cost 1 (got " + handler.getCost() + ")");
+        ItemStack out = handler.getSlot(AnvilMenu.RESULT_SLOT).getItem();
         ETTestHelper.assertFalse(helper, out.isEmpty(), "Renamed output should be present");
-        Text name = out.get(DataComponentTypes.CUSTOM_NAME);
+        Component name = out.get(DataComponents.CUSTOM_NAME);
         ETTestHelper.assertTrue(helper, name != null && name.getString().equals("Foo"),
             "Output should be renamed to Foo (got " + (name == null ? "null" : name.getString()) + ")");
-        handler.onSlotClick(AnvilScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
+        handler.clicked(AnvilMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
         ETTestHelper.assertTrue(helper,
-            handler.getCursorStack().isOf(Items.DIAMOND_SWORD)
-                && "Foo".equals(handler.getCursorStack().getName().getString()) && player.getInventory().isEmpty(),
+            handler.getCarried().is(Items.DIAMOND_SWORD)
+                && "Foo".equals(handler.getCarried().getHoverName().getString()) && player.getInventory().isEmpty(),
             "A 5-level player must receive exactly one renamed sword on the cursor");
         ETTestHelper.assertTrue(helper, player.experienceLevel == 4,
             "Taking a 1-level rename should leave the player at level 4 (got " + player.experienceLevel + ")");
-        ETTestHelper.assertTrue(helper, handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack().isEmpty(),
+        ETTestHelper.assertTrue(helper, handler.getSlot(AnvilMenu.INPUT_SLOT).getItem().isEmpty(),
             "Input slot 0 should be empty after taking the renamed item");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void cheapNamesVanillaCannotTake(TestContext helper) {
+    public void cheapNamesVanillaCannotTake(GameTestHelper helper) {
         ETTestHelper.setFeature("cheap_names", false);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
-        player.addExperienceLevels(5);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.giveExperienceLevels(5);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.set(DataComponentTypes.REPAIR_COST, 10);
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        sword.set(DataComponents.REPAIR_COST, 10);
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(handler, sword, ItemStack.EMPTY);
         ETTestHelper.setAnvilNewName(handler, "Foo");
-        handler.updateResult();
-        ETTestHelper.assertTrue(helper, handler.getLevelCost() == 11,
-            "Vanilla rename with REPAIR_COST=10 should cost 11 (got " + handler.getLevelCost() + ")");
-        handler.onSlotClick(AnvilScreenHandler.OUTPUT_ID, 0, SlotActionType.PICKUP, player);
-        ETTestHelper.assertTrue(helper, handler.getCursorStack().isEmpty() && player.getInventory().isEmpty(),
+        handler.createResult();
+        ETTestHelper.assertTrue(helper, handler.getCost() == 11,
+            "Vanilla rename with REPAIR_COST=10 should cost 11 (got " + handler.getCost() + ")");
+        handler.clicked(AnvilMenu.RESULT_SLOT, 0, ContainerInput.PICKUP, player);
+        ETTestHelper.assertTrue(helper, handler.getCarried().isEmpty() && player.getInventory().isEmpty(),
             "An unaffordable ordinary pickup must not deliver the renamed sword");
-        ETTestHelper.assertTrue(helper, handler.quickMove(player, AnvilScreenHandler.OUTPUT_ID).isEmpty(),
+        ETTestHelper.assertTrue(helper, handler.quickMoveStack(player, AnvilMenu.RESULT_SLOT).isEmpty(),
             "An unaffordable direct quick move must not bypass experience admission");
         ETTestHelper.assertTrue(helper,
-            ItemStack.areEqual(sword, handler.getSlot(AnvilScreenHandler.INPUT_1_ID).getStack())
-                && player.experienceLevel == 5,
+            ItemStack.matches(sword, handler.getSlot(AnvilMenu.INPUT_SLOT).getItem()) && player.experienceLevel == 5,
             "Rejected transfers must preserve the input sword and all five experience levels");
-        helper.complete();
+        helper.succeed();
     }
 
     @GameTest
-    public void cheapNamesClearNameRemovesCustomName(TestContext helper) {
+    public void cheapNamesClearNameRemovesCustomName(GameTestHelper helper) {
         ETTestHelper.setFeature("cheap_names", true);
-        PlayerEntity player = helper.createMockPlayer(GameMode.SURVIVAL);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        sword.set(DataComponentTypes.CUSTOM_NAME, Text.literal("Old"));
-        AnvilScreenHandler handler = new AnvilScreenHandler(0, player.getInventory());
+        sword.set(DataComponents.CUSTOM_NAME, Component.literal("Old"));
+        AnvilMenu handler = new AnvilMenu(0, player.getInventory());
         ETTestHelper.setAnvilInputs(handler, sword, ItemStack.EMPTY);
         ETTestHelper.setAnvilNewName(handler, "");
-        handler.updateResult();
-        ETTestHelper.assertTrue(helper, handler.getLevelCost() == 1,
-            "CheapNames should force a clear-name to cost 1 (got " + handler.getLevelCost() + ")");
-        ItemStack out = handler.getSlot(AnvilScreenHandler.OUTPUT_ID).getStack();
+        handler.createResult();
+        ETTestHelper.assertTrue(helper, handler.getCost() == 1,
+            "CheapNames should force a clear-name to cost 1 (got " + handler.getCost() + ")");
+        ItemStack out = handler.getSlot(AnvilMenu.RESULT_SLOT).getItem();
         ETTestHelper.assertFalse(helper, out.isEmpty(), "Clearing a name must still produce an output");
-        ETTestHelper.assertFalse(helper, out.contains(DataComponentTypes.CUSTOM_NAME),
+        ETTestHelper.assertFalse(helper, out.has(DataComponents.CUSTOM_NAME),
             "Clearing the name should leave the output without a CUSTOM_NAME");
-        helper.complete();
+        helper.succeed();
     }
 }

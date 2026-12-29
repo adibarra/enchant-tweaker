@@ -1,8 +1,8 @@
 package com.adibarra.enchanttweaker.mixin.server.tweak;
 
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,11 +20,11 @@ import com.adibarra.utils.ADUtils;
 public abstract class MultishotPiercingMixin {
 
     @Inject(
-        method = "canBeCombined(Lnet/minecraft/registry/entry/RegistryEntry;Lnet/minecraft/registry/entry/RegistryEntry;)Z",
+        method = "areCompatible(Lnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;)Z",
         at = @At("HEAD"),
         cancellable = true)
-    private static void enchanttweaker$multishotPiercing$allowCoexist(RegistryEntry<Enchantment> first,
-        RegistryEntry<Enchantment> second, CallbackInfoReturnable<Boolean> cir) {
+    private static void enchanttweaker$multishotPiercing$allowCoexist(Holder<Enchantment> first,
+        Holder<Enchantment> second, CallbackInfoReturnable<Boolean> cir) {
         if (!ETConfig.enabled("multishot_piercing"))
             return;
         if (ADUtils.isPair(first, second, Enchantments.MULTISHOT, Enchantments.PIERCING))

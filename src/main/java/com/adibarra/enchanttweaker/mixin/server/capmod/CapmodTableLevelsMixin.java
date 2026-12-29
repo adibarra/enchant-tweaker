@@ -3,8 +3,8 @@ package com.adibarra.enchanttweaker.mixin.server.capmod;
 import java.util.List;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.enchantment.EnchantmentLevelEntry;
-import net.minecraft.screen.EnchantmentScreenHandler;
+import net.minecraft.world.inventory.EnchantmentMenu;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,7 +19,7 @@ import com.adibarra.utils.ADUtils;
  * @environment server
  */
 @Mixin(
-    value = EnchantmentScreenHandler.class)
+    value = EnchantmentMenu.class)
 public abstract class CapmodTableLevelsMixin {
 
     /**
@@ -27,9 +27,9 @@ public abstract class CapmodTableLevelsMixin {
      * enchantments
      */
     @ModifyReturnValue(
-        method = "generateEnchantments(Lnet/minecraft/registry/DynamicRegistryManager;Lnet/minecraft/item/ItemStack;II)Ljava/util/List;",
+        method = "getEnchantmentList(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;",
         at = @At("RETURN"))
-    private List<EnchantmentLevelEntry> enchanttweaker$capmod$raiseTableLevels(List<EnchantmentLevelEntry> entries) {
+    private List<EnchantmentInstance> enchanttweaker$capmod$raiseTableLevels(List<EnchantmentInstance> entries) {
         if (ETConfig.enabled("capmod_enabled") && ETConfig.enabled("capmod_table_levels"))
             entries.replaceAll(entry -> enchanttweaker$scale(entry));
         return entries;
@@ -40,13 +40,13 @@ public abstract class CapmodTableLevelsMixin {
      * never past the cap. entries without a raised cap stay as they are
      */
     @Unique
-    private static EnchantmentLevelEntry enchanttweaker$scale(EnchantmentLevelEntry entry) {
+    private static EnchantmentInstance enchanttweaker$scale(EnchantmentInstance entry) {
         int vanilla = ((VanillaMaxLevelAccess) (Object) entry.enchantment().value())
             .enchanttweaker$getVanillaMaxLevel();
         int cap = ETConfig.getCapmodLevel(ADUtils.id(entry.enchantment().value()), vanilla);
         if (cap <= vanilla)
             return entry;
         int level = Math.round((float) entry.level() * cap / vanilla);
-        return new EnchantmentLevelEntry(entry.enchantment(), Math.min(cap, level));
+        return new EnchantmentInstance(entry.enchantment(), Math.min(cap, level));
     }
 }

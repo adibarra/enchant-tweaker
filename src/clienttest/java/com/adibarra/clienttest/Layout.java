@@ -1,6 +1,6 @@
 package com.adibarra.clienttest;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 /** a window size and gui scale, wide when the config screen has a side panel */
 record Layout(String name, int width, int height, int guiScale, boolean wide) {
@@ -8,10 +8,10 @@ record Layout(String name, int width, int height, int guiScale, boolean wide) {
     static final Layout NARROW = new Layout("narrow", 854, 480, 2, false);
 
     /** resize the window and set the gui scale */
-    void apply(MinecraftClient client) {
-        client.getWindow().setWindowedSize(width, height);
-        client.options.getGuiScale().setValue(guiScale);
-        client.onResolutionChanged();
+    void apply(Minecraft client) {
+        client.getWindow().setWindowed(width, height);
+        client.options.guiScale().set(guiScale);
+        client.resizeGui();
     }
 
     /** the other layout */
